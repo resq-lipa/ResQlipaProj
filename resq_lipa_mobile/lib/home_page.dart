@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'report_incident_page.dart';
+import 'my_reports_page.dart';
+import 'report_detail_page.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -41,12 +43,12 @@ class _HomePageState extends State<HomePage> {
 
   // --- Emergency categories config ---
   final List<Map<String, dynamic>> _categories = [
-    {'label': 'Fire', 'icon': Icons.local_fire_department, 'color': const Color(0xFFE53935)},
-    {'label': 'Accident', 'icon': Icons.car_crash, 'color': const Color(0xFFF9A825)},
-    {'label': 'Medical', 'icon': Icons.favorite, 'color': const Color(0xFFE91E8C)},
-    {'label': 'Crime', 'icon': Icons.remove_moderator, 'color': const Color(0xFF7B1FA2)},
-    {'label': 'Traffic', 'icon': Icons.traffic, 'color': const Color(0xFFE64A19)},
-    {'label': 'Disaster', 'icon': Icons.thunderstorm, 'color': const Color(0xFF1976D2)},
+    {'label': 'Fire', 'icon': Icons.local_fire_department, 'color': Color(0xFFE53935), 'incidentLabel': 'Fire'},
+    {'label': 'Accident', 'icon': Icons.car_crash, 'color': Color(0xFFF9A825), 'incidentLabel': 'Accident'},
+    {'label': 'Medical', 'icon': Icons.favorite, 'color': Color(0xFFE91E8C), 'incidentLabel': 'Medical Emergency'},
+    {'label': 'Crime', 'icon': Icons.remove_moderator, 'color': Color(0xFF7B1FA2), 'incidentLabel': 'Crime / Theft'},
+    {'label': 'Traffic', 'icon': Icons.traffic, 'color': Color(0xFFE64A19), 'incidentLabel': 'Traffic Obstruction'},
+    {'label': 'Disaster', 'icon': Icons.thunderstorm, 'color': Color(0xFF1976D2), 'incidentLabel': 'Natural Disaster'},
   ];
 
   // --- Status badge color ---
@@ -287,7 +289,7 @@ class _HomePageState extends State<HomePage> {
                     context,
                     MaterialPageRoute(
                       builder: (context) => ReportIncidentPage(
-                        preSelectedCategory: cat['label'] as String,
+                        preSelectedCategory: cat['incidentLabel'] as String,
                       ),
                     ),
                   );
@@ -337,7 +339,10 @@ class _HomePageState extends State<HomePage> {
                       fontSize: 15, fontWeight: FontWeight.bold, color: Color(0xFF1A2B4A))),
               GestureDetector(
                 onTap: () {
-                  // TODO: Navigator.push to MyReportsPage
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (context) => const MyReportsPage()),
+                  );
                 },
                 child: const Text('View All',
                     style: TextStyle(
@@ -368,9 +373,33 @@ class _HomePageState extends State<HomePage> {
               separatorBuilder: (_, __) => const Divider(height: 1),
               itemBuilder: (context, index) {
                 final report = _myReports[index];
-                return Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 10),
-                  child: Row(
+                return GestureDetector(
+                  onTap: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => ReportDetailPage(report: {
+                          'code': report['code'],
+                          'type': report['type'],
+                          'barangay': 'Barangay ${report['barangay']}, Lipa City',
+                          'datetime': report['time'],
+                          'status': report['status'],
+                          'priority': 'High Priority',
+                          'timeline': [
+                            {'label': 'Report Submitted', 'time': report['time'], 'done': true, 'icon': Icons.check_circle},
+                            {'label': 'AI Classification Complete', 'time': 'Processing...', 'done': true, 'icon': Icons.check_circle},
+                            {'label': 'Status Updated', 'time': 'Updated', 'done': true, 'icon': Icons.check_circle},
+                            {'label': 'Team En Route', 'time': 'En Route', 'done': report['status'] != 'Pending', 'icon': Icons.people},
+                            {'label': 'Team Arrived', 'time': 'Pending', 'done': report['status'] == 'Resolved', 'icon': Icons.location_on},
+                            {'label': 'Incident Resolved', 'time': report['status'] == 'Resolved' ? 'Resolved' : 'Pending', 'done': report['status'] == 'Resolved', 'icon': Icons.check_circle_outline},
+                          ],
+                        }),
+                      ),
+                    );
+                  },
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Expanded(
@@ -423,6 +452,7 @@ class _HomePageState extends State<HomePage> {
                       ),
                     ],
                   ),
+                  ),
                 );
               },
             ),
@@ -447,7 +477,10 @@ class _HomePageState extends State<HomePage> {
             label: 'My Reports',
             sublabel: 'Track status',
             onTap: () {
-              // TODO: Navigator.push to MyReportsPage
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (context) => const MyReportsPage()),
+              );
             },
           ),
           _bottomBarItem(

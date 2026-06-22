@@ -1,0 +1,482 @@
+import 'package:flutter/material.dart';
+
+class ProfilePage extends StatelessWidget {
+  const ProfilePage({super.key});
+
+  // ─── Hotlines data ────────────────────────────────────────────────────────
+  final List<Map<String, String>> _hotlines = const [
+    {'name': 'Emergency Hotline', 'type': 'National', 'number': '911'},
+    {'name': 'Lipa City Fire Station', 'type': 'Fire', 'number': '(043) 756-1234'},
+    {'name': 'Lipa City Police', 'type': 'Police', 'number': '(043) 756-5678'},
+    {'name': 'Lipa Medical Center', 'type': 'Medical', 'number': '(043) 756-9012'},
+    {'name': 'NDRRMC', 'type': 'Disaster', 'number': '(02) 911-5061'},
+  ];
+
+  // ─── Settings items ───────────────────────────────────────────────────────
+  final List<Map<String, dynamic>> _settings = const [
+    {'label': 'Notifications', 'icon': Icons.notifications_outlined, 'color': Color(0xFFF9A825)},
+    {'label': 'Privacy & Security', 'icon': Icons.shield_outlined, 'color': Color(0xFF388E3C)},
+    {'label': 'App Settings', 'icon': Icons.settings_outlined, 'color': Color(0xFF5B8DB8)},
+    {'label': 'About ResQ-Lipa', 'icon': Icons.info_outline, 'color': Color(0xFF7B1FA2)},
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color(0xFFF2F2F2),
+      body: SafeArea(
+        child: Column(
+          children: [
+            _buildHeader(context),
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _buildProfileCard(),
+                    const SizedBox(height: 16),
+                    _buildPersonalInfo(),
+                    const SizedBox(height: 16),
+                    _buildSettingsCard(context),
+                    const SizedBox(height: 16),
+                    _buildHotlines(),
+                    const SizedBox(height: 16),
+                    _buildSignOut(context),
+                    const SizedBox(height: 20),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ─── Header ───────────────────────────────────────────────────────────────
+  Widget _buildHeader(BuildContext context) {
+    return Container(
+      color: const Color(0xFFB71C1C),
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+      child: Row(
+        children: [
+          IconButton(
+            onPressed: () => Navigator.pop(context),
+            icon: const Icon(Icons.arrow_back, color: Colors.white),
+          ),
+          const Expanded(
+            child: Text(
+              'Profile & Settings',
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 17,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+          IconButton(
+            onPressed: () {
+              // TODO: Navigate to home
+            },
+            icon: const Icon(Icons.home_outlined, color: Colors.white),
+          ),
+          IconButton(
+            onPressed: () {
+              // TODO: Navigate to menu/dashboard
+            },
+            icon: const Icon(Icons.dashboard_outlined, color: Colors.white),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ─── Profile Card ─────────────────────────────────────────────────────────
+  Widget _buildProfileCard() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xFFB71C1C), Color(0xFF7B0000)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 64,
+                height: 64,
+                decoration: BoxDecoration(
+                  color: Colors.white.withOpacity(0.25),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(Icons.person, color: Colors.white, size: 36),
+              ),
+              const SizedBox(width: 16),
+              const Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Juan Dela Cruz',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  SizedBox(height: 4),
+                  Text(
+                    'Resident Account',
+                    style: TextStyle(
+                      color: Colors.white70,
+                      fontSize: 13,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: Colors.white.withOpacity(0.15),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Row(
+              children: [
+                const Icon(Icons.shield_outlined, color: Colors.white70, size: 18),
+                const SizedBox(width: 8),
+                const Text(
+                  'Account Status',
+                  style: TextStyle(color: Colors.white70, fontSize: 13),
+                ),
+                const Spacer(),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF388E3C),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: const Text(
+                    'Verified',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ─── Personal Info ────────────────────────────────────────────────────────
+  Widget _buildPersonalInfo() {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Personal Information',
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.bold,
+              color: Color(0xFF1A2B4A),
+            ),
+          ),
+          const SizedBox(height: 14),
+          _infoRow(
+            icon: Icons.email_outlined,
+            iconBg: const Color(0xFFE3F0FF),
+            iconColor: const Color(0xFF1976D2),
+            label: 'Email Address',
+            value: 'juan.delacruz@email.com',
+          ),
+          const SizedBox(height: 10),
+          _infoRow(
+            icon: Icons.phone_outlined,
+            iconBg: const Color(0xFFE8F5E9),
+            iconColor: const Color(0xFF388E3C),
+            label: 'Phone Number',
+            value: '+63 912 345 6789',
+          ),
+          const SizedBox(height: 10),
+          _infoRow(
+            icon: Icons.location_on_outlined,
+            iconBg: const Color(0xFFF3E5F5),
+            iconColor: const Color(0xFF7B1FA2),
+            label: 'Barangay',
+            value: 'Barangay Poblacion, Lipa City',
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _infoRow({
+    required IconData icon,
+    required Color iconBg,
+    required Color iconColor,
+    required String label,
+    required String value,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+      decoration: BoxDecoration(
+        color: iconBg.withOpacity(0.5),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: iconBg,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Icon(icon, color: iconColor, size: 18),
+          ),
+          const SizedBox(width: 12),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 11,
+                  color: iconColor,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                value,
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: Color(0xFF1A2B4A),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ─── Settings ─────────────────────────────────────────────────────────────
+  Widget _buildSettingsCard(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Settings',
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.bold,
+              color: Color(0xFF1A2B4A),
+            ),
+          ),
+          const SizedBox(height: 8),
+          ..._settings.map((item) => _settingsRow(
+                icon: item['icon'] as IconData,
+                color: item['color'] as Color,
+                label: item['label'] as String,
+                onTap: () {
+                  // TODO: Navigate to respective settings page
+                },
+              )),
+        ],
+      ),
+    );
+  }
+
+  Widget _settingsRow({
+    required IconData icon,
+    required Color color,
+    required String label,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(10),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
+        child: Row(
+          children: [
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: color.withOpacity(0.13),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(icon, color: color, size: 18),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Text(
+                label,
+                style: const TextStyle(
+                  fontSize: 14,
+                  color: Color(0xFF1A2B4A),
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ),
+            const Icon(Icons.chevron_right, color: Colors.grey, size: 20),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ─── Emergency Hotlines ───────────────────────────────────────────────────
+  Widget _buildHotlines() {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Emergency Hotlines',
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.bold,
+              color: Color(0xFF1A2B4A),
+            ),
+          ),
+          const SizedBox(height: 12),
+          ..._hotlines.map((h) => _hotlineRow(h)),
+        ],
+      ),
+    );
+  }
+
+  Widget _hotlineRow(Map<String, String> hotline) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFB71C1C).withOpacity(0.06),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: const Color(0xFFB71C1C).withOpacity(0.12)),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  hotline['name']!,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFF1A2B4A),
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  hotline['type']!,
+                  style: const TextStyle(fontSize: 11, color: Colors.grey),
+                ),
+              ],
+            ),
+          ),
+          Row(
+            children: [
+              Text(
+                hotline['number']!,
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFFB71C1C),
+                ),
+              ),
+              const SizedBox(width: 6),
+              const Icon(Icons.phone, color: Color(0xFFB71C1C), size: 18),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ─── Sign Out ─────────────────────────────────────────────────────────────
+  Widget _buildSignOut(BuildContext context) {
+    return SizedBox(
+      width: double.infinity,
+      child: OutlinedButton.icon(
+        onPressed: () {
+          // TODO: Sign out logic — clear session, navigate to LoginPage
+          showDialog(
+            context: context,
+            builder: (ctx) => AlertDialog(
+              title: const Text('Sign Out'),
+              content: const Text('Are you sure you want to sign out?'),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  child: const Text('Cancel'),
+                ),
+                TextButton(
+                  onPressed: () {
+                    Navigator.pop(ctx);
+                    // TODO: Navigator.pushAndRemoveUntil to LoginPage
+                  },
+                  child: const Text(
+                    'Sign Out',
+                    style: TextStyle(color: Color(0xFFB71C1C)),
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+        icon: const Icon(Icons.logout, color: Color(0xFFB71C1C)),
+        label: const Text(
+          'Sign Out',
+          style: TextStyle(
+            color: Color(0xFFB71C1C),
+            fontWeight: FontWeight.bold,
+            fontSize: 15,
+          ),
+        ),
+        style: OutlinedButton.styleFrom(
+          padding: const EdgeInsets.symmetric(vertical: 14),
+          side: const BorderSide(color: Color(0xFFB71C1C), width: 1.5),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        ),
+      ),
+    );
+  }
+}

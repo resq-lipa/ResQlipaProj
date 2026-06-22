@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'report_incident_page.dart';
 import 'my_reports_page.dart';
 import 'report_detail_page.dart';
+import 'profile_page.dart'; // ← ADD THIS IMPORT
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -70,9 +71,7 @@ class _HomePageState extends State<HomePage> {
     setState(() => _isLoadingReports = true);
     try {
       // TODO: Replace with actual API call
-      // final response = await ApiService.getMyReports();
-      // setState(() => _myReports = response);
-      await Future.delayed(const Duration(seconds: 1)); // simulate network
+      await Future.delayed(const Duration(seconds: 1));
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -132,7 +131,7 @@ class _HomePageState extends State<HomePage> {
         children: [
           const Icon(Icons.health_and_safety, color: Colors.white, size: 28),
           const Spacer(),
-          // Notification button — hook up later
+          // Notification button
           IconButton(
             onPressed: () {
               // TODO: Navigator.push to NotificationsPage
@@ -156,14 +155,17 @@ class _HomePageState extends State<HomePage> {
               ],
             ),
           ),
-          // Profile button — hook up later
+          // ✅ Profile button — now navigates to ProfilePage
           IconButton(
             onPressed: () {
-              // TODO: Navigator.push to ProfilePage
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (context) => const ProfilePage()),
+              );
             },
             icon: const Icon(Icons.person_outline, color: Colors.white, size: 26),
           ),
-          // Location button — hook up later
+          // Location button
           IconButton(
             onPressed: () {
               // TODO: Show location picker or map
@@ -271,49 +273,53 @@ class _HomePageState extends State<HomePage> {
           const Text('Emergency Categories',
               style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Color(0xFF1A2B4A))),
           const SizedBox(height: 16),
-          GridView.builder(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 3,
-              mainAxisSpacing: 16,
-              crossAxisSpacing: 8,
-              childAspectRatio: 1,
-            ),
-            itemCount: _categories.length,
-            itemBuilder: (context, index) {
-              final cat = _categories[index];
-              return GestureDetector(
-                onTap: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) => ReportIncidentPage(
-                        preSelectedCategory: cat['incidentLabel'] as String,
+          // ✅ FIX: Use Wrap instead of GridView to avoid clipping/tap issues
+          Wrap(
+            spacing: 8,
+            runSpacing: 16,
+            children: _categories.map((cat) {
+              final itemWidth = (MediaQuery.of(context).size.width - 32 - 32 - 16) / 3;
+              return SizedBox(
+                width: itemWidth,
+                child: InkWell(
+                  onTap: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => ReportIncidentPage(
+                          preSelectedCategory: cat['incidentLabel'] as String,
+                        ),
                       ),
+                    );
+                  },
+                  borderRadius: BorderRadius.circular(12),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 56,
+                          height: 56,
+                          decoration: BoxDecoration(
+                            color: (cat['color'] as Color).withOpacity(0.15),
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(cat['icon'] as IconData,
+                              color: cat['color'] as Color, size: 26),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          cat['label'] as String,
+                          style: const TextStyle(fontSize: 12, color: Color(0xFF333333)),
+                          textAlign: TextAlign.center,
+                        ),
+                      ],
                     ),
-                  );
-                },
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Container(
-                      width: 54,
-                      height: 54,
-                      decoration: BoxDecoration(
-                        color: (cat['color'] as Color).withOpacity(0.15),
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(cat['icon'] as IconData,
-                          color: cat['color'] as Color, size: 26),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(cat['label'] as String,
-                        style: const TextStyle(fontSize: 12, color: Color(0xFF333333))),
-                  ],
+                  ),
                 ),
               );
-            },
+            }).toList(),
           ),
         ],
       ),
@@ -400,58 +406,58 @@ class _HomePageState extends State<HomePage> {
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 10),
                     child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(report['type'],
-                                style: const TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 14,
-                                    color: Color(0xFF1A2B4A))),
-                            const SizedBox(height: 4),
-                            Row(
-                              children: [
-                                Text(report['code'],
-                                    style: const TextStyle(
-                                        fontSize: 12, color: Colors.grey)),
-                                const SizedBox(width: 6),
-                                const Icon(Icons.location_on_outlined,
-                                    size: 12, color: Colors.grey),
-                                const SizedBox(width: 2),
-                                Text(report['barangay'],
-                                    style: const TextStyle(
-                                        fontSize: 12, color: Colors.grey)),
-                              ],
-                            ),
-                            const SizedBox(height: 2),
-                            Text(report['time'],
-                                style: const TextStyle(fontSize: 11, color: Colors.grey)),
-                          ],
-                        ),
-                      ),
-                      Container(
-                        padding:
-                            const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: _statusColor(report['status']).withOpacity(0.12),
-                          borderRadius: BorderRadius.circular(20),
-                          border: Border.all(
-                              color: _statusColor(report['status']).withOpacity(0.4)),
-                        ),
-                        child: Text(
-                          report['status'],
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            color: _statusColor(report['status']),
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(report['type'],
+                                  style: const TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 14,
+                                      color: Color(0xFF1A2B4A))),
+                              const SizedBox(height: 4),
+                              Row(
+                                children: [
+                                  Text(report['code'],
+                                      style: const TextStyle(
+                                          fontSize: 12, color: Colors.grey)),
+                                  const SizedBox(width: 6),
+                                  const Icon(Icons.location_on_outlined,
+                                      size: 12, color: Colors.grey),
+                                  const SizedBox(width: 2),
+                                  Text(report['barangay'],
+                                      style: const TextStyle(
+                                          fontSize: 12, color: Colors.grey)),
+                                ],
+                              ),
+                              const SizedBox(height: 2),
+                              Text(report['time'],
+                                  style: const TextStyle(fontSize: 11, color: Colors.grey)),
+                            ],
                           ),
                         ),
-                      ),
-                    ],
-                  ),
+                        Container(
+                          padding:
+                              const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: _statusColor(report['status']).withOpacity(0.12),
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(
+                                color: _statusColor(report['status']).withOpacity(0.4)),
+                          ),
+                          child: Text(
+                            report['status'],
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: _statusColor(report['status']),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 );
               },

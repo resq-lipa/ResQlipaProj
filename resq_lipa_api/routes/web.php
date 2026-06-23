@@ -24,3 +24,5 @@ Route::get('/incidents', function () {
 Route::get('/analytics', function () {
     return view('modules.analytics');
 });
+
+Route::post('/users', [UserController::class, 'store']);

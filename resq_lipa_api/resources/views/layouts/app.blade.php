@@ -1,42 +1,116 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>ResQ-Lipa</title>
+
+    @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
-<body>
+<body class="bg-light">
 
-<div>
-    <h3>
-        Admin |
-        Administrator |
-        {{ now() }}
-    </h3>
-</div>
+    <!-- Header -->
+    <div class="shadow-sm" style="background:#6B0013;">
 
-<hr>
+        <div class="container-fluid">
 
-<div style="display:flex">
+            <div class="d-flex justify-content-between align-items-center py-3">
 
-    <div style="width:250px">
+                <div class="d-flex align-items-center">
 
-        <ul>
-            <li><a href="/dashboard">Dashboard</a></li>
-            <li><a href="/users">Users</a></li>
-            <li><a href="/verification">Verification</a></li>
-            <li><a href="/incidents">Incidents</a></li>
-            <li><a href="/analytics">Analytics</a></li>
-            <li><a href="/">Logout</a></li>
-        </ul>
+                    <!-- Logo Placeholder -->
+                    <div
+                        class="rounded-circle me-3"
+                        style="
+                            width:50px;
+                            height:50px;
+                            background:#F8F2F3;
+                        ">
+                    </div>
+
+                    <div>
+                        <h4 class="mb-0 fw-bold text-white">
+                            ResQ-Lipa
+                        </h4>
+
+                        <small class="text-white-50">
+                            Emergency Reporting System
+                        </small>
+                    </div>
+
+                </div>
+
+                <div class="text-end text-white">
+
+                    <div class="fw-semibold">
+                        Administrator
+                    </div>
+
+                    <small class="text-white-50">
+                        Admin
+                    </small>
+
+                </div>
+
+            </div>
+
+        </div>
 
     </div>
 
-    <div style="margin-left:20px">
+    <!-- Navigation -->
+    <nav class="navbar navbar-expand-lg bg-white shadow-sm">
+
+        <div class="container-fluid">
+
+            <ul class="navbar-nav">
+
+                <li class="nav-item">
+                    <a class="nav-link fw-semibold text-dark" href="/dashboard">
+                        Dashboard
+                    </a>
+                </li>
+
+                <li class="nav-item">
+                    <a class="nav-link fw-semibold text-dark" href="/users">
+                        User Accounts
+                    </a>
+                </li>
+
+                <li class="nav-item">
+                    <a class="nav-link fw-semibold text-dark" href="/verification">
+                        Verification
+                    </a>
+                </li>
+
+                <li class="nav-item">
+                    <a class="nav-link fw-semibold text-dark" href="/incidents">
+                        Incident Reports
+                    </a>
+                </li>
+
+                <li class="nav-item">
+                    <a class="nav-link fw-semibold text-dark" href="/analytics">
+                        Analytics
+                    </a>
+                </li>
+
+            </ul>
+
+            <a href="/" class="btn btn-sm text-white" style="background:#6B0013;">
+                Logout
+            </a>
+
+        </div>
+
+    </nav>
+
+    <!-- Content -->
+    <div class="container-fluid p-4">
 
         @yield('content')
 
     </div>
-
-</div>
 
 </body>
 </html>

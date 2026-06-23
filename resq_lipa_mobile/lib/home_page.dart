@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'report_incident_page.dart';
 import 'my_reports_page.dart';
 import 'report_detail_page.dart';
-import 'profile_page.dart'; // ← ADD THIS IMPORT
+import 'profile_page.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});

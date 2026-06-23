@@ -46,16 +46,18 @@
 
         </div>
 
-        <form action="/dashboard">
+        <form id="loginForm">
 
             <div class="mb-3">
                 <label class="form-label">
-                    Username
+                    Username or Email
                 </label>
 
                 <input
                     type="text"
+                    id="username"
                     class="form-control"
+                    required
                 >
             </div>
 
@@ -66,8 +68,17 @@
 
                 <input
                     type="password"
+                    id="password"
                     class="form-control"
+                    required
                 >
+            </div>
+
+            <div
+                id="errorMessage"
+                class="alert alert-danger d-none"
+            >
+                Invalid username/email or password.
             </div>
 
             <button
@@ -97,6 +108,34 @@
     </div>
 
 </div>
+
+
+<script>
+
+document.getElementById('loginForm').addEventListener('submit', function(e) {
+
+    e.preventDefault();
+
+    const username = document.getElementById('username').value.trim();
+    const password = document.getElementById('password').value;
+    const errorMessage = document.getElementById('errorMessage');
+
+    const validUser =
+        username === 'resqlipa' ||
+        username === 'admin@resqlipa.com';
+
+    const validPassword =
+        password === 'resqlipaadmin';
+
+    if (validUser && validPassword) {
+        window.location.href = '/dashboard';
+    } else {
+        errorMessage.classList.remove('d-none');
+    }
+
+});
+
+</script>
 
 </body>
 </html>

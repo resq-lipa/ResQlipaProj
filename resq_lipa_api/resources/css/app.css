@@ -8,3 +8,20 @@
     --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
         'Segoe UI Symbol', 'Noto Color Emoji';
 }
+
+.nav-link {
+    border-bottom: 3px solid transparent;
+    transition: all 0.2s ease;
+}
+
+.nav-link:hover {
+    background: #F8F2F3;
+    border-radius: 6px 6px 0 0;
+}
+
+.nav-active {
+    background: #F8F2F3;
+    color: #6B0013 !important;
+    border-bottom: 3px solid #6B0013;
+    border-radius: 6px 6px 0 0;
+}

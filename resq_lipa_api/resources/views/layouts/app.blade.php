@@ -66,31 +66,31 @@
             <ul class="navbar-nav">
 
                 <li class="nav-item">
-                    <a class="nav-link fw-semibold text-dark" href="/dashboard">
+                    <a href="/dashboard" class="nav-link fw-semibold px-3 {{ request()->is('dashboard') ? 'nav-active' : 'text-dark' }}">
                         Dashboard
                     </a>
                 </li>
 
                 <li class="nav-item">
-                    <a class="nav-link fw-semibold text-dark" href="/users">
+                    <a href="/users" class="nav-link fw-semibold px-3 {{ request()->is('users') ? 'nav-active' : 'text-dark' }}">
                         User Accounts
                     </a>
                 </li>
 
                 <li class="nav-item">
-                    <a class="nav-link fw-semibold text-dark" href="/verification">
+                    <a href="/verification" class="nav-link fw-semibold px-3 {{ request()->is('verification') ? 'nav-active' : 'text-dark' }}">
                         Verification
                     </a>
                 </li>
 
                 <li class="nav-item">
-                    <a class="nav-link fw-semibold text-dark" href="/incidents">
+                    <a href="/incidents" class="nav-link fw-semibold px-3 {{ request()->is('incidents') ? 'nav-active' : 'text-dark' }}">
                         Incident Reports
                     </a>
                 </li>
 
                 <li class="nav-item">
-                    <a class="nav-link fw-semibold text-dark" href="/analytics">
+                    <a href="/analytics" class="nav-link fw-semibold px-3 {{ request()->is('analytics') ? 'nav-active' : 'text-dark' }}">
                         Analytics
                     </a>
                 </li>

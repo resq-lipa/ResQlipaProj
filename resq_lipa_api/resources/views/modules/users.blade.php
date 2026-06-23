@@ -50,7 +50,7 @@
 
 <div class="row">
 
-    @for($i = 1; $i <= 6; $i++)
+    @foreach($users as $user)
 
     <div class="col-lg-6 mb-4">
 
@@ -78,23 +78,23 @@
                         <div>
 
                             <h5 class="fw-bold mb-1">
-                                Juan Dela Cruz
+                                {{ $user->full_name }}
                             </h5>
 
                             <div class="text-muted">
-                                Official
+                                {{ $user->role }}
                             </div>
 
                             <div class="small mt-2">
-                                juan.delacruz@resqlipa.com
+                                {{ $user->email }}
                             </div>
 
                             <div class="small">
-                                +63 912 345 6789
+                                {{ $user->phone_number }}
                             </div>
 
                             <div class="small">
-                                Barangay 1
+                                {{ $user->barangay }}
                             </div>
 
                         </div>
@@ -104,7 +104,7 @@
                     <div>
 
                         <span class="badge bg-success">
-                            Active
+                            {{ ucfirst($user->account_status) }}
                         </span>
 
                     </div>
@@ -137,7 +137,7 @@
 
     </div>
 
-    @endfor
+    @endforeach
 
 </div>
 

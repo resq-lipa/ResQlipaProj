@@ -118,16 +118,27 @@
                     <button
                         class="btn btn-outline-primary flex-fill"
                         data-bs-toggle="modal"
-                        data-bs-target="#userModal"
+                        data-bs-target="#editUserModal{{ $user->id }}"
                     >
                         Edit
                     </button>
 
-                    <button
-                        class="btn btn-outline-danger"
+                    <form
+                        action="/users/{{ $user->id }}"
+                        method="POST"
                     >
-                        Delete
-                    </button>
+
+                        @csrf
+                        @method('DELETE')
+
+                        <button
+                            class="btn btn-outline-danger"
+                            onclick="return confirm('Delete this user?')"
+                        >
+                            Delete
+                        </button>
+
+                    </form>
 
                 </div>
 
@@ -135,6 +146,161 @@
 
         </div>
 
+    </div>
+
+
+    <div class="modal fade" id="editUserModal{{ $user->id }}" tabindex="-1">
+
+    <div class="modal-dialog modal-lg">
+
+    <div class="modal-content">
+
+    <form action="/users/{{ $user->id }}" method="POST">
+
+        @csrf
+        @method('PUT')
+
+        <div class="modal-header">
+            <h5>Edit User</h5>
+
+            <button
+                type="button"
+                class="btn-close"
+                data-bs-dismiss="modal"
+            ></button>
+        </div>
+
+        <div class="modal-body">
+
+            <div class="row">
+
+                <div class="col-md-6 mb-3">
+                    <label>Full Name</label>
+
+                    <input
+                        type="text"
+                        name="full_name"
+                        value="{{ $user->full_name }}"
+                        class="form-control"
+                    >
+                </div>
+
+                <div class="col-md-6 mb-3">
+                    <label>Username</label>
+
+                    <input
+                        type="text"
+                        name="username"
+                        value="{{ $user->username }}"
+                        class="form-control"
+                    >
+                </div>
+
+                <div class="col-md-6 mb-3">
+                    <label>Email</label>
+
+                    <input
+                        type="email"
+                        name="email"
+                        value="{{ $user->email }}"
+                        class="form-control"
+                    >
+                </div>
+
+                <div class="col-md-6 mb-3">
+                    <label>Phone Number</label>
+
+                    <input
+                        type="text"
+                        name="phone_number"
+                        value="{{ $user->phone_number }}"
+                        class="form-control"
+                    >
+                </div>
+
+                <div class="col-md-6 mb-3">
+                    <label>Assigned Barangay</label>
+
+                    <select
+                        class="form-select"
+                        name="barangay"
+                    >
+                        <option value="Barangay 1" {{ $user->barangay == 'Barangay 1' ? 'selected' : '' }}>
+                            Barangay 1
+                        </option>
+
+                        <option value="Barangay 2" {{ $user->barangay == 'Barangay 2' ? 'selected' : '' }}>
+                            Barangay 2
+                        </option>
+
+                        <option value="Barangay 3" {{ $user->barangay == 'Barangay 3' ? 'selected' : '' }}>
+                            Barangay 3
+                        </option>
+                    </select>
+                </div>
+
+                <div class="col-md-6 mb-3">
+                    <label>Role</label>
+
+                    <select
+                        name="role"
+                        class="form-select"
+                    >
+                        <option value="admin" {{ $user->role == 'admin' ? 'selected' : '' }}>
+                            Admin
+                        </option>
+
+                        <option value="official" {{ $user->role == 'official' ? 'selected' : '' }}>
+                            Official
+                        </option>
+
+                        <option value="resident" {{ $user->role == 'resident' ? 'selected' : '' }}>
+                            Resident
+                        </option>
+                    </select>
+                </div>
+
+                <div class="col-md-6 mb-3">
+                    <label>Account Status</label>
+
+                    <select
+                        name="account_status"
+                        class="form-select"
+                    >
+                        <option value="active" {{ $user->account_status == 'active' ? 'selected' : '' }}>
+                            Active
+                        </option>
+
+                        <option value="inactive" {{ $user->account_status == 'inactive' ? 'selected' : '' }}>
+                            Inactive
+                        </option>
+
+                        <option value="suspended" {{ $user->account_status == 'suspended' ? 'selected' : '' }}>
+                            Suspended
+                        </option>
+                    </select>
+                </div>
+
+            </div>
+
+        </div>
+
+        <div class="modal-footer">
+
+            <button
+                type="submit"
+                class="btn text-white"
+                style="background:#6B0013;"
+            >
+                Update
+            </button>
+
+        </div>
+
+    </form>
+
+    </div>
+    </div>
     </div>
 
     @endforeach

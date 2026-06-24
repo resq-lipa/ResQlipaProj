@@ -19,32 +19,103 @@
 
 </div>
 
-<div class="row mb-4">
+<form method="GET" action="/users" id="filterForm">
 
-    <div class="col-md-6">
-        <input
-            type="text"
-            class="form-control"
-            placeholder="Search users..."
-        >
+    <div class="row mb-4">
+
+        <div class="col-md-5">
+            <input
+                type="text"
+                name="search"
+                class="form-control"
+                placeholder="Search users..."
+                value="{{ request('search') }}"
+            >
+        </div>
+
+        <div class="col-md-2">
+            <select
+                class="form-select"
+                name="role"
+                onchange="document.getElementById('filterForm').submit()"
+            >
+                <option value="">All Roles</option>
+
+                <option value="admin"
+                    {{ request('role') == 'admin' ? 'selected' : '' }}>
+                    Admin
+                </option>
+
+                <option value="official"
+                    {{ request('role') == 'official' ? 'selected' : '' }}>
+                    Official
+                </option>
+
+                <option value="resident"
+                    {{ request('role') == 'resident' ? 'selected' : '' }}>
+                    Resident
+                </option>
+            </select>
+        </div>
+
+        <div class="col-md-2">
+            <select
+                class="form-select"
+                name="status"
+                onchange="document.getElementById('filterForm').submit()"
+            >
+                <option value="">All Status</option>
+
+                <option value="active"
+                    {{ request('status') == 'active' ? 'selected' : '' }}>
+                    Active
+                </option>
+
+                <option value="inactive"
+                    {{ request('status') == 'inactive' ? 'selected' : '' }}>
+                    Inactive
+                </option>
+
+                <option value="suspended"
+                    {{ request('status') == 'suspended' ? 'selected' : '' }}>
+                    Suspended
+                </option>
+            </select>
+        </div>
+
+        @if(request('role') || request('status'))
+
+        <div class="col-md-1">
+            <a
+                href="/users"
+                class="btn btn-outline-secondary w-100"
+            >
+                Clear
+            </a>
+        </div>
+
+        @endif
+
     </div>
 
-    <div class="col-md-3">
-        <select class="form-select">
-            <option>All Roles</option>
-            <option>Admin</option>
-            <option>Official</option>
-            <option>Resident</option>
-        </select>
-    </div>
+</form>
 
-    <div class="col-md-3">
-        <select class="form-select">
-            <option>All Status</option>
-            <option>Active</option>
-            <option>Inactive</option>
-        </select>
-    </div>
+<script>
+
+let searchTimeout;
+
+document.querySelector('input[name="search"]')
+    .addEventListener('keyup', function() {
+
+        clearTimeout(searchTimeout);
+
+        searchTimeout = setTimeout(() => {
+            document.getElementById('filterForm').submit();
+        }, 500);
+
+    });
+
+</script>
 
 </div>
 

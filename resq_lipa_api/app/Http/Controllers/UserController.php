@@ -8,9 +8,37 @@ use Illuminate\Support\Facades\Hash;
 
 class UserController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
-        $users = User::orderBy('id', 'desc')->get();
+        $query = User::query();
+
+        if ($request->filled('search')) {
+
+            $query->where(function ($q) use ($request) {
+
+                $q->where('full_name', 'ILIKE', '%' . $request->search . '%')
+                ->orWhere('username', 'ILIKE', '%' . $request->search . '%')
+                ->orWhere('email', 'ILIKE', '%' . $request->search . '%');
+
+            });
+
+        }
+
+        if ($request->filled('role')) {
+
+            $query->where('role', $request->role);
+
+        }
+
+        if ($request->filled('status')) {
+
+            $query->where('account_status', $request->status);
+
+        }
+
+        $users = $query
+            ->orderBy('full_name')
+            ->get();
 
         return view('modules.users', compact('users'));
     }

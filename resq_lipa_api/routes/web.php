@@ -30,3 +30,7 @@ Route::post('/users', [UserController::class, 'store']);
 Route::put('/users/{user}', [UserController::class, 'update']);
 
 Route::delete('/users/{user}', [UserController::class, 'destroy']);
+Route::post('/login', [UserController::class, 'apiLogin']);
+Route::get('/login', [UserController::class, 'loginPage']);
+Route::post('/login', [UserController::class, 'webLogin']);
+Route::post('/logout', [UserController::class, 'webLogout']);

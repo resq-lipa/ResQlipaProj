@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'login_page.dart';
 
 class ProfilePage extends StatelessWidget {
   const ProfilePage({super.key});
@@ -76,15 +77,11 @@ class ProfilePage extends StatelessWidget {
             ),
           ),
           IconButton(
-            onPressed: () {
-              // TODO: Navigate to home
-            },
+            onPressed: () => Navigator.pop(context),
             icon: const Icon(Icons.home_outlined, color: Colors.white),
           ),
           IconButton(
-            onPressed: () {
-              // TODO: Navigate to menu/dashboard
-            },
+            onPressed: () {},
             icon: const Icon(Icons.dashboard_outlined, color: Colors.white),
           ),
         ],
@@ -134,10 +131,7 @@ class ProfilePage extends StatelessWidget {
                   SizedBox(height: 4),
                   Text(
                     'Resident Account',
-                    style: TextStyle(
-                      color: Colors.white70,
-                      fontSize: 13,
-                    ),
+                    style: TextStyle(color: Colors.white70, fontSize: 13),
                   ),
                 ],
               ),
@@ -306,9 +300,7 @@ class ProfilePage extends StatelessWidget {
                 icon: item['icon'] as IconData,
                 color: item['color'] as Color,
                 label: item['label'] as String,
-                onTap: () {
-                  // TODO: Navigate to respective settings page
-                },
+                onTap: () {},
               )),
         ],
       ),
@@ -436,32 +428,7 @@ class ProfilePage extends StatelessWidget {
     return SizedBox(
       width: double.infinity,
       child: OutlinedButton.icon(
-        onPressed: () {
-          // TODO: Sign out logic — clear session, navigate to LoginPage
-          showDialog(
-            context: context,
-            builder: (ctx) => AlertDialog(
-              title: const Text('Sign Out'),
-              content: const Text('Are you sure you want to sign out?'),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(ctx),
-                  child: const Text('Cancel'),
-                ),
-                TextButton(
-                  onPressed: () {
-                    Navigator.pop(ctx);
-                    // TODO: Navigator.pushAndRemoveUntil to LoginPage
-                  },
-                  child: const Text(
-                    'Sign Out',
-                    style: TextStyle(color: Color(0xFFB71C1C)),
-                  ),
-                ),
-              ],
-            ),
-          );
-        },
+        onPressed: () => _confirmSignOut(context),
         icon: const Icon(Icons.logout, color: Color(0xFFB71C1C)),
         label: const Text(
           'Sign Out',
@@ -476,6 +443,51 @@ class ProfilePage extends StatelessWidget {
           side: const BorderSide(color: Color(0xFFB71C1C), width: 1.5),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         ),
+      ),
+    );
+  }
+
+  void _confirmSignOut(BuildContext context) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Row(
+          children: [
+            Icon(Icons.logout, color: Color(0xFFB71C1C), size: 22),
+            SizedBox(width: 8),
+            Text('Sign Out', style: TextStyle(fontSize: 18)),
+          ],
+        ),
+        content: const Text('Are you sure you want to sign out?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text(
+              'Cancel',
+              style: TextStyle(color: Colors.grey),
+            ),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              Navigator.pop(ctx); // close dialog
+              // Clear all routes and go back to LoginPage
+              Navigator.pushAndRemoveUntil(
+                context,
+                MaterialPageRoute(builder: (_) => const LoginPage()),
+                (route) => false, // removes every page from the stack
+              );
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFFB71C1C),
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+            ),
+            child: const Text('Sign Out'),
+          ),
+        ],
       ),
     );
   }

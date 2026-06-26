@@ -1,25 +1,17 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 import 'register_page.dart';
 import 'home_page.dart';
 import 'official_home_page.dart';
 
-// ─── Hardcoded Accounts (dev only) ────────────────────────────────────────
-// TODO: Remove this and wire up AuthService when backend is ready.
-const List<Map<String, String>> _kDevAccounts = [
-  {'email': 'resident@resqlipa.com', 'password': 'resident123', 'role': 'resident'},
-  {'email': 'official@resqlipa.com', 'password': 'official123', 'role': 'official'},
-];
+// ─── CONFIG ────────────────────────────────────────────────────────────────────
+// Android emulator  → 10.0.2.2  (points to host machine's localhost)
+// Physical device   → your LAN IP, e.g. http://192.168.1.100
+// iOS simulator     → localhost or 127.0.0.1
+const String kBaseUrl = 'http://localhost:8000';
+// ───────────────────────────────────────────────────────────────────────────────
 
-/// Returns the role string if credentials match, otherwise throws a message.
-String _devLogin(String email, String password) {
-  final match = _kDevAccounts.where(
-    (a) => a['email'] == email && a['password'] == password,
-  );
-  if (match.isEmpty) throw 'Invalid email or password.';
-  return match.first['role']!;
-}
-
-// ─── Login Page ───────────────────────────────────────────────────────────
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
 
@@ -35,7 +27,6 @@ class _LoginPageState extends State<LoginPage>
   bool _isLoading = false;
   String? _errorMessage;
 
-  // subtle fade-in for the card
   late final AnimationController _animCtrl;
   late final Animation<double> _fadeAnim;
 
@@ -59,47 +50,58 @@ class _LoginPageState extends State<LoginPage>
   // ── Validation ──────────────────────────────────────────────────────────
   String? _validate() {
     final email = _emailController.text.trim();
-    final password = _passwordController.text.trim();
+    final password = _passwordController.text;
     if (email.isEmpty || password.isEmpty) return 'Please fill in all fields.';
-    final emailRx = RegExp(r'^[^@]+@[^@]+\.[^@]+');
-    if (!emailRx.hasMatch(email)) return 'Enter a valid email address.';
+    if (!RegExp(r'^[^@]+@[^@]+\.[^@]+').hasMatch(email)) {
+      return 'Enter a valid email address.';
+    }
     if (password.length < 6) return 'Password must be at least 6 characters.';
     return null;
   }
 
-  // ── Sign In ──────────────────────────────────────────────────────────────
+  // ── Real API Login ───────────────────────────────────────────────────────
   Future<void> _handleSignIn() async {
     FocusScope.of(context).unfocus();
+
     final validationError = _validate();
     if (validationError != null) {
       setState(() => _errorMessage = validationError);
       return;
     }
+
     setState(() {
       _isLoading = true;
       _errorMessage = null;
     });
 
     try {
-      // ── Hardcoded login (dev) ─────────────────────────────────
-      // Swap this block with the real AuthService call when ready:
-      // final result = await AuthService.login(email, password);
-      // final String role = result['user']['role'] as String;
-      await Future.delayed(const Duration(milliseconds: 700));
-      final String role = _devLogin(
-        _emailController.text.trim(),
-        _passwordController.text.trim(),
-      );
-      // ── End hardcoded ─────────────────────────────────────────
+      final response = await http
+          .post(
+            Uri.parse('$kBaseUrl/api/login'),
+            headers: {
+              'Content-Type': 'application/json',
+              'Accept': 'application/json',
+            },
+            body: jsonEncode({
+              'email': _emailController.text.trim(),
+              'password': _passwordController.text,
+            }),
+          )
+          .timeout(const Duration(seconds: 15));
 
-      if (!mounted) return;
-      _routeByRole(role);
-    } on String catch (msg) {
-      // API returned { message: "..." }
-      if (!mounted) return;
-      setState(() => _errorMessage = msg);
+      final body = jsonDecode(response.body) as Map<String, dynamic>;
+
+      if (response.statusCode == 200) {
+        final user = body['user'] as Map<String, dynamic>;
+        final String role = user['role'] as String? ?? 'resident';
+        if (!mounted) return;
+        _routeByRole(role);
+      } else {
+        // 401 invalid credentials, 403 inactive account, etc.
+        setState(() =>
+            _errorMessage = body['message']?.toString() ?? 'Login failed.');
+      }
     } catch (e) {
-      if (!mounted) return;
       setState(() => _errorMessage = 'Could not connect. Check your network.');
     } finally {
       if (mounted) setState(() => _isLoading = false);
@@ -110,7 +112,7 @@ class _LoginPageState extends State<LoginPage>
   void _routeByRole(String role) {
     final Widget destination = switch (role) {
       'official' => const OfficialHomePage(),
-      _ => const HomePage(), // 'resident' and fallback
+      _ => const HomePage(), // 'resident' and any other role
     };
     Navigator.pushAndRemoveUntil(
       context,
@@ -127,13 +129,10 @@ class _LoginPageState extends State<LoginPage>
       body: SafeArea(
         child: Column(
           children: [
-            // ── Logo & App Name ─────────────────────────────────────────
-            const Expanded(
-              flex: 2,
-              child: _LogoSection(),
-            ),
+            // ── Logo ────────────────────────────────────────────────────
+            const Expanded(flex: 2, child: _LogoSection()),
 
-            // ── White Card ──────────────────────────────────────────────
+            // ── White Card ───────────────────────────────────────────────
             Expanded(
               flex: 5,
               child: FadeTransition(
@@ -141,8 +140,8 @@ class _LoginPageState extends State<LoginPage>
                 child: Container(
                   width: double.infinity,
                   margin: const EdgeInsets.symmetric(horizontal: 24),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 24, vertical: 28),
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: 24, vertical: 28),
                   decoration: BoxDecoration(
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(24),
@@ -177,14 +176,14 @@ class _LoginPageState extends State<LoginPage>
                       ),
                       const SizedBox(height: 24),
 
-                      // ── Error banner ──────────────────────────────────
+                      // ── Error banner ─────────────────────────────────
                       if (_errorMessage != null) ...[
                         _ErrorBanner(message: _errorMessage!),
                         const SizedBox(height: 14),
                       ],
 
-                      // ── Email ─────────────────────────────────────────
-                      _FieldLabel('Email'),
+                      // ── Email ────────────────────────────────────────
+                      const _FieldLabel('Email'),
                       const SizedBox(height: 6),
                       _InputField(
                         controller: _emailController,
@@ -199,8 +198,8 @@ class _LoginPageState extends State<LoginPage>
                       ),
                       const SizedBox(height: 16),
 
-                      // ── Password ──────────────────────────────────────
-                      _FieldLabel('Password'),
+                      // ── Password ─────────────────────────────────────
+                      const _FieldLabel('Password'),
                       const SizedBox(height: 6),
                       _InputField(
                         controller: _passwordController,
@@ -226,7 +225,7 @@ class _LoginPageState extends State<LoginPage>
                       ),
                       const SizedBox(height: 28),
 
-                      // ── Sign In Button ────────────────────────────────
+                      // ── Sign In Button ───────────────────────────────
                       SizedBox(
                         width: double.infinity,
                         height: 52,
@@ -257,7 +256,7 @@ class _LoginPageState extends State<LoginPage>
                       ),
                       const SizedBox(height: 18),
 
-                      // ── Register link ─────────────────────────────────
+                      // ── Register link ────────────────────────────────
                       Center(
                         child: GestureDetector(
                           onTap: _isLoading
@@ -308,7 +307,7 @@ class _LoginPageState extends State<LoginPage>
   }
 }
 
-// ─── Small private widgets ────────────────────────────────────────────────
+// ─── Small private widgets (unchanged) ───────────────────────────────────────
 
 class _LogoSection extends StatelessWidget {
   const _LogoSection();
@@ -340,8 +339,7 @@ class _LogoSection extends StatelessWidget {
                       fontWeight: FontWeight.bold,
                       letterSpacing: 0.5)),
               Text('Emergency Response',
-                  style:
-                      TextStyle(color: Colors.white70, fontSize: 12)),
+                  style: TextStyle(color: Colors.white70, fontSize: 12)),
             ],
           ),
         ],
@@ -431,13 +429,12 @@ class _ErrorBanner extends StatelessWidget {
       ),
       child: Row(
         children: [
-          const Icon(Icons.error_outline,
-              color: Color(0xFFB71C1C), size: 16),
+          const Icon(Icons.error_outline, color: Color(0xFFB71C1C), size: 16),
           const SizedBox(width: 8),
           Expanded(
             child: Text(message,
-                style: const TextStyle(
-                    fontSize: 12, color: Color(0xFFB71C1C))),
+                style:
+                    const TextStyle(fontSize: 12, color: Color(0xFFB71C1C))),
           ),
         ],
       ),

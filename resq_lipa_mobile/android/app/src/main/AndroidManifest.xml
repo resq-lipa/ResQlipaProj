@@ -20,7 +20,11 @@
             <meta-data
               android:name="io.flutter.embedding.android.NormalTheme"
               android:resource="@style/NormalTheme"
+               
               />
+              <meta-data
+                android:name="com.google.android.geo.API_KEY"
+                android:value="AIzaSyCXw9-LeIzXs9bFjw-RQRuk7xLqbK6t3Jk" />
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
@@ -43,4 +47,8 @@
             <data android:mimeType="text/plain"/>
         </intent>
     </queries>
+
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES"/>  
+    <uses-permission android:name="android.permission.INTERNET"/>    
 </manifest>

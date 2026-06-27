@@ -1,0 +1,13 @@
+import 'package:flutter/foundation.dart';
+
+class AppConfig {
+  static String get baseUrl {
+    if (kIsWeb) {
+      // Flutter Web (Chrome)
+      return 'http://localhost:8000';
+    } else {
+      // Physical Android phone
+      return 'http://192.168.1.13:8000';
+    }
+  }
+}

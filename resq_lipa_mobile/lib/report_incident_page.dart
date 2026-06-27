@@ -1,44 +1,104 @@
+// ============================================================
+// lib/pages/report_incident_page.dart
+// ============================================================
+
+import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:geocoding/geocoding.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
+
+import '../services/incident_report_service.dart';
+
+// ── Lipa City bounding box ────────────────────────────────────────────────────
+// const double _lipaNorthLat =  13.9900;
+// const double _lipaSouthLat =  13.8900;
+// const double _lipaWestLng  = 121.1200;
+// const double _lipaEastLng  = 121.2100;
+// const LatLng  _lipaCenter  = LatLng(13.9411, 121.1631);
+
+// bool _isInsideLipa(LatLng pos) =>
+//     pos.latitude  >= _lipaSouthLat &&
+//     pos.latitude  <= _lipaNorthLat &&
+//     pos.longitude >= _lipaWestLng  &&
+//     pos.longitude <= _lipaEastLng;
+
+// Change LatLng to use latlong2 package
+const double _lipaCenterLat = 13.9411;
+const double _lipaCenterLng = 121.1631;
 
 class ReportIncidentPage extends StatefulWidget {
   final String? preSelectedCategory;
+  // Pass logged-in user info from your auth state
+  final String? currentUserName;
+  final String? currentUserPhone;
 
-  const ReportIncidentPage({super.key, this.preSelectedCategory});
+  const ReportIncidentPage({
+    super.key,
+    this.preSelectedCategory,
+    this.currentUserName,
+    this.currentUserPhone,
+  });
 
   @override
   State<ReportIncidentPage> createState() => _ReportIncidentPageState();
 }
 
 class _ReportIncidentPageState extends State<ReportIncidentPage> {
-  final _descriptionController = TextEditingController();
-  final _manualLocationController = TextEditingController();
+  final _descriptionController     = TextEditingController();
+  final _manualLocationController  = TextEditingController();
+  final _reporterNameController    = TextEditingController();
+  final _reporterContactController = TextEditingController();
 
   String? _selectedCategory;
-  String _locationMode = 'GPS'; // 'GPS' or 'Manual'
-  bool _isSubmitting = false;
-  List<String> _uploadedPhotos = []; // will hold file paths or base64 later
+  String  _locationMode  = 'GPS';
+  bool    _isSubmitting  = false;
+  bool    _isFetchingGps = false;
+
+  // GPS result
+  double? _gpsLatitude;
+  double? _gpsLongitude;
+  String  _gpsStatusText   = 'Tap to fetch GPS location';
+  String? _gpsPlaceName;   // human-readable reverse-geocoded name
+
+  // Map picker (Manual mode)
+  LatLng?          _pickedLatLng;
+  String?          _pickedPlaceName;
+
+  // Photos
+  final List<File>  _selectedPhotos = [];
+  final ImagePicker _imagePicker    = ImagePicker();
 
   final List<Map<String, dynamic>> _incidentTypes = [
-    {'label': 'Fire', 'icon': Icons.local_fire_department, 'color': Color(0xFFE53935)},
-    {'label': 'Accident', 'icon': Icons.car_crash, 'color': Color(0xFFF9A825)},
-    {'label': 'Medical Emergency', 'icon': Icons.favorite, 'color': Color(0xFFE91E8C)},
-    {'label': 'Crime / Theft', 'icon': Icons.remove_moderator, 'color': Color(0xFF7B1FA2)},
-    {'label': 'Traffic Obstruction', 'icon': Icons.traffic, 'color': Color(0xFFE64A19)},
-    {'label': 'Natural Disaster', 'icon': Icons.thunderstorm, 'color': Color(0xFF1976D2)},
-    {'label': 'Flood', 'icon': Icons.water, 'color': Color(0xFF0288D1)},
-    {'label': 'Earthquake', 'icon': Icons.vibration, 'color': Color(0xFF795548)},
-    {'label': 'Missing Person', 'icon': Icons.person_search, 'color': Color(0xFF00897B)},
-    {'label': 'Power Outage', 'icon': Icons.power_off, 'color': Color(0xFFFB8C00)},
-    {'label': 'Hazardous Material', 'icon': Icons.warning_amber, 'color': Color(0xFFD84315)},
-    {'label': 'Other', 'icon': Icons.more_horiz, 'color': Color(0xFF546E7A)},
+    {'label': 'Fire',                'icon': Icons.local_fire_department, 'color': Color(0xFFE53935)},
+    {'label': 'Accident',            'icon': Icons.car_crash,             'color': Color(0xFFF9A825)},
+    {'label': 'Medical Emergency',   'icon': Icons.favorite,              'color': Color(0xFFE91E8C)},
+    {'label': 'Crime / Theft',       'icon': Icons.remove_moderator,      'color': Color(0xFF7B1FA2)},
+    {'label': 'Traffic Obstruction', 'icon': Icons.traffic,               'color': Color(0xFFE64A19)},
+    {'label': 'Natural Disaster',    'icon': Icons.thunderstorm,          'color': Color(0xFF1976D2)},
+    {'label': 'Flood',               'icon': Icons.water,                 'color': Color(0xFF0288D1)},
+    {'label': 'Earthquake',          'icon': Icons.vibration,             'color': Color(0xFF795548)},
+    {'label': 'Missing Person',      'icon': Icons.person_search,         'color': Color(0xFF00897B)},
+    {'label': 'Power Outage',        'icon': Icons.power_off,             'color': Color(0xFFFB8C00)},
+    {'label': 'Hazardous Material',  'icon': Icons.warning_amber,         'color': Color(0xFFD84315)},
+    {'label': 'Other',               'icon': Icons.more_horiz,            'color': Color(0xFF546E7A)},
   ];
 
   @override
   void initState() {
     super.initState();
-    // Pre-select category if passed from home page category chips
     if (widget.preSelectedCategory != null) {
       _selectedCategory = widget.preSelectedCategory;
+    }
+    // Pre-fill reporter info from logged-in user
+    if (widget.currentUserName != null) {
+      _reporterNameController.text = widget.currentUserName!;
+    }
+    if (widget.currentUserPhone != null) {
+      _reporterContactController.text = widget.currentUserPhone!;
     }
   }
 
@@ -46,11 +106,227 @@ class _ReportIncidentPageState extends State<ReportIncidentPage> {
   void dispose() {
     _descriptionController.dispose();
     _manualLocationController.dispose();
+    _reporterNameController.dispose();
+    _reporterContactController.dispose();
     super.dispose();
   }
 
+  // ─── GPS with reverse-geocoding ───────────────────────────────────────────
+  Future<void> _fetchGpsLocation() async {
+  setState(() {
+    _isFetchingGps = true;
+    _gpsStatusText = 'Fetching location...';
+    _gpsLatitude   = null;
+    _gpsLongitude  = null;
+  });
+
+  try {
+    bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
+    if (!serviceEnabled) {
+      setState(() => _gpsStatusText = 'Location services are disabled.');
+      return;
+    }
+
+    LocationPermission permission = await Geolocator.checkPermission();
+    if (permission == LocationPermission.denied) {
+      permission = await Geolocator.requestPermission();
+      if (permission == LocationPermission.denied) {
+        setState(() => _gpsStatusText = 'Location permission denied.');
+        return;
+      }
+    }
+    if (permission == LocationPermission.deniedForever) {
+      setState(() => _gpsStatusText = 'Location permission permanently denied.');
+      return;
+    }
+
+    final position = await Geolocator.getCurrentPosition(
+      desiredAccuracy: LocationAccuracy.high,
+    );
+
+    // Set coordinates first so the green panel shows
+    setState(() {
+      _gpsLatitude  = position.latitude;
+      _gpsLongitude = position.longitude;
+      _gpsStatusText = 'Resolving address...';
+    });
+
+    // Now reverse-geocode
+    String placeName = '';
+    try {
+      final placemarks = await placemarkFromCoordinates(
+        position.latitude,
+        position.longitude,
+      );
+      if (placemarks.isNotEmpty) {
+        final p = placemarks.first;
+        // Build: "Street, Barangay, City" — skip duplicates and nulls
+        final parts = <String>[];
+        if (p.thoroughfare != null && p.thoroughfare!.isNotEmpty)
+          parts.add(p.thoroughfare!);
+        if (p.subLocality != null && p.subLocality!.isNotEmpty)
+          parts.add(p.subLocality!);
+        if (p.locality != null && p.locality!.isNotEmpty)
+          parts.add(p.locality!);
+        if (p.administrativeArea != null && p.administrativeArea!.isNotEmpty &&
+            !parts.contains(p.administrativeArea))
+          parts.add(p.administrativeArea!);
+        placeName = parts.isNotEmpty
+            ? parts.join(', ')
+            : '${position.latitude.toStringAsFixed(5)}, ${position.longitude.toStringAsFixed(5)}';
+      }
+    } catch (e) {
+      placeName = '${position.latitude.toStringAsFixed(5)}, ${position.longitude.toStringAsFixed(5)}';
+    }
+
+    setState(() {
+      _gpsPlaceName  = placeName;
+      _gpsStatusText = placeName;
+    });
+  } catch (e) {
+    setState(() {
+      _gpsLatitude   = null;
+      _gpsLongitude  = null;
+      _gpsStatusText = 'Failed to get location: $e';
+    });
+  } finally {
+    if (mounted) setState(() => _isFetchingGps = false);
+  }
+}
+
+  // ─── Map Picker (Lipa City only) ──────────────────────────────────────────
+ Future<void> _openMapPicker() async {
+  if (kIsWeb) return; // never opens on web
+  final result = await Navigator.push<_PickedLocation>(
+    context,
+    MaterialPageRoute(
+      builder: (_) => _LipaCityMapPicker(  
+        initialPosition: _pickedLatLng,
+      ),
+    ),
+  );
+  if (result != null) {
+    setState(() {
+      _pickedLatLng    = result.latLng;
+      _pickedPlaceName = result.placeName;
+      _manualLocationController.text = result.placeName;
+    });
+  }
+}
+
+  // ─── Photos (JPEG / PNG only) ─────────────────────────────────────────────
+  Future<void> _pickPhotos() async {
+    if (_selectedPhotos.length >= 5) {
+      _showSnackBar('Maximum 5 photos allowed.');
+      return;
+    }
+
+    final pickedFiles = await _imagePicker.pickMultiImage(imageQuality: 80);
+    if (pickedFiles.isEmpty) return;
+
+    final List<File> validFiles   = [];
+    final List<String> rejected   = [];
+
+    for (final xfile in pickedFiles) {
+      final ext = xfile.path.split('.').last.toLowerCase();
+      if (ext == 'jpg' || ext == 'jpeg' || ext == 'png') {
+        validFiles.add(File(xfile.path));
+      } else {
+        rejected.add(xfile.name);
+      }
+    }
+
+    if (rejected.isNotEmpty) {
+      _showFormatError(rejected);
+    }
+
+    final remaining = 5 - _selectedPhotos.length;
+    final toAdd     = validFiles.take(remaining).toList();
+    if (toAdd.isNotEmpty) {
+      setState(() => _selectedPhotos.addAll(toAdd));
+    }
+
+    if (validFiles.length > remaining) {
+      _showSnackBar('Only $remaining more photo(s) could be added (max 5).');
+    }
+  }
+
+  void _showFormatError(List<String> fileNames) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: Row(
+          children: const [
+            Icon(Icons.image_not_supported, color: Color(0xFFB71C1C)),
+            SizedBox(width: 8),
+            Text('Invalid Photo Format',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+          ],
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'The following file(s) were not added because only JPEG and PNG photos are accepted:',
+              style: TextStyle(fontSize: 13),
+            ),
+            const SizedBox(height: 10),
+            ...fileNames.map((name) => Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.close, color: Color(0xFFB71C1C), size: 16),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(name,
+                            style: const TextStyle(
+                                fontSize: 12, color: Color(0xFF333333))),
+                      ),
+                    ],
+                  ),
+                )),
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFFEBEE),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: const Row(
+                children: [
+                  Icon(Icons.info_outline, color: Color(0xFFB71C1C), size: 16),
+                  SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      'Please convert your photos to JPEG (.jpg) or PNG (.png) format before uploading.',
+                      style: TextStyle(
+                          fontSize: 12, color: Color(0xFFB71C1C)),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Got it',
+                style: TextStyle(
+                    color: Color(0xFFB71C1C), fontWeight: FontWeight.bold)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _removePhoto(int index) =>
+      setState(() => _selectedPhotos.removeAt(index));
+
+  // ─── Submit ───────────────────────────────────────────────────────────────
   Future<void> _handleSubmit() async {
-    // Validation
     if (_selectedCategory == null) {
       _showSnackBar('Please select an incident type.');
       return;
@@ -59,26 +335,31 @@ class _ReportIncidentPageState extends State<ReportIncidentPage> {
       _showSnackBar('Please provide a description.');
       return;
     }
+    if (_locationMode == 'GPS' && (_gpsLatitude == null || _gpsLongitude == null)) {
+      _showSnackBar('Please fetch your GPS location first.');
+      return;
+    }
     if (_locationMode == 'Manual' && _manualLocationController.text.trim().isEmpty) {
-      _showSnackBar('Please enter a location or landmark.');
+      _showSnackBar('Please pick a location on the map.');
       return;
     }
 
     setState(() => _isSubmitting = true);
 
     try {
-      // TODO: Replace with actual API call
-      // await ApiService.submitReport(
-      //   category: _selectedCategory!,
-      //   description: _descriptionController.text.trim(),
-      //   locationMode: _locationMode,
-      //   manualLocation: _manualLocationController.text.trim(),
-      //   photos: _uploadedPhotos,
-      // );
-      await Future.delayed(const Duration(seconds: 1)); // simulate network
+      await IncidentReportService.submitReport(
+        category:        _selectedCategory!,
+        description:     _descriptionController.text.trim(),
+        locationMode:    _locationMode,
+        latitude:        _locationMode == 'GPS' ? _gpsLatitude  : _pickedLatLng?.latitude,
+        longitude:       _locationMode == 'GPS' ? _gpsLongitude : _pickedLatLng?.longitude,
+        manualLocation:  _manualLocationController.text.trim(),
+        reporterName:    _reporterNameController.text.trim(),
+        reporterContact: _reporterContactController.text.trim(),
+        photos:          _selectedPhotos,
+      );
 
       if (!mounted) return;
-
       _showSnackBar('Report submitted successfully!', isError: false);
       Navigator.pop(context);
     } catch (e) {
@@ -93,11 +374,13 @@ class _ReportIncidentPageState extends State<ReportIncidentPage> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(message),
-        backgroundColor: isError ? const Color(0xFFB71C1C) : const Color(0xFF388E3C),
+        backgroundColor:
+            isError ? const Color(0xFFB71C1C) : const Color(0xFF388E3C),
       ),
     );
   }
 
+  // ─── UI ───────────────────────────────────────────────────────────────────
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -110,23 +393,11 @@ class _ReportIncidentPageState extends State<ReportIncidentPage> {
           icon: const Icon(Icons.arrow_back),
           onPressed: () => Navigator.pop(context),
         ),
-        title: const Text(
-          'Report Incident',
-          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
-        ),
+        title: const Text('Report Incident',
+            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
         actions: [
-          IconButton(
-            onPressed: () {
-              // TODO: Navigate to HomePage
-            },
-            icon: const Icon(Icons.home_outlined),
-          ),
-          IconButton(
-            onPressed: () {
-              // TODO: Navigate to MyReportsPage
-            },
-            icon: const Icon(Icons.grid_view_outlined),
-          ),
+          IconButton(onPressed: () {}, icon: const Icon(Icons.home_outlined)),
+          IconButton(onPressed: () {}, icon: const Icon(Icons.grid_view_outlined)),
         ],
       ),
       body: SingleChildScrollView(
@@ -137,6 +408,8 @@ class _ReportIncidentPageState extends State<ReportIncidentPage> {
             _buildEmergencyBanner(),
             const SizedBox(height: 16),
             _buildIncidentDetailsCard(),
+            const SizedBox(height: 16),
+            _buildReporterCard(),
             const SizedBox(height: 24),
             _buildSubmitButton(),
             const SizedBox(height: 12),
@@ -154,7 +427,14 @@ class _ReportIncidentPageState extends State<ReportIncidentPage> {
     );
   }
 
-  // ─── Emergency Banner ──────────────────────────────────────────────────────
+  // (Keep all your existing _buildEmergencyBanner, _buildIncidentDetailsCard,
+  //  _buildReporterCard, _fieldLabel, _buildCategoryDropdown,
+  //  _buildDescriptionField, _buildLocationToggle, _locationButton,
+  //  _buildSubmitButton, _buildSimpleTextField widgets unchanged)
+  //
+  // Only replace _buildGpsPanel, _buildManualLocationField,
+  // and _buildPhotoUploader as shown below:
+
   Widget _buildEmergencyBanner() {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -171,19 +451,14 @@ class _ReportIncidentPageState extends State<ReportIncidentPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  'Emergency Hotline',
-                  style: TextStyle(
-                    color: Color(0xFFB71C1C),
-                    fontWeight: FontWeight.bold,
-                    fontSize: 13,
-                  ),
-                ),
+                Text('Emergency Hotline',
+                    style: TextStyle(
+                        color: Color(0xFFB71C1C),
+                        fontWeight: FontWeight.bold,
+                        fontSize: 13)),
                 SizedBox(height: 2),
-                Text(
-                  'For life-threatening emergencies, call 911 immediately',
-                  style: TextStyle(color: Color(0xFFB71C1C), fontSize: 12),
-                ),
+                Text('For life-threatening emergencies, call 911 immediately',
+                    style: TextStyle(color: Color(0xFFB71C1C), fontSize: 12)),
               ],
             ),
           ),
@@ -192,54 +467,66 @@ class _ReportIncidentPageState extends State<ReportIncidentPage> {
     );
   }
 
-  // ─── Incident Details Card ─────────────────────────────────────────────────
   Widget _buildIncidentDetailsCard() {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-      ),
+          color: Colors.white, borderRadius: BorderRadius.circular(16)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Incident Details',
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.bold,
-              color: Color(0xFF1A2B4A),
-            ),
-          ),
+          const Text('Incident Details',
+              style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFF1A2B4A))),
           const SizedBox(height: 16),
-
-          // Category dropdown
           _fieldLabel('Category', required: true),
           _buildCategoryDropdown(),
           const SizedBox(height: 16),
-
-          // Description
           _fieldLabel('Description', required: true),
           _buildDescriptionField(),
           const SizedBox(height: 6),
           const Text(
-            'AI will analyze your description to classify the incident',
-            style: TextStyle(fontSize: 11, color: Color(0xFF5B8DB8)),
-          ),
+              'AI will analyze your description to classify the incident',
+              style: TextStyle(fontSize: 11, color: Color(0xFF5B8DB8))),
           const SizedBox(height: 16),
-
-          // Location
           _fieldLabel('Location', required: true),
           _buildLocationToggle(),
-          if (_locationMode == 'Manual') ...[
-            const SizedBox(height: 10),
-            _buildManualLocationField(),
-          ],
+          const SizedBox(height: 10),
+          if (_locationMode == 'GPS') _buildGpsPanel() else _buildManualLocationField(),
           const SizedBox(height: 16),
-
-          // Photos
           _fieldLabel('Photos (Optional)'),
           _buildPhotoUploader(),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildReporterCard() {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+          color: Colors.white, borderRadius: BorderRadius.circular(16)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('Reporter Info',
+              style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFF1A2B4A))),
+          const SizedBox(height: 16),
+          _fieldLabel('Full Name'),
+          _buildSimpleTextField(
+              controller: _reporterNameController,
+              hint: 'Your full name'),
+          const SizedBox(height: 12),
+          _fieldLabel('Phone Number'),
+          _buildSimpleTextField(
+              controller: _reporterContactController,
+              hint: 'Your phone number',
+              keyboardType: TextInputType.phone),
         ],
       ),
     );
@@ -252,16 +539,14 @@ class _ReportIncidentPageState extends State<ReportIncidentPage> {
         text: TextSpan(
           text: label,
           style: const TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w600,
-            color: Color(0xFF333333),
-          ),
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: Color(0xFF333333)),
           children: required
               ? const [
                   TextSpan(
-                    text: ' *',
-                    style: TextStyle(color: Color(0xFFB71C1C)),
-                  )
+                      text: ' *',
+                      style: TextStyle(color: Color(0xFFB71C1C)))
                 ]
               : [],
         ),
@@ -269,7 +554,6 @@ class _ReportIncidentPageState extends State<ReportIncidentPage> {
     );
   }
 
-  // ─── Category Dropdown ─────────────────────────────────────────────────────
   Widget _buildCategoryDropdown() {
     return Container(
       decoration: BoxDecoration(
@@ -283,10 +567,8 @@ class _ReportIncidentPageState extends State<ReportIncidentPage> {
           isExpanded: true,
           hint: const Padding(
             padding: EdgeInsets.only(left: 4),
-            child: Text(
-              'Select incident type',
-              style: TextStyle(color: Colors.grey, fontSize: 14),
-            ),
+            child: Text('Select incident type',
+                style: TextStyle(color: Colors.grey, fontSize: 14)),
           ),
           icon: const Icon(Icons.keyboard_arrow_down, color: Colors.grey),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
@@ -311,7 +593,6 @@ class _ReportIncidentPageState extends State<ReportIncidentPage> {
     );
   }
 
-  // ─── Description Field ─────────────────────────────────────────────────────
   Widget _buildDescriptionField() {
     return TextField(
       controller: _descriptionController,
@@ -327,29 +608,27 @@ class _ReportIncidentPageState extends State<ReportIncidentPage> {
         filled: true,
         fillColor: const Color(0xFFF5F5F5),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Color(0xFFE0E0E0)),
-        ),
+            borderRadius: BorderRadius.circular(12),
+            borderSide: const BorderSide(color: Color(0xFFE0E0E0))),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Color(0xFFE0E0E0)),
-        ),
+            borderRadius: BorderRadius.circular(12),
+            borderSide: const BorderSide(color: Color(0xFFE0E0E0))),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Color(0xFFB71C1C), width: 1.5),
-        ),
-        contentPadding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
+            borderRadius: BorderRadius.circular(12),
+            borderSide:
+                const BorderSide(color: Color(0xFFB71C1C), width: 1.5)),
+        contentPadding:
+            const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
       ),
     );
   }
 
-  // ─── Location Toggle ───────────────────────────────────────────────────────
   Widget _buildLocationToggle() {
     return Row(
       children: [
         Expanded(child: _locationButton('GPS', Icons.gps_fixed)),
         const SizedBox(width: 10),
-        Expanded(child: _locationButton('Manual', Icons.edit_note)),
+        Expanded(child: _locationButton('Manual', Icons.map)),
       ],
     );
   }
@@ -364,7 +643,9 @@ class _ReportIncidentPageState extends State<ReportIncidentPage> {
           color: isSelected ? const Color(0xFFEEF4FF) : const Color(0xFFF5F5F5),
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
-            color: isSelected ? const Color(0xFF1976D2) : const Color(0xFFE0E0E0),
+            color: isSelected
+                ? const Color(0xFF1976D2)
+                : const Color(0xFFE0E0E0),
             width: isSelected ? 1.5 : 1,
           ),
         ),
@@ -375,12 +656,11 @@ class _ReportIncidentPageState extends State<ReportIncidentPage> {
                 size: 22),
             const SizedBox(height: 4),
             Text(
-              mode == 'GPS' ? 'Use GPS' : 'Manual',
+              mode == 'GPS' ? 'Use GPS' : 'Pick on Map',
               style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.bold,
-                color: isSelected ? const Color(0xFF1976D2) : Colors.grey,
-              ),
+                  fontSize: 13,
+                  fontWeight: FontWeight.bold,
+                  color: isSelected ? const Color(0xFF1976D2) : Colors.grey),
             ),
           ],
         ),
@@ -388,73 +668,296 @@ class _ReportIncidentPageState extends State<ReportIncidentPage> {
     );
   }
 
-  // ─── Manual Location Field ─────────────────────────────────────────────────
+  // ── GPS panel: shows place name ───────────────────────────────────────────
+  Widget _buildGpsPanel() {
+    return GestureDetector(
+      onTap: _isFetchingGps ? null : _fetchGpsLocation,
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 14),
+        decoration: BoxDecoration(
+          color: _gpsLatitude != null
+              ? const Color(0xFFE8F5E9)
+              : const Color(0xFFF5F5F5),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: _gpsLatitude != null
+                ? const Color(0xFF388E3C)
+                : const Color(0xFFBDBDBD),
+          ),
+        ),
+        child: Row(
+          children: [
+            _isFetchingGps
+                ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2))
+                : Icon(
+                    _gpsLatitude != null
+                        ? Icons.check_circle
+                        : Icons.gps_not_fixed,
+                    color: _gpsLatitude != null
+                        ? const Color(0xFF388E3C)
+                        : Colors.grey,
+                    size: 20),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    _gpsStatusText,
+                    style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: _gpsLatitude != null
+                            ? const Color(0xFF388E3C)
+                            : Colors.grey),
+                  ),
+                  if (_gpsLatitude != null) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      '${_gpsLatitude!.toStringAsFixed(5)}, ${_gpsLongitude!.toStringAsFixed(5)}',
+                      style: const TextStyle(
+                          fontSize: 11, color: Colors.grey),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            if (!_isFetchingGps)
+              Text(
+                _gpsLatitude != null ? 'Re-fetch' : 'Fetch',
+                style: const TextStyle(
+                    fontSize: 12,
+                    color: Color(0xFF1976D2),
+                    fontWeight: FontWeight.bold),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ── Manual: shows picked place name + "Change" button ────────────────────
   Widget _buildManualLocationField() {
+  return Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      // ── Web fallback: plain text field ──────────────────────────────
+      if (kIsWeb) ...[
+        TextField(
+          controller: _manualLocationController,
+          decoration: InputDecoration(
+            hintText: 'Enter location (e.g. Brgy. Maraouy, Lipa City)',
+            hintStyle: const TextStyle(color: Colors.grey, fontSize: 13),
+            prefixIcon: const Icon(Icons.location_on_outlined,
+                color: Colors.grey, size: 18),
+            filled: true,
+            fillColor: const Color(0xFFF5F5F5),
+            border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: const BorderSide(color: Color(0xFFE0E0E0))),
+            enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: const BorderSide(color: Color(0xFFE0E0E0))),
+            focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide:
+                    const BorderSide(color: Color(0xFFB71C1C), width: 1.5)),
+            contentPadding:
+                const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
+          ),
+        ),
+        const SizedBox(height: 6),
+        const Text(
+          'Map picker is unavailable on web — please type your location',
+          style: TextStyle(fontSize: 11, color: Color(0xFF5B8DB8)),
+        ),
+      ]
+
+      // ── Mobile: tap-to-open map picker ──────────────────────────────
+      else ...[
+        GestureDetector(
+          onTap: _openMapPicker,
+          child: Container(
+            width: double.infinity,
+            padding:
+                const EdgeInsets.symmetric(vertical: 16, horizontal: 14),
+            decoration: BoxDecoration(
+              color: _pickedLatLng != null
+                  ? const Color(0xFFE8F5E9)
+                  : const Color(0xFFF5F5F5),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: _pickedLatLng != null
+                    ? const Color(0xFF388E3C)
+                    : const Color(0xFFBDBDBD),
+              ),
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  _pickedLatLng != null
+                      ? Icons.location_on
+                      : Icons.map_outlined,
+                  color: _pickedLatLng != null
+                      ? const Color(0xFF388E3C)
+                      : Colors.grey,
+                  size: 20,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        _pickedPlaceName ??
+                            'Tap to pick location in Lipa City',
+                        style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: _pickedLatLng != null
+                                ? const Color(0xFF388E3C)
+                                : Colors.grey),
+                      ),
+                      if (_pickedLatLng != null) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          '${_pickedLatLng!.latitude.toStringAsFixed(5)}, ${_pickedLatLng!.longitude.toStringAsFixed(5)}',
+                          style: const TextStyle(
+                              fontSize: 11, color: Colors.grey),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                Text(
+                  _pickedLatLng != null ? 'Change' : 'Open Map',
+                  style: const TextStyle(
+                      fontSize: 12,
+                      color: Color(0xFF1976D2),
+                      fontWeight: FontWeight.bold),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 6),
+        const Text(
+          'Map is limited to Lipa City, Batangas only',
+          style: TextStyle(fontSize: 11, color: Color(0xFF5B8DB8)),
+        ),
+      ],
+    ],
+  );
+}
+
+  Widget _buildSimpleTextField({
+    required TextEditingController controller,
+    required String hint,
+    TextInputType keyboardType = TextInputType.text,
+  }) {
     return TextField(
-      controller: _manualLocationController,
+      controller: controller,
+      keyboardType: keyboardType,
       decoration: InputDecoration(
-        hintText: 'Enter location or landmark',
+        hintText: hint,
         hintStyle: const TextStyle(color: Colors.grey, fontSize: 13),
         filled: true,
         fillColor: const Color(0xFFF5F5F5),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Color(0xFFE0E0E0)),
-        ),
+            borderRadius: BorderRadius.circular(12),
+            borderSide: const BorderSide(color: Color(0xFFE0E0E0))),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Color(0xFFE0E0E0)),
-        ),
+            borderRadius: BorderRadius.circular(12),
+            borderSide: const BorderSide(color: Color(0xFFE0E0E0))),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Color(0xFFB71C1C), width: 1.5),
-        ),
-        contentPadding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
+            borderRadius: BorderRadius.circular(12),
+            borderSide:
+                const BorderSide(color: Color(0xFFB71C1C), width: 1.5)),
+        contentPadding:
+            const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
       ),
     );
   }
 
-  // ─── Photo Uploader ────────────────────────────────────────────────────────
   Widget _buildPhotoUploader() {
-    return GestureDetector(
-      onTap: () {
-        // TODO: Implement image picker
-        // Use image_picker package:
-        // final picker = ImagePicker();
-        // final images = await picker.pickMultiImage();
-      },
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(vertical: 32),
-        decoration: BoxDecoration(
-          color: const Color(0xFFF5F5F5),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: const Color(0xFFBDBDBD),
-            style: BorderStyle.solid,
+    return Column(
+      children: [
+        if (_selectedPhotos.isNotEmpty) ...[
+          SizedBox(
+            height: 80,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: _selectedPhotos.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 8),
+              itemBuilder: (context, index) {
+                return Stack(
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: Image.file(_selectedPhotos[index],
+                          width: 80, height: 80, fit: BoxFit.cover),
+                    ),
+                    Positioned(
+                      top: 2,
+                      right: 2,
+                      child: GestureDetector(
+                        onTap: () => _removePhoto(index),
+                        child: Container(
+                          decoration: const BoxDecoration(
+                              color: Colors.black54,
+                              shape: BoxShape.circle),
+                          child: const Icon(Icons.close,
+                              color: Colors.white, size: 16),
+                        ),
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
           ),
-        ),
-        child: const Column(
-          children: [
-            Icon(Icons.camera_alt_outlined, color: Colors.grey, size: 36),
-            SizedBox(height: 8),
-            Text(
-              'Tap to upload photos',
-              style: TextStyle(
-                  color: Colors.grey, fontSize: 13, fontWeight: FontWeight.w500),
+          const SizedBox(height: 10),
+        ],
+        if (_selectedPhotos.length < 5)
+          GestureDetector(
+            onTap: _pickPhotos,
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(vertical: 24),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF5F5F5),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: const Color(0xFFBDBDBD)),
+              ),
+              child: Column(
+                children: [
+                  const Icon(Icons.camera_alt_outlined,
+                      color: Colors.grey, size: 32),
+                  const SizedBox(height: 6),
+                  Text(
+                    _selectedPhotos.isEmpty
+                        ? 'Tap to upload photos'
+                        : 'Add more photos (${_selectedPhotos.length}/5)',
+                    style: const TextStyle(
+                        color: Colors.grey,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w500),
+                  ),
+                  const SizedBox(height: 2),
+                  const Text('JPEG and PNG only · Max 5 photos · 10MB each',
+                      style: TextStyle(color: Colors.grey, fontSize: 11)),
+                ],
+              ),
             ),
-            SizedBox(height: 4),
-            Text(
-              'Max 5 photos, 10MB each',
-              style: TextStyle(color: Colors.grey, fontSize: 11),
-            ),
-          ],
-        ),
-      ),
+          ),
+      ],
     );
   }
 
-  // ─── Submit Button ─────────────────────────────────────────────────────────
   Widget _buildSubmitButton() {
     return SizedBox(
       width: double.infinity,
@@ -466,22 +969,235 @@ class _ReportIncidentPageState extends State<ReportIncidentPage> {
                 width: 20,
                 height: 20,
                 child: CircularProgressIndicator(
-                    color: Colors.white, strokeWidth: 2.5),
-              )
+                    color: Colors.white, strokeWidth: 2.5))
             : const Icon(Icons.upload_outlined),
         label: Text(
           _isSubmitting ? 'Submitting...' : 'Submit Report',
           style: const TextStyle(
-              fontSize: 16, fontWeight: FontWeight.bold, letterSpacing: 0.5),
+              fontSize: 16,
+              fontWeight: FontWeight.bold,
+              letterSpacing: 0.5),
         ),
         style: ElevatedButton.styleFrom(
           backgroundColor: const Color(0xFFB71C1C),
           foregroundColor: Colors.white,
-          disabledBackgroundColor: const Color(0xFFB71C1C).withOpacity(0.6),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          disabledBackgroundColor:
+              const Color(0xFFB71C1C).withOpacity(0.6),
+          shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14)),
           elevation: 3,
           shadowColor: const Color(0xFFB71C1C).withOpacity(0.4),
         ),
+      ),
+    );
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Lipa City Map Picker — full screen, bounded to Lipa City
+// ─────────────────────────────────────────────────────────────────────────────
+class _PickedLocation {
+  final LatLng latLng;
+  final String placeName;
+  const _PickedLocation(this.latLng, this.placeName);
+}
+
+class _LipaCityMapPicker extends StatefulWidget {
+  final LatLng? initialPosition;
+  const _LipaCityMapPicker({this.initialPosition});
+
+  @override
+  State<_LipaCityMapPicker> createState() => _LipaCityMapPickerState();
+}
+
+class _LipaCityMapPickerState extends State<_LipaCityMapPicker> {
+  final MapController _mapController = MapController();
+  LatLng? _markerPos;
+  String  _placeName   = '';
+  bool    _isResolving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _markerPos = widget.initialPosition;
+  }
+
+  Future<void> _onTap(TapPosition tapPosition, LatLng pos) async {
+    setState(() {
+      _markerPos   = pos;
+      _isResolving = true;
+      _placeName   = 'Resolving address...';
+    });
+
+    try {
+      final placemarks = await placemarkFromCoordinates(
+          pos.latitude, pos.longitude);
+      if (placemarks.isNotEmpty) {
+        final p = placemarks.first;
+        final parts = <String>[];
+        if (p.thoroughfare != null && p.thoroughfare!.isNotEmpty)
+          parts.add(p.thoroughfare!);
+        if (p.subLocality != null && p.subLocality!.isNotEmpty)
+          parts.add(p.subLocality!);
+        if (p.locality != null && p.locality!.isNotEmpty)
+          parts.add(p.locality!);
+        if (p.administrativeArea != null && p.administrativeArea!.isNotEmpty)
+          parts.add(p.administrativeArea!);
+        _placeName = parts.isNotEmpty
+            ? parts.join(', ')
+            : '${pos.latitude.toStringAsFixed(5)}, ${pos.longitude.toStringAsFixed(5)}';
+      }
+    } catch (_) {
+      _placeName =
+          '${pos.latitude.toStringAsFixed(5)}, ${pos.longitude.toStringAsFixed(5)}';
+    } finally {
+      if (mounted) setState(() => _isResolving = false);
+    }
+  }
+
+  void _confirmSelection() {
+    if (_markerPos == null) return;
+    Navigator.pop(context, _PickedLocation(_markerPos!, _placeName));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        backgroundColor: const Color(0xFFB71C1C),
+        foregroundColor: Colors.white,
+        title: const Text('Pick Location',
+            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+        actions: [
+          if (_markerPos != null)
+            TextButton(
+              onPressed: _isResolving ? null : _confirmSelection,
+              child: const Text('Confirm',
+                  style: TextStyle(
+                      color: Colors.white, fontWeight: FontWeight.bold)),
+            ),
+        ],
+      ),
+      body: Stack(
+        children: [
+          FlutterMap(
+            mapController: _mapController,
+            options: MapOptions(
+              initialCenter: widget.initialPosition ??
+                  const LatLng(_lipaCenterLat, _lipaCenterLng),
+              initialZoom: 14,
+              onTap: _onTap,
+            ),
+            children: [
+              // Free OpenStreetMap tiles — no API key needed
+              TileLayer(
+                urlTemplate:
+                    'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                userAgentPackageName: 'com.example.resq_lipa_mobile', 
+              ),
+              if (_markerPos != null)
+                MarkerLayer(
+                  markers: [
+                    Marker(
+                      point: _markerPos!,
+                      width: 40,
+                      height: 40,
+                      child: const Icon(
+                        Icons.location_pin,
+                        color: Color(0xFFB71C1C),
+                        size: 40,
+                      ),
+                    ),
+                  ],
+                ),
+            ],
+          ),
+
+          // Hint when no pin
+          if (_markerPos == null)
+            Positioned(
+              top: 16,
+              left: 0,
+              right: 0,
+              child: Center(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: 16, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withOpacity(0.95),
+                    borderRadius: BorderRadius.circular(20),
+                    boxShadow: [
+                      BoxShadow(
+                          color: Colors.black.withOpacity(0.1),
+                          blurRadius: 8),
+                    ],
+                  ),
+                  child: const Text(
+                    'Tap anywhere on the map to pin your location',
+                    style:
+                        TextStyle(fontSize: 13, color: Color(0xFF1A2B4A)),
+                  ),
+                ),
+              ),
+            ),
+
+          // Bottom card with place name + confirm button
+          if (_markerPos != null)
+            Positioned(
+              bottom: 24,
+              left: 16,
+              right: 16,
+              child: Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(14),
+                  boxShadow: [
+                    BoxShadow(
+                        color: Colors.black.withOpacity(0.12),
+                        blurRadius: 12,
+                        offset: const Offset(0, 4)),
+                  ],
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.location_on,
+                        color: Color(0xFFB71C1C), size: 22),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: _isResolving
+                          ? const Text('Resolving address...',
+                              style: TextStyle(
+                                  fontSize: 13, color: Colors.grey))
+                          : Text(
+                              _placeName,
+                              style: const TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                  color: Color(0xFF1A2B4A)),
+                            ),
+                    ),
+                    const SizedBox(width: 8),
+                    ElevatedButton(
+                      onPressed: _isResolving ? null : _confirmSelection,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFFB71C1C),
+                        foregroundColor: Colors.white,
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10)),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 14, vertical: 10),
+                      ),
+                      child: const Text('Use this',
+                          style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.bold)),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }

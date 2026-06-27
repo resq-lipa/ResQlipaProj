@@ -4,12 +4,13 @@ import 'package:http/http.dart' as http;
 import 'register_page.dart';
 import 'home_page.dart';
 import 'official_home_page.dart';
+import 'config.dart';
 
 // ─── CONFIG ────────────────────────────────────────────────────────────────────
 // Android emulator  → 10.0.2.2  (points to host machine's localhost)
 // Physical device   → your LAN IP, e.g. http://192.168.1.100
 // iOS simulator     → localhost or 127.0.0.1
-const String kBaseUrl = 'http://localhost:8000';
+
 // ───────────────────────────────────────────────────────────────────────────────
 
 class LoginPage extends StatefulWidget {
@@ -77,7 +78,7 @@ class _LoginPageState extends State<LoginPage>
     try {
       final response = await http
           .post(
-            Uri.parse('$kBaseUrl/api/login'),
+            Uri.parse('${AppConfig.baseUrl}/api/login'),
             headers: {
               'Content-Type': 'application/json',
               'Accept': 'application/json',
@@ -92,11 +93,13 @@ class _LoginPageState extends State<LoginPage>
       final body = jsonDecode(response.body) as Map<String, dynamic>;
 
       if (response.statusCode == 200) {
-        final user = body['user'] as Map<String, dynamic>;
-        final String role = user['role'] as String? ?? 'resident';
-        if (!mounted) return;
-        _routeByRole(role);
-      } else {
+  final user = body['user'] as Map<String, dynamic>;
+  final String role     = user['role']         as String? ?? 'resident';
+  final String fullName = user['full_name']     as String? ?? '';
+  final String phone    = user['phone_number']  as String? ?? '';
+  if (!mounted) return;
+  _routeByRole(role, fullName, phone);
+} else {
         // 401 invalid credentials, 403 inactive account, etc.
         setState(() =>
             _errorMessage = body['message']?.toString() ?? 'Login failed.');
@@ -109,17 +112,17 @@ class _LoginPageState extends State<LoginPage>
   }
 
   // ── Role-based routing ───────────────────────────────────────────────────
-  void _routeByRole(String role) {
-    final Widget destination = switch (role) {
-      'official' => const OfficialHomePage(),
-      _ => const HomePage(), // 'resident' and any other role
-    };
-    Navigator.pushAndRemoveUntil(
-      context,
-      MaterialPageRoute(builder: (_) => destination),
-      (route) => false,
-    );
-  }
+  void _routeByRole(String role, String fullName, String phone) {
+  final Widget destination = switch (role) {
+    'official' => const OfficialHomePage(),
+    _ => HomePage(currentUserName: fullName, currentUserPhone: phone),
+  };
+  Navigator.pushAndRemoveUntil(
+    context,
+    MaterialPageRoute(builder: (_) => destination),
+    (route) => false,
+  );
+}
 
   // ════════════════════════════════════════════════════════════════════════
   @override
@@ -153,6 +156,7 @@ class _LoginPageState extends State<LoginPage>
                       ),
                     ],
                   ),
+                  
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [

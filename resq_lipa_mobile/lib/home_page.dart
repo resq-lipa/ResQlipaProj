@@ -5,7 +5,14 @@ import 'report_detail_page.dart';
 import 'profile_page.dart';
 
 class HomePage extends StatefulWidget {
-  const HomePage({super.key});
+  final String currentUserName;
+  final String currentUserPhone;
+
+  const HomePage({
+    super.key,
+    this.currentUserName = '',
+    this.currentUserPhone = '',
+  });
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -231,33 +238,36 @@ class _HomePageState extends State<HomePage> {
 
   // ─── Report Emergency Button ───────────────────────────────────────────────
   Widget _buildReportEmergencyButton() {
-    return SizedBox(
-      width: double.infinity,
-      height: 58,
-      child: ElevatedButton.icon(
-        onPressed: () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (context) => const ReportIncidentPage(),
+  return SizedBox(
+    width: double.infinity,
+    height: 58,
+    child: ElevatedButton.icon(
+      onPressed: () {
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (context) => ReportIncidentPage(
+              currentUserName:  widget.currentUserName,   // ← add this
+              currentUserPhone: widget.currentUserPhone,  // ← add this
             ),
-          );
-        },
-        icon: const Icon(Icons.error_outline, size: 24),
-        label: const Text(
-          'REPORT EMERGENCY',
-          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, letterSpacing: 1),
-        ),
-        style: ElevatedButton.styleFrom(
-          backgroundColor: const Color(0xFFB71C1C),
-          foregroundColor: Colors.white,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          elevation: 4,
-          shadowColor: const Color(0xFFB71C1C).withOpacity(0.5),
-        ),
+          ),
+        );
+      },
+      icon: const Icon(Icons.error_outline, size: 24),
+      label: const Text(
+        'REPORT EMERGENCY',
+        style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, letterSpacing: 1),
       ),
-    );
-  }
+      style: ElevatedButton.styleFrom(
+        backgroundColor: const Color(0xFFB71C1C),
+        foregroundColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        elevation: 4,
+        shadowColor: const Color(0xFFB71C1C).withOpacity(0.5),
+      ),
+    ),
+  );
+}
 
   // ─── Emergency Categories ──────────────────────────────────────────────────
   Widget _buildEmergencyCategories() {
@@ -282,16 +292,18 @@ class _HomePageState extends State<HomePage> {
               return SizedBox(
                 width: itemWidth,
                 child: InkWell(
-                  onTap: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (context) => ReportIncidentPage(
-                          preSelectedCategory: cat['incidentLabel'] as String,
-                        ),
+                onTap: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => ReportIncidentPage(
+                        preSelectedCategory: cat['incidentLabel'] as String,
+                        currentUserName:     widget.currentUserName,   // ← add this
+                        currentUserPhone:    widget.currentUserPhone,  // ← add this
                       ),
-                    );
-                  },
+                    ),
+                  );
+                },
                   borderRadius: BorderRadius.circular(12),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 8),

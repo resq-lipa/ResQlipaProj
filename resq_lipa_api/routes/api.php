@@ -1,13 +1,14 @@
-
-
 <?php
+
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\UserController;
+use App\Http\Controllers\Api\IncidentReportController;
 
-Route::options('/{any}', function() {
-    return response()->json([], 200);
-})->where('any', '.*');
-
-Route::post('/login', [UserController::class, 'apiLogin']);
+Route::post('/login',    [UserController::class, 'apiLogin']);
 Route::post('/register', [UserController::class, 'apiRegister']);
-?>
+
+Route::prefix('incident-reports')->group(function () {
+    Route::post('/',    [IncidentReportController::class, 'store']);
+    Route::get('/',     [IncidentReportController::class, 'index']);
+    Route::get('/{id}', [IncidentReportController::class, 'show']);
+});

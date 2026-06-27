@@ -163,6 +163,7 @@ class UserController extends Controller
                 'id'        => $user->id,
                 'full_name' => $user->full_name,
                 'email'     => $user->email,
+                'phone_number' => $user->phone_number,
                 'role'      => $user->role,
                 'barangay'  => $user->barangay,
             ],

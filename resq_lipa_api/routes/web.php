@@ -34,3 +34,4 @@ Route::post('/login', [UserController::class, 'apiLogin']);
 Route::get('/login', [UserController::class, 'loginPage']);
 Route::post('/login', [UserController::class, 'webLogin']);
 Route::post('/logout', [UserController::class, 'webLogout']);
+Route::post('/users/{user}/approve', [UserController::class, 'approveUser'])->name('users.approve');

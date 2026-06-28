@@ -7,7 +7,7 @@ class AppConfig {
       return 'http://localhost:8000';
     } else {
       // Physical Android phone
-      return 'http://192.168.1.13:8000';
+      return 'http://192.168.1.13:8000';//change with your actual ip adress
     }
   }
 }

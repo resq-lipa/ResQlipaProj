@@ -3,3 +3,5 @@ class LatLng {
   final double longitude;
   const LatLng(this.latitude, this.longitude);
 }
+
+

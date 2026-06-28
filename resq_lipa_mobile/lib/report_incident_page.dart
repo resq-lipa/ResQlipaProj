@@ -327,48 +327,102 @@ class _ReportIncidentPageState extends State<ReportIncidentPage> {
 
   // ─── Submit ───────────────────────────────────────────────────────────────
   Future<void> _handleSubmit() async {
-    if (_selectedCategory == null) {
-      _showSnackBar('Please select an incident type.');
-      return;
-    }
-    if (_descriptionController.text.trim().isEmpty) {
-      _showSnackBar('Please provide a description.');
-      return;
-    }
-    if (_locationMode == 'GPS' && (_gpsLatitude == null || _gpsLongitude == null)) {
-      _showSnackBar('Please fetch your GPS location first.');
-      return;
-    }
-    if (_locationMode == 'Manual' && _manualLocationController.text.trim().isEmpty) {
-      _showSnackBar('Please pick a location on the map.');
-      return;
-    }
-
-    setState(() => _isSubmitting = true);
-
-    try {
-      await IncidentReportService.submitReport(
-        category:        _selectedCategory!,
-        description:     _descriptionController.text.trim(),
-        locationMode:    _locationMode,
-        latitude:        _locationMode == 'GPS' ? _gpsLatitude  : _pickedLatLng?.latitude,
-        longitude:       _locationMode == 'GPS' ? _gpsLongitude : _pickedLatLng?.longitude,
-        manualLocation:  _manualLocationController.text.trim(),
-        reporterName:    _reporterNameController.text.trim(),
-        reporterContact: _reporterContactController.text.trim(),
-        photos:          _selectedPhotos,
-      );
-
-      if (!mounted) return;
-      _showSnackBar('Report submitted successfully!', isError: false);
-      Navigator.pop(context);
-    } catch (e) {
-      if (!mounted) return;
-      _showSnackBar('Failed to submit report: $e');
-    } finally {
-      if (mounted) setState(() => _isSubmitting = false);
-    }
+  if (_selectedCategory == null) {
+    _showSnackBar('Please select an incident type.');
+    return;
   }
+  if (_descriptionController.text.trim().isEmpty) {
+    _showSnackBar('Please provide a description.');
+    return;
+  }
+  if (_descriptionController.text.trim().length < 5) {
+    _showSnackBar('Please provide a more detailed description.');
+    return;
+  }
+  if (_locationMode == 'GPS' && (_gpsLatitude == null || _gpsLongitude == null)) {
+    _showSnackBar('Please fetch your GPS location first.');
+    return;
+  }
+  if (_locationMode == 'Manual' && _manualLocationController.text.trim().isEmpty) {
+    _showSnackBar('Please pick a location on the map.');
+    return;
+  }
+
+  setState(() => _isSubmitting = true);
+
+  try {
+    await IncidentReportService.submitReport(
+      category:        _selectedCategory!,
+      description:     _descriptionController.text.trim(),
+      locationMode:    _locationMode,
+      latitude:        _locationMode == 'GPS' ? _gpsLatitude  : _pickedLatLng?.latitude,
+      longitude:       _locationMode == 'GPS' ? _gpsLongitude : _pickedLatLng?.longitude,
+      manualLocation:  _manualLocationController.text.trim(),
+      reporterName:    _reporterNameController.text.trim(),
+      reporterContact: _reporterContactController.text.trim(),
+      photos:          _selectedPhotos,
+    );
+
+    if (!mounted) return;
+    _showSnackBar('Report submitted successfully!', isError: false);
+    Navigator.pop(context);
+  } catch (e) {
+    if (!mounted) return;
+    final msg = e.toString();
+    // Show friendly message for false report rejection
+    if (msg.contains('does not appear to describe')) {
+      _showFalseReportDialog();
+    } else {
+      _showSnackBar('Failed to submit report: $e');
+    }
+  } finally {
+    if (mounted) setState(() => _isSubmitting = false);
+  }
+}
+
+void _showFalseReportDialog() {
+  showDialog(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      title: const Row(
+        children: [
+          Icon(Icons.warning_amber_rounded, color: Color(0xFFF9A825), size: 28),
+          SizedBox(width: 8),
+          Text('Invalid Report', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+        ],
+      ),
+      content: const Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Our system could not detect a valid emergency in your description.',
+            style: TextStyle(fontSize: 13),
+          ),
+          SizedBox(height: 10),
+          Text('Please make sure to:', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+          SizedBox(height: 6),
+          Text('• Describe the actual emergency clearly', style: TextStyle(fontSize: 12)),
+          Text('• Include what is happening and where', style: TextStyle(fontSize: 12)),
+          Text('• Use real incident details, not test messages', style: TextStyle(fontSize: 12)),
+          SizedBox(height: 10),
+          Text(
+            'Submitting false reports is a violation of the system policy.',
+            style: TextStyle(fontSize: 11, color: Color(0xFFB71C1C)),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(ctx),
+          child: const Text('I Understand',
+              style: TextStyle(color: Color(0xFFB71C1C), fontWeight: FontWeight.bold)),
+        ),
+      ],
+    ),
+  );
+}
 
   void _showSnackBar(String message, {bool isError = true}) {
     ScaffoldMessenger.of(context).showSnackBar(

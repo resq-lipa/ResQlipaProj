@@ -11,6 +11,7 @@ class IncidentReport extends Model
         'latitude', 'longitude', 'manual_location',
         'reporter_name', 'reporter_contact',
         'photos', 'status',
+        'ai_category', 'ai_confidence', 'is_flagged_false',
     ];
 
     protected $casts = [

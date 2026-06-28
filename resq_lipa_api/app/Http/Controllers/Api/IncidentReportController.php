@@ -4,8 +4,8 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\IncidentReport;
+use App\Services\NlpClassifierService;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
 
 class IncidentReportController extends Controller
 {
@@ -13,45 +13,65 @@ class IncidentReportController extends Controller
     {
         $validated = $request->validate([
             'category'         => 'required|string',
-            'description'      => 'required|string',
+            'description'      => 'required|string|min:5',
             'location_mode'    => 'required|in:GPS,Manual',
             'latitude'         => 'nullable|numeric',
             'longitude'        => 'nullable|numeric',
             'manual_location'  => 'nullable|string',
             'reporter_name'    => 'nullable|string|max:255',
             'reporter_contact' => 'nullable|string|max:255',
-            // Accept only JPEG/PNG, max 10MB each, up to 5 files
             'photos.*'         => 'nullable|file|mimes:jpeg,jpg,png|max:10240',
         ], [
             'photos.*.mimes' => 'Each photo must be a JPEG or PNG file.',
             'photos.*.max'   => 'Each photo must not exceed 10MB.',
         ]);
 
+        // ── NLP Classification ────────────────────────────────────────
+        $nlp    = new NlpClassifierService();
+        $result = $nlp->classify($request->description);
+
+        // Reject false/nonsense reports
+        if ($nlp->isFalseReport($result)) {
+            return response()->json([
+                'message'   => 'Your report does not appear to describe an emergency incident. Please provide a detailed description of the actual emergency.',
+                'ai_result' => $result,
+                'rejected'  => true,
+            ], 422);
+        }
+
         // Store photos
         $photoPaths = [];
         if ($request->hasFile('photos')) {
             foreach ($request->file('photos') as $photo) {
-                $path = $photo->store('incident_photos', 'public');
-                $photoPaths[] = $path;
+                $photoPaths[] = $photo->store('incident_photos', 'public');
             }
         }
 
+        // Use AI category if confidence is high enough, else keep user-selected
+        $finalCategory = ($result['confidence'] >= 0.6 && $result['category'] !== 'False Report')
+            ? $result['category']
+            : $validated['category'];
+
         $report = IncidentReport::create([
-            'category'         => $validated['category'],
+            'category'         => $finalCategory,
             'description'      => $validated['description'],
             'location_mode'    => $validated['location_mode'],
-            'latitude'         => $validated['latitude'] ?? null,
-            'longitude'        => $validated['longitude'] ?? null,
+            'latitude'         => $validated['latitude']        ?? null,
+            'longitude'        => $validated['longitude']       ?? null,
             'manual_location'  => $validated['manual_location'] ?? null,
-            'reporter_name'    => $validated['reporter_name'] ?? null,
+            'reporter_name'    => $validated['reporter_name']    ?? null,
             'reporter_contact' => $validated['reporter_contact'] ?? null,
             'photos'           => $photoPaths,
             'status'           => 'pending',
+            'ai_category'      => $result['category'],
+            'ai_confidence'    => $result['confidence'],
+            'is_flagged_false' => false,
         ]);
 
         return response()->json([
-            'message' => 'Report submitted successfully.',
-            'data'    => $report,
+            'message'   => 'Report submitted successfully.',
+            'data'      => $report,
+            'ai_result' => $result,
         ], 201);
     }
 }

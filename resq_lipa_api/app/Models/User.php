@@ -14,6 +14,7 @@ class User extends Authenticatable
         'full_name', 'username', 'email', 'phone_number',
         'barangay', 'role', 'account_status', 'password',
         'selfie_path', 'valid_id_front_path', 'valid_id_back_path',
+        'original_username', 'original_email',
         'otp', 'otp_expires_at',
     ];
 

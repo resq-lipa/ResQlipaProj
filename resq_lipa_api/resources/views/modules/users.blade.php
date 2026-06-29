@@ -47,6 +47,7 @@
                 <option value="active" {{ request('status') == 'active' ? 'selected' : '' }}>Active</option>
                 <option value="inactive" {{ request('status') == 'inactive' ? 'selected' : '' }}>Inactive</option>
                 <option value="suspended" {{ request('status') == 'suspended' ? 'selected' : '' }}>Suspended</option>
+                <option value="rejected" {{ request('status') == 'rejected' ? 'selected' : '' }}>Rejected</option>
             </select>
         </div>
         @if(request('role') || request('status'))
@@ -79,13 +80,18 @@ document.querySelector('input[name="search"]').addEventListener('keyup', functio
                         <div>
                             <h5 class="fw-bold mb-1">{{ $user->full_name }}</h5>
                             <div class="text-muted">{{ $user->role }}</div>
-                            <div class="small mt-2">{{ $user->email }}</div>
+                            <div class="small {{ $user->account_status == 'rejected' ? 'text-decoration-line-through text-muted' : 'text-muted' }}">
+                                {{ $user->account_status == 'rejected' ? ($user->original_username ?: $user->username) : $user->username }}
+                            </div>
+                            <div class="small mt-2 {{ $user->account_status == 'rejected' ? 'text-decoration-line-through text-muted' : '' }}">
+                                {{ $user->account_status == 'rejected' ? ($user->original_email ?: $user->email) : $user->email }}
+                            </div>
                             <div class="small">{{ $user->phone_number }}</div>
                             <div class="small">{{ $user->barangay }}</div>
                         </div>
                     </div>
                     <div>
-                        <span class="badge bg-{{ $user->account_status == 'active' ? 'success' : ($user->account_status == 'suspended' ? 'warning' : 'secondary') }}">
+                        <span class="badge bg-{{ $user->account_status == 'active' ? 'success' : ($user->account_status == 'suspended' ? 'warning' : ($user->account_status == 'rejected' ? 'danger' : 'secondary')) }}">
                             {{ ucfirst($user->account_status) }}
                         </span>
                     </div>
@@ -159,6 +165,7 @@ document.querySelector('input[name="search"]').addEventListener('keyup', functio
                         <option value="active" {{ $user->account_status == 'active' ? 'selected' : '' }}>Active</option>
                         <option value="inactive" {{ $user->account_status == 'inactive' ? 'selected' : '' }}>Inactive</option>
                         <option value="suspended" {{ $user->account_status == 'suspended' ? 'selected' : '' }}>Suspended</option>
+                        <option value="rejected" {{ $user->account_status == 'rejected' ? 'selected' : '' }}>Rejected</option>
                     </select>
                 </div>
 
@@ -232,6 +239,7 @@ document.querySelector('input[name="search"]').addEventListener('keyup', functio
                     <option value="active" selected>Active</option>
                     <option value="inactive">Inactive</option>
                     <option value="suspended">Suspended</option>
+                    <option value="rejected">Rejected</option>
                 </select>
             </div>
             <div class="col-md-6 mb-3">

@@ -2,32 +2,38 @@
 
 @section('content')
 
-<h2 class="fw-bold mb-4">
-    Dashboard
-</h2>
+<div class="page-heading">
+    <div>
+        <h1>Dashboard</h1>
+        <p>Operational overview for ResQ-Lipa administrators and officials</p>
+    </div>
+</div>
 
 <div class="row">
 
-    <div class="col-md-4">
-        <div class="card shadow-sm">
+    <div class="col-md-4 mb-3">
+        <div class="metric-card">
             <div class="card-body">
-                Total Incidents
+                <span>Total Incidents</span>
+                <strong>--</strong>
             </div>
         </div>
     </div>
 
-    <div class="col-md-4">
-        <div class="card shadow-sm">
+    <div class="col-md-4 mb-3">
+        <div class="metric-card">
             <div class="card-body">
-                Total Residents
+                <span>Total Residents</span>
+                <strong>--</strong>
             </div>
         </div>
     </div>
 
-    <div class="col-md-4">
-        <div class="card shadow-sm">
+    <div class="col-md-4 mb-3">
+        <div class="metric-card">
             <div class="card-body">
-                Total Officials
+                <span>Total Officials</span>
+                <strong>--</strong>
             </div>
         </div>
     </div>

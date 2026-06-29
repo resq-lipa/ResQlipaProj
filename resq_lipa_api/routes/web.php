@@ -1,7 +1,10 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Storage;
 use App\Http\Controllers\UserController;
+use App\Models\IncidentReport;
+use App\Models\User;
 
 Route::get('/', function () {
     return view('auth.login');
@@ -14,11 +17,31 @@ Route::get('/dashboard', function () {
 Route::get('/users', [UserController::class, 'index']);
 
 Route::get('/verification', function () {
-    return view('modules.verification');
+    $pendingResidents = User::where('role', 'resident')
+        ->where('account_status', 'pending')
+        ->orderByDesc('created_at')
+        ->get();
+
+    return view('modules.verification', compact('pendingResidents'));
 });
 
+Route::get('/verification/document/{user}/{type}', function (User $user, string $type) {
+    $paths = [
+        'selfie' => $user->selfie_path,
+        'id-front' => $user->valid_id_front_path,
+        'id-back' => $user->valid_id_back_path,
+    ];
+
+    abort_unless(array_key_exists($type, $paths) && $paths[$type], 404);
+    abort_unless(Storage::disk('public')->exists($paths[$type]), 404);
+
+    return Storage::disk('public')->response($paths[$type]);
+})->name('verification.document');
+
 Route::get('/incidents', function () {
-    return view('modules.incidents');
+    $incidents = IncidentReport::orderByDesc('created_at')->get();
+
+    return view('modules.incidents', compact('incidents'));
 });
 
 Route::get('/analytics', function () {
@@ -35,3 +58,5 @@ Route::get('/login', [UserController::class, 'loginPage']);
 Route::post('/login', [UserController::class, 'webLogin']);
 Route::post('/logout', [UserController::class, 'webLogout']);
 Route::post('/users/{user}/approve', [UserController::class, 'approveUser'])->name('users.approve');
+Route::post('/verification/{user}/approve', [UserController::class, 'approveResident'])->name('verification.approve');
+Route::post('/verification/{user}/reject', [UserController::class, 'rejectResident'])->name('verification.reject');

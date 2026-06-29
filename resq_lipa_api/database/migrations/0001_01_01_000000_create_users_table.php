@@ -33,7 +33,9 @@ return new class extends Migration
             $table->enum('account_status', [
                 'active',
                 'inactive',
-                'suspended'
+                'suspended',
+                'pending',
+                'rejected'
             ])->default('active');
 
             $table->timestamp('email_verified_at')->nullable();

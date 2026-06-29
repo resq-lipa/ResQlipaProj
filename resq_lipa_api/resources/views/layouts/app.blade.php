@@ -7,10 +7,10 @@
 
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
-<body class="bg-light">
+<body class="app-body">
 
     <!-- Header -->
-    <div class="shadow-sm" style="background:#6B0013;">
+    <div class="app-header">
 
         <div class="container-fluid">
 
@@ -18,15 +18,7 @@
 
                 <div class="d-flex align-items-center">
 
-                    <!-- Logo Placeholder -->
-                    <div
-                        class="rounded-circle me-3"
-                        style="
-                            width:50px;
-                            height:50px;
-                            background:#F8F2F3;
-                        ">
-                    </div>
+                    <div class="brand-mark me-3">RL</div>
 
                     <div>
                         <h4 class="mb-0 fw-bold text-white">
@@ -43,11 +35,11 @@
                 <div class="text-end text-white">
 
                     <div class="fw-semibold">
-                        Administrator
+                        {{ session('user_name', 'Administrator') }}
                     </div>
 
                     <small class="text-white-50">
-                        Admin
+                        {{ ucfirst(session('user_role', 'Admin')) }}
                     </small>
 
                 </div>
@@ -59,11 +51,11 @@
     </div>
 
     <!-- Navigation -->
-    <nav class="navbar navbar-expand-lg bg-white shadow-sm">
+    <nav class="navbar navbar-expand-lg bg-white app-nav">
 
         <div class="container-fluid">
 
-            <ul class="navbar-nav">
+            <ul class="navbar-nav flex-wrap">
 
                 <li class="nav-item">
                     <a href="/dashboard" class="nav-link fw-semibold px-3 {{ request()->is('dashboard') ? 'nav-active' : 'text-dark' }}">
@@ -97,7 +89,7 @@
 
             </ul>
 
-            <a href="/" class="btn btn-sm text-white" style="background:#6B0013;">
+            <a href="/" class="btn btn-sm btn-brand">
                 Logout
             </a>
 
@@ -106,7 +98,7 @@
     </nav>
 
     <!-- Content -->
-    <div class="container-fluid p-4">
+    <div class="container-fluid app-content">
 
         @yield('content')
 

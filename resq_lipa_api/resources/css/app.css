@@ -619,6 +619,26 @@ body {
     color: #344054;
 }
 
+.status-active {
+    background: #dcfae6;
+    color: #067647;
+}
+
+.status-inactive {
+    background: #f2f4f7;
+    color: #344054;
+}
+
+.status-suspended {
+    background: #fef3c7;
+    color: #b54708;
+}
+
+.status-rejected {
+    background: #fee4e2;
+    color: #b42318;
+}
+
 .priority-high {
     background: #fee4e2;
     color: #b42318;
@@ -649,6 +669,104 @@ body {
     align-items: center;
     justify-content: center;
     font-weight: 800;
+}
+
+.user-card-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 22px;
+}
+
+.user-account-card {
+    background: #fff;
+    border: 1px solid #edf0f5;
+    border-radius: 14px;
+    box-shadow: 0 12px 26px rgba(16, 24, 40, 0.08);
+    padding: 22px;
+}
+
+.user-card-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 18px;
+}
+
+.user-card-identity {
+    display: flex;
+    gap: 14px;
+    min-width: 0;
+}
+
+.user-avatar {
+    width: 56px;
+    height: 56px;
+    border-radius: 16px;
+    background: #fff3f5;
+    color: #6b0013;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 22px;
+    font-weight: 900;
+    flex: 0 0 auto;
+}
+
+.user-card-identity h2 {
+    font-size: 20px;
+    font-weight: 900;
+    margin: 0 0 4px;
+    overflow-wrap: anywhere;
+}
+
+.user-role {
+    color: #475467;
+    font-weight: 700;
+}
+
+.user-username {
+    color: #667085;
+    font-size: 14px;
+    margin-top: 3px;
+    overflow-wrap: anywhere;
+}
+
+.user-detail-list {
+    display: grid;
+    grid-template-columns: 1.3fr 0.8fr 0.9fr;
+    gap: 12px;
+    padding: 16px 0;
+    border-top: 1px solid #edf0f5;
+    border-bottom: 1px solid #edf0f5;
+}
+
+.user-detail-list span {
+    display: block;
+    color: #667085;
+    font-size: 12px;
+    font-weight: 800;
+    text-transform: uppercase;
+    margin-bottom: 4px;
+}
+
+.user-detail-list strong {
+    display: block;
+    color: #101828;
+    font-size: 14px;
+    overflow-wrap: anywhere;
+}
+
+.user-card-actions {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 10px;
+    margin-top: 18px;
+}
+
+.user-card-actions form,
+.user-card-actions form .btn {
+    height: 100%;
 }
 
 .icon-action-btn {
@@ -1249,7 +1367,8 @@ body {
 
     .dashboard-metric-grid,
     .dashboard-grid,
-    .emergency-type-grid {
+    .emergency-type-grid,
+    .user-card-grid {
         grid-template-columns: 1fr;
     }
 
@@ -1274,5 +1393,15 @@ body {
 
     .verification-doc-grid {
         grid-template-columns: 1fr;
+    }
+
+    .user-card-top,
+    .user-detail-list,
+    .user-card-actions {
+        grid-template-columns: 1fr;
+    }
+
+    .user-card-top {
+        display: grid;
     }
 }

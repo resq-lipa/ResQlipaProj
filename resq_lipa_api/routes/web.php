@@ -57,6 +57,12 @@ Route::get('/incidents/{incident}/photo/{index}', function (IncidentReport $inci
     return Storage::disk('public')->response($path);
 })->name('incidents.photo');
 
+Route::get('/map', function () {
+    $incidents = IncidentReport::orderByDesc('created_at')->get();
+
+    return view('modules.map', compact('incidents'));
+})->name('map.index');
+
 Route::get('/analytics', function () {
     return view('modules.analytics');
 });

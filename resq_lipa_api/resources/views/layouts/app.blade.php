@@ -82,8 +82,14 @@
                 </li>
 
                 <li class="nav-item">
+                    <a href="/map" class="nav-link fw-semibold px-3 {{ request()->is('map') ? 'nav-active' : 'text-dark' }}">
+                        Interactive Map
+                    </a>
+                </li>
+
+                <li class="nav-item">
                     <a href="/analytics" class="nav-link fw-semibold px-3 {{ request()->is('analytics') ? 'nav-active' : 'text-dark' }}">
-                        Analytics
+                        AI Performance
                     </a>
                 </li>
 

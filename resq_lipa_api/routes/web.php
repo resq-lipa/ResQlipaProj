@@ -42,7 +42,20 @@ Route::get('/incidents', function () {
     $incidents = IncidentReport::orderByDesc('created_at')->get();
 
     return view('modules.incidents', compact('incidents'));
-});
+})->name('incidents.index');
+
+Route::get('/incidents/{incident}', function (IncidentReport $incident) {
+    return view('modules.incident-show', compact('incident'));
+})->name('incidents.show');
+
+Route::get('/incidents/{incident}/photo/{index}', function (IncidentReport $incident, int $index) {
+    $photos = $incident->photos ?: [];
+    $path = $photos[$index] ?? null;
+
+    abort_unless($path && Storage::disk('public')->exists($path), 404);
+
+    return Storage::disk('public')->response($path);
+})->name('incidents.photo');
 
 Route::get('/analytics', function () {
     return view('modules.analytics');

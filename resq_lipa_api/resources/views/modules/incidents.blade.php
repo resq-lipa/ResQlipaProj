@@ -97,7 +97,7 @@
                         $reportId = 'RQL-' . ($incident->created_at?->format('Y') ?? now()->format('Y')) . '-' . str_pad($incident->id, 4, '0', STR_PAD_LEFT);
                     @endphp
                     <tr>
-                        <td><a class="report-link" href="#">{{ $reportId }}</a></td>
+                        <td><a class="report-link" href="{{ route('incidents.show', $incident) }}">{{ $reportId }}</a></td>
                         <td class="fw-semibold">{{ $incident->ai_category ?: $incident->category }}</td>
                         <td>
                             <div class="location-cell">
@@ -126,7 +126,7 @@
                         <td><span class="priority-pill priority-{{ strtolower($priority) }}">{{ $priority }}</span></td>
                         <td><span class="ai-score">{{ $score }}</span></td>
                         <td>
-                            <button class="btn btn-sm btn-brand" data-bs-toggle="modal" data-bs-target="#incidentModal{{ $incident->id }}">View</button>
+                            <a class="btn btn-sm btn-brand" href="{{ route('incidents.show', $incident) }}">View</a>
                         </td>
                     </tr>
 
@@ -144,37 +144,5 @@
         </table>
     </div>
 </div>
-
-@foreach($filteredIncidents as $incident)
-    @php
-        $score = $incident->ai_confidence ? number_format($incident->ai_confidence * 100, 1) . '%' : 'N/A';
-        $reportId = 'RQL-' . ($incident->created_at?->format('Y') ?? now()->format('Y')) . '-' . str_pad($incident->id, 4, '0', STR_PAD_LEFT);
-    @endphp
-    <div class="modal fade" id="incidentModal{{ $incident->id }}" tabindex="-1">
-        <div class="modal-dialog modal-lg modal-dialog-scrollable">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h5 class="modal-title">Incident Details</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                </div>
-                <div class="modal-body">
-                    <div class="detail-grid">
-                        <div><span>Report ID</span><strong>{{ $reportId }}</strong></div>
-                        <div><span>Type</span><strong>{{ $incident->category }}</strong></div>
-                        <div><span>AI Category</span><strong>{{ $incident->ai_category ?: 'N/A' }}</strong></div>
-                        <div><span>AI Confidence</span><strong>{{ $score }}</strong></div>
-                        <div><span>Reporter</span><strong>{{ $incident->reporter_name ?: 'Anonymous reporter' }}</strong></div>
-                        <div><span>Contact</span><strong>{{ $incident->reporter_contact ?: 'N/A' }}</strong></div>
-                        <div><span>Status</span><strong>{{ ucfirst($incident->status) }}</strong></div>
-                        <div><span>Location Mode</span><strong>{{ $incident->location_mode }}</strong></div>
-                    </div>
-                    <hr>
-                    <p class="text-muted mb-1">Description</p>
-                    <p class="mb-0">{{ $incident->description }}</p>
-                </div>
-            </div>
-        </div>
-    </div>
-@endforeach
 
 @endsection

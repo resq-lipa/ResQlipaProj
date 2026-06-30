@@ -61,55 +61,141 @@ class _LoginPageState extends State<LoginPage>
   }
 
   // ── Real API Login ───────────────────────────────────────────────────────
-  Future<void> _handleSignIn() async {
-    FocusScope.of(context).unfocus();
+//   Future<void> _handleSignIn() async {
+//     FocusScope.of(context).unfocus();
 
-    final validationError = _validate();
-    if (validationError != null) {
-      setState(() => _errorMessage = validationError);
-      return;
-    }
+//     final validationError = _validate();
+//     if (validationError != null) {
+//       setState(() => _errorMessage = validationError);
+//       return;
+//     }
 
-    setState(() {
-      _isLoading = true;
-      _errorMessage = null;
-    });
+//     setState(() {
+//       _isLoading = true;
+//       _errorMessage = null;
+//     });
 
-    try {
-      final response = await http
-          .post(
-            Uri.parse('${AppConfig.baseUrl}/api/login'),
-            headers: {
-              'Content-Type': 'application/json',
-              'Accept': 'application/json',
-            },
-            body: jsonEncode({
-              'email': _emailController.text.trim(),
-              'password': _passwordController.text,
-            }),
-          )
-          .timeout(const Duration(seconds: 15));
+//     try {
+//       final response = await http
+//           .post(
+//             Uri.parse('${AppConfig.baseUrl}/api/login'),
+//             headers: {
+//               'Content-Type': 'application/json',
+//               'Accept': 'application/json',
+//             },
+//             body: jsonEncode({
+//               'email': _emailController.text.trim(),
+//               'password': _passwordController.text,
+//             }),
+//           )
+//           .timeout(const Duration(seconds: 15));
 
-      final body = jsonDecode(response.body) as Map<String, dynamic>;
+//       final body = jsonDecode(response.body) as Map<String, dynamic>;
 
-      if (response.statusCode == 200) {
-  final user = body['user'] as Map<String, dynamic>;
-  final String role     = user['role']         as String? ?? 'resident';
-  final String fullName = user['full_name']     as String? ?? '';
-  final String phone    = user['phone_number']  as String? ?? '';
-  if (!mounted) return;
-  _routeByRole(role, fullName, phone);
-} else {
-        // 401 invalid credentials, 403 inactive account, etc.
-        setState(() =>
-            _errorMessage = body['message']?.toString() ?? 'Login failed.');
-      }
-    } catch (e) {
-      setState(() => _errorMessage = 'Could not connect. Check your network.');
-    } finally {
-      if (mounted) setState(() => _isLoading = false);
-    }
+//       if (response.statusCode == 200) {
+//   final user = body['user'] as Map<String, dynamic>;
+//   final String role     = user['role']         as String? ?? 'resident';
+//   final String fullName = user['full_name']     as String? ?? '';
+//   final String phone    = user['phone_number']  as String? ?? '';
+//   if (!mounted) return;
+//   _routeByRole(role, fullName, phone);
+// } else {
+//         // 401 invalid credentials, 403 inactive account, etc.
+//         setState(() =>
+//             _errorMessage = body['message']?.toString() ?? 'Login failed.');
+//       }
+//     } catch (e) {
+//       setState(() => _errorMessage = 'Could not connect. Check your network.');
+//     } finally {
+//       if (mounted) setState(() => _isLoading = false);
+//     }
+//   }
+
+Future<void> _handleSignIn() async {
+  FocusScope.of(context).unfocus();
+
+  final validationError = _validate();
+  if (validationError != null) {
+    _showErrorDialog(validationError);
+    return;
   }
+
+  setState(() {
+    _isLoading = true;
+    _errorMessage = null;
+  });
+
+  try {
+    final response = await http
+        .post(
+          Uri.parse('${AppConfig.baseUrl}/api/login'),
+          headers: {
+            'Content-Type': 'application/json',
+            'Accept': 'application/json',
+          },
+          body: jsonEncode({
+            'email': _emailController.text.trim(),
+            'password': _passwordController.text,
+          }),
+        )
+        .timeout(const Duration(seconds: 15));
+
+    final body = jsonDecode(response.body) as Map<String, dynamic>;
+
+    if (response.statusCode == 200) {
+      final user = body['user'] as Map<String, dynamic>;
+      final String role     = user['role']        as String? ?? 'resident';
+      final String fullName = user['full_name']    as String? ?? '';
+      final String phone    = user['phone_number'] as String? ?? '';
+      if (!mounted) return;
+      _routeByRole(role, fullName, phone);
+    } else {
+      if (!mounted) return;
+      _showErrorDialog(body['message']?.toString() ?? 'Login failed.');
+    }
+  } catch (e) {
+    if (!mounted) return;
+    _showErrorDialog('Could not connect. Check your network.');
+  } finally {
+    if (mounted) setState(() => _isLoading = false);
+  }
+}
+
+// ── Error Modal ────────────────────────────────────────────────────────
+void _showErrorDialog(String message) {
+  showDialog(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      title: Row(
+        children: const [
+          Icon(Icons.error_outline, color: Color(0xFFB71C1C), size: 26),
+          SizedBox(width: 8),
+          Text('Login Failed',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+        ],
+      ),
+      content: Text(message, style: const TextStyle(fontSize: 13)),
+      actions: [
+        SizedBox(
+          width: double.infinity,
+          child: TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            style: TextButton.styleFrom(
+              backgroundColor: const Color(0xFFB71C1C),
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10)),
+              padding: const EdgeInsets.symmetric(vertical: 12),
+            ),
+            child: const Text('OK',
+                style: TextStyle(fontWeight: FontWeight.bold)),
+          ),
+        ),
+      ],
+    ),
+  );
+}
 
   // ── Role-based routing ───────────────────────────────────────────────────
   void _routeByRole(String role, String fullName, String phone) {

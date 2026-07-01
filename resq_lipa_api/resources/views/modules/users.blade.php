@@ -108,11 +108,13 @@ document.querySelector('input[name="search"]').addEventListener('keyup', functio
             </div>
 
             <div class="user-card-actions">
-                <button
-                    class="btn btn-outline-primary"
-                    data-bs-toggle="modal"
-                    data-bs-target="#editUserModal{{ $user->id }}"
-                >Edit</button>
+                @if($user->role !== 'resident')
+                    <button
+                        class="btn btn-outline-primary"
+                        data-bs-toggle="modal"
+                        data-bs-target="#editUserModal{{ $user->id }}"
+                    >Edit</button>
+                @endif
 
                 <button
                     type="button"
@@ -163,7 +165,24 @@ document.querySelector('input[name="search"]').addEventListener('keyup', functio
                                 </div>
                                 <div class="col-md-6 mb-3">
                                     <label class="form-label">Assigned Barangay</label>
-                                    <input type="text" name="barangay" value="{{ $user->barangay }}" class="form-control">
+                                    <select name="barangay" class="form-select">
+                                        <option value="">Select barangay</option>
+                                        @foreach([
+                                            'Bagong Pook','Balintawak','Banaybanay','Barangay 1 (Poblacion)',
+                                            'Barangay 2 (Poblacion)','Barangay 3 (Poblacion)','Barangay 4 (Poblacion)',
+                                            'Barangay 5 (Poblacion)','Barangay 6 (Poblacion)','Barangay 7 (Poblacion)', 'Barangay 8 (Poblacion)',
+                                            'Bolbok','Bukal','Bulacnin','Calamias','Cumba','Dagatan','Halang',
+                                            'Inosluban','Kayumanggi','Lipa City Proper','Lodlod','Lumbang','Mabini',
+                                            'Malagonlong','Marawoy','Mataas na Lupa','Munting Pulo','Pagolingin Bata',
+                                            'Pagolingin Malaki','Pangao','Pinagkawitan','Pinagtongulan','Plaridel',
+                                            'Pusil','Quezon','Sampaguita','San Benito',
+                                            'San Carlos','San Celestino','San Francisco','San Guillermo','San Jose',
+                                            'San Lucas','San Salvador','San Sebastian','Santo Niño','Santo Toribio',
+                                            'Sapac','Sico','Talisay','Tambo','Tangob','Tanguay','Tibig','Tipacan',
+                                        ] as $barangay)
+                                            <option value="{{ $barangay }}" {{ $user->barangay === $barangay ? 'selected' : '' }}>{{ $barangay }}</option>
+                                        @endforeach
+                                    </select>
                                 </div>
                                 <div class="col-md-6 mb-3">
                                     <label class="form-label">Role</label>
@@ -245,7 +264,24 @@ document.querySelector('input[name="search"]').addEventListener('keyup', functio
                         </div>
                         <div class="col-md-6 mb-3">
                             <label class="form-label">Assigned Barangay</label>
-                            <input type="text" name="barangay" class="form-control">
+                            <select name="barangay" class="form-select">
+                                <option value="">Select barangay</option>
+                                @foreach([
+                                    'Bagong Pook','Balintawak','Banaybanay','Barangay I (Poblacion)',
+                                    'Barangay II (Poblacion)','Barangay III (Poblacion)','Barangay IV (Poblacion)',
+                                    'Bolbok','Bukal','Bulacnin','Calamias','Cumba','Dagatan','Halang',
+                                    'Inosluban','Kayumanggi','Lipa City Proper','Lodlod','Lumbang','Mabini',
+                                    'Malagonlong','Marawoy','Mataas na Lupa','Munting Pulo','Pagolingin Bata',
+                                    'Pagolingin Malaki','Pangao','Pinagkawitan','Pinagtongulan','Plaridel',
+                                    'Poblacion Barangay 5','Poblacion Barangay 6','Poblacion Barangay 7',
+                                    'Poblacion Barangay 8','Pusil','Quezon','Sampaguita','San Benito',
+                                    'San Carlos','San Celestino','San Francisco','San Guillermo','San Jose',
+                                    'San Lucas','San Salvador','San Sebastian','Santo Niño','Santo Toribio',
+                                    'Sapac','Sico','Talisay','Tambo','Tangob','Tanguay','Tibig','Tipacan',
+                                ] as $barangay)
+                                    <option value="{{ $barangay }}" {{ old('barangay') === $barangay ? 'selected' : '' }}>{{ $barangay }}</option>
+                                @endforeach
+                            </select>
                         </div>
                         <div class="col-md-6 mb-3">
                             <label class="form-label">Role</label>

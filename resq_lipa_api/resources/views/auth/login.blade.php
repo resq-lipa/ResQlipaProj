@@ -53,6 +53,12 @@
                 </div>
             @endif
 
+            @if (session('success'))
+                <div class="alert alert-success">
+                    {{ session('success') }}
+                </div>
+            @endif
+
             <form method="POST" action="/login">
                 @csrf
 
@@ -77,6 +83,9 @@
                         placeholder="Enter password"
                         required
                     >
+                    <div class="text-end mt-2">
+                        <a href="/forgot-password" class="small text-decoration-none">Forgot password?</a>
+                    </div>
                 </div>
 
                 <button type="submit" class="btn btn-brand btn-lg w-100">

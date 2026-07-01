@@ -35,7 +35,7 @@ Route::get('/verification/document/{user}/{type}', function (User $user, string 
     abort_unless(array_key_exists($type, $paths) && $paths[$type], 404);
     abort_unless(Storage::disk('public')->exists($paths[$type]), 404);
 
-    return Storage::disk('public')->response($paths[$type]);
+    return response()->file(Storage::disk('public')->path($paths[$type]));
 })->name('verification.document');
 
 Route::get('/incidents', function () {
@@ -54,7 +54,7 @@ Route::get('/incidents/{incident}/photo/{index}', function (IncidentReport $inci
 
     abort_unless($path && Storage::disk('public')->exists($path), 404);
 
-    return Storage::disk('public')->response($path);
+    return response()->file(Storage::disk('public')->path($path));
 })->name('incidents.photo');
 
 Route::get('/map', function () {
@@ -72,9 +72,12 @@ Route::post('/users', [UserController::class, 'store']);
 Route::put('/users/{user}', [UserController::class, 'update']);
 
 Route::delete('/users/{user}', [UserController::class, 'destroy']);
-Route::post('/login', [UserController::class, 'apiLogin']);
 Route::get('/login', [UserController::class, 'loginPage']);
 Route::post('/login', [UserController::class, 'webLogin']);
+Route::get('/forgot-password', [UserController::class, 'forgotPasswordPage']);
+Route::post('/forgot-password', [UserController::class, 'sendResetOtp']);
+Route::get('/forgot-password/verify', [UserController::class, 'forgotPasswordVerifyPage']);
+Route::post('/forgot-password/reset', [UserController::class, 'resetPassword']);
 Route::post('/logout', [UserController::class, 'webLogout']);
 Route::post('/users/{user}/approve', [UserController::class, 'approveUser'])->name('users.approve');
 Route::post('/verification/{user}/approve', [UserController::class, 'approveResident'])->name('verification.approve');

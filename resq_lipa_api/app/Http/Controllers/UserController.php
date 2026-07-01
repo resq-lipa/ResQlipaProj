@@ -55,6 +55,95 @@ class UserController extends Controller
         return redirect('/login');
     }
 
+    public function forgotPasswordPage()
+    {
+        return view('auth.forgot-password');
+    }
+
+    public function sendResetOtp(Request $request)
+    {
+        $request->validate([
+            'email' => ['required', 'email'],
+        ]);
+
+        $user = User::where('email', $request->email)->first();
+
+        if (! $user || ! in_array($user->role, ['admin', 'official'], true) || $user->account_status !== 'active') {
+            return back()->withErrors([
+                'email' => 'We could not find an active admin or official account with that email address.',
+            ]);
+        }
+
+        $otp = str_pad(random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+
+        $user->update([
+            'otp' => $otp,
+            'otp_expires_at' => now()->addMinutes(10),
+        ]);
+
+        Mail::to($user->email)->send(new OtpMail($otp, $user->full_name));
+
+        Session::put('password_reset_user_id', $user->id);
+
+        return redirect('/forgot-password/verify');
+    }
+
+    public function forgotPasswordVerifyPage()
+    {
+        if (! Session::has('password_reset_user_id')) {
+            return redirect('/forgot-password');
+        }
+
+        return view('auth.forgot-password-verify');
+    }
+
+    public function resetPassword(Request $request)
+    {
+        $request->validate([
+            'otp' => ['required', 'string', 'size:6'],
+            'password' => ['required', 'confirmed', 'min:8'],
+        ]);
+
+        $userId = Session::get('password_reset_user_id');
+        $user = $userId ? User::find($userId) : null;
+
+        if (! $user || ! in_array($user->role, ['admin', 'official'], true)) {
+            Session::forget('password_reset_user_id');
+
+            return redirect('/forgot-password')->withErrors([
+                'otp' => 'Your reset session has expired. Please request a new code.',
+            ]);
+        }
+
+        if ($user->otp !== $request->otp) {
+            return back()->withErrors([
+                'otp' => 'The OTP you entered is invalid.',
+            ]);
+        }
+
+        if ($user->otp_expires_at && now()->isAfter($user->otp_expires_at)) {
+            $user->update([
+                'otp' => null,
+                'otp_expires_at' => null,
+            ]);
+            Session::forget('password_reset_user_id');
+
+            return redirect('/forgot-password')->withErrors([
+                'otp' => 'The OTP has expired. Please request a new one.',
+            ]);
+        }
+
+        $user->update([
+            'password' => Hash::make($request->password),
+            'otp' => null,
+            'otp_expires_at' => null,
+        ]);
+
+        Session::forget('password_reset_user_id');
+
+        return redirect('/login')->with('success', 'Your password has been reset successfully. Please sign in.');
+    }
+
     public function index(Request $request)
     {
         $query = User::query();

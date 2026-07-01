@@ -135,18 +135,82 @@
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button>
-                    <form method="POST" action="{{ route('verification.reject', $resident) }}" onsubmit="return confirm('Reject this resident registration?')">
-                        @csrf
-                        <button type="submit" class="btn btn-outline-danger">Reject</button>
-                    </form>
-                    <form method="POST" action="{{ route('verification.approve', $resident) }}" onsubmit="return confirm('Approve this resident account?')">
-                        @csrf
-                        <button type="submit" class="btn btn-brand">Approve</button>
-                    </form>
+                    <button
+                        type="button"
+                        class="btn btn-outline-danger"
+                        data-bs-toggle="modal"
+                        data-bs-target="#confirmActionModal"
+                        data-action="{{ route('verification.reject', $resident) }}"
+                        data-title="Reject resident"
+                        data-message="Reject this resident registration?"
+                        data-method="POST"
+                        data-confirm-class="btn-danger"
+                    >Reject</button>
+                    <button
+                        type="button"
+                        class="btn btn-brand"
+                        data-bs-toggle="modal"
+                        data-bs-target="#confirmActionModal"
+                        data-action="{{ route('verification.approve', $resident) }}"
+                        data-title="Approve resident"
+                        data-message="Approve this resident account?"
+                        data-method="POST"
+                        data-confirm-class="btn-brand"
+                    >Approve</button>
                 </div>
             </div>
         </div>
     </div>
 @endforeach
+
+<div class="modal fade" id="confirmActionModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form id="confirmActionForm" method="POST" action="">
+                @csrf
+                <input type="hidden" name="_method" id="confirmActionMethod" value="POST">
+
+                <div class="modal-header">
+                    <h5 class="modal-title" id="confirmActionTitle">Confirm action</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <p id="confirmActionMessage">Are you sure?</p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-danger" id="confirmActionSubmit">Confirm</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        const modal = document.getElementById('confirmActionModal');
+        const form = document.getElementById('confirmActionForm');
+        const title = document.getElementById('confirmActionTitle');
+        const message = document.getElementById('confirmActionMessage');
+        const methodInput = document.getElementById('confirmActionMethod');
+        const submitButton = document.getElementById('confirmActionSubmit');
+
+        modal.addEventListener('show.bs.modal', function (event) {
+            const button = event.relatedTarget;
+            const action = button.getAttribute('data-action');
+            const modalTitle = button.getAttribute('data-title');
+            const modalMessage = button.getAttribute('data-message');
+            const modalMethod = button.getAttribute('data-method') || 'POST';
+            const confirmClass = button.getAttribute('data-confirm-class') || 'btn-danger';
+
+            form.action = action;
+            title.textContent = modalTitle;
+            message.textContent = modalMessage;
+            methodInput.value = modalMethod;
+
+            submitButton.className = 'btn ' + confirmClass;
+        });
+    });
+</script>
 
 @endsection

@@ -114,11 +114,17 @@ document.querySelector('input[name="search"]').addEventListener('keyup', functio
                     data-bs-target="#editUserModal{{ $user->id }}"
                 >Edit</button>
 
-                <form action="/users/{{ $user->id }}" method="POST">
-                    @csrf
-                    @method('DELETE')
-                    <button class="btn btn-outline-danger" onclick="return confirm('Delete this user?')">Delete</button>
-                </form>
+                <button
+                    type="button"
+                    class="btn btn-outline-danger"
+                    data-bs-toggle="modal"
+                    data-bs-target="#confirmActionModal"
+                    data-action="/users/{{ $user->id }}"
+                    data-title="Delete user"
+                    data-message="Delete this user?"
+                    data-method="DELETE"
+                    data-confirm-class="btn-danger"
+                >Delete</button>
             </div>
         </div>
 
@@ -276,5 +282,55 @@ document.querySelector('input[name="search"]').addEventListener('keyup', functio
         </div>
     </div>
 </div>
+
+<div class="modal fade" id="confirmActionModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form id="confirmActionForm" method="POST" action="">
+                @csrf
+                <input type="hidden" name="_method" id="confirmActionMethod" value="POST">
+
+                <div class="modal-header">
+                    <h5 class="modal-title" id="confirmActionTitle">Confirm action</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <p id="confirmActionMessage">Are you sure?</p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-danger" id="confirmActionSubmit">Confirm</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        const modal = document.getElementById('confirmActionModal');
+        const form = document.getElementById('confirmActionForm');
+        const title = document.getElementById('confirmActionTitle');
+        const message = document.getElementById('confirmActionMessage');
+        const methodInput = document.getElementById('confirmActionMethod');
+        const submitButton = document.getElementById('confirmActionSubmit');
+
+        modal.addEventListener('show.bs.modal', function (event) {
+            const button = event.relatedTarget;
+            const action = button.getAttribute('data-action');
+            const modalTitle = button.getAttribute('data-title');
+            const modalMessage = button.getAttribute('data-message');
+            const modalMethod = button.getAttribute('data-method') || 'POST';
+            const confirmClass = button.getAttribute('data-confirm-class') || 'btn-danger';
+
+            form.action = action;
+            title.textContent = modalTitle;
+            message.textContent = modalMessage;
+            methodInput.value = modalMethod;
+
+            submitButton.className = 'btn ' + confirmClass;
+        });
+    });
+</script>
 
 @endsection

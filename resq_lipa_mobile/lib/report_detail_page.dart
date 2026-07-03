@@ -1,28 +1,132 @@
 import 'package:flutter/material.dart';
+import '../services/incident_report_service.dart';
 
 class ReportDetailPage extends StatelessWidget {
   final Map<String, dynamic> report;
 
   const ReportDetailPage({super.key, required this.report});
 
+  // ── Backend field names can vary — read the first matching key ────────────
+  String _field(List<String> keys, [String fallback = '—']) {
+    for (final k in keys) {
+      final v = report[k];
+      if (v != null && v.toString().trim().isNotEmpty) return v.toString();
+    }
+    return fallback;
+  }
+
+  String get _code => _field(['reference_number', 'report_code', 'code', 'id']);
+  String get _category => _field(['category', 'type'], 'Incident');
+  String get _description => _field(['description'], 'No description provided.');
+  String get _locationText => _field(['manual_location', 'location_name', 'address'], 'Location not available');
+  String get _reporterName => _field(['reporter_name'], 'Not provided');
+  String get _reporterContact => _field(['reporter_contact'], 'Not provided');
+
+  String get _statusLabel {
+    final s = _field(['status'], 'pending').toLowerCase();
+    if (s.contains('progress') || s == 'responding') return 'In Progress';
+    if (s.contains('resolve')) return 'Resolved';
+    if (s.contains('reject') || s.contains('cancel')) return 'Rejected';
+    return 'Pending';
+  }
+
+  String get _priorityLabel {
+    final p = _field(['priority'], 'normal').toLowerCase();
+    if (p.contains('high')) return 'High Priority';
+    if (p.contains('med')) return 'Medium Priority';
+    if (p.contains('low')) return 'Low Priority';
+    return 'Normal Priority';
+  }
+
+  double? get _latitude {
+    final v = report['latitude'];
+    if (v == null) return null;
+    return double.tryParse(v.toString());
+  }
+
+  double? get _longitude {
+    final v = report['longitude'];
+    if (v == null) return null;
+    return double.tryParse(v.toString());
+  }
+
+  String get _formattedDate {
+    final raw = _field(['created_at', 'submitted_at', 'datetime'], '');
+    if (raw.isEmpty || raw == '—') return 'Unknown date';
+    final dt = DateTime.tryParse(raw)?.toLocal();
+    if (dt == null) return raw;
+    const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    final hour12 = dt.hour % 12 == 0 ? 12 : dt.hour % 12;
+    final period = dt.hour >= 12 ? 'PM' : 'AM';
+    final minute = dt.minute.toString().padLeft(2, '0');
+    return '${months[dt.month - 1]} ${dt.day}, ${dt.year} · $hour12:$minute $period';
+  }
+
+  // photos can come back as List<String> or List<{"url": ...}> depending on backend
+  List<String> get _photoUrls {
+    final raw = report['photos'] ?? report['photo_urls'] ?? report['images'];
+    if (raw is! List) return [];
+    return raw.map((item) {
+      if (item is String) return IncidentReportService.photoUrl(item);
+      if (item is Map) {
+        final path = item['url'] ?? item['path'] ?? item['photo_url'] ?? '';
+        return IncidentReportService.photoUrl(path.toString());
+      }
+      return '';
+    }).where((url) => url.isNotEmpty).toList();
+  }
+
   Color _statusColor(String status) {
     switch (status) {
-      case 'In Progress':
-        return const Color(0xFF1976D2);
-      case 'Resolved':
-        return const Color(0xFF388E3C);
-      case 'Pending':
-        return const Color(0xFFF9A825);
-      default:
-        return Colors.grey;
+      case 'In Progress': return const Color(0xFF1976D2);
+      case 'Resolved':    return const Color(0xFF388E3C);
+      case 'Rejected':    return const Color(0xFFB71C1C);
+      case 'Pending':     return const Color(0xFFF9A825);
+      default:            return Colors.grey;
     }
+  }
+
+  Color _priorityColor(String priority) {
+    switch (priority) {
+      case 'High Priority':   return const Color(0xFFB71C1C);
+      case 'Medium Priority': return const Color(0xFFF9A825);
+      case 'Low Priority':    return const Color(0xFF388E3C);
+      default:                return Colors.grey;
+    }
+  }
+
+  void _openPhoto(BuildContext context, String url) {
+    showDialog(
+      context: context,
+      barrierColor: Colors.black87,
+      builder: (ctx) => Dialog(
+        backgroundColor: Colors.transparent,
+        insetPadding: const EdgeInsets.all(12),
+        child: Stack(
+          alignment: Alignment.topRight,
+          children: [
+            InteractiveViewer(
+              child: Image.network(
+                url,
+                fit: BoxFit.contain,
+                errorBuilder: (_, __, ___) => const Padding(
+                  padding: EdgeInsets.all(24),
+                  child: Icon(Icons.broken_image, color: Colors.white54, size: 48),
+                ),
+              ),
+            ),
+            IconButton(
+              icon: const Icon(Icons.close, color: Colors.white),
+              onPressed: () => Navigator.pop(ctx),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final status = report['status'] as String;
-    final timeline = report['timeline'] as List<Map<String, dynamic>>;
-
     return Scaffold(
       backgroundColor: const Color(0xFFF2F2F2),
       appBar: AppBar(
@@ -33,21 +137,9 @@ class ReportDetailPage extends StatelessWidget {
           icon: const Icon(Icons.arrow_back),
           onPressed: () => Navigator.pop(context),
         ),
-        title: const Text(
-          'My Reports',
-          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
-        ),
+        title: const Text('Report Details', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
         actions: [
-          IconButton(
-            onPressed: () {
-              // TODO: Navigate to HomePage
-            },
-            icon: const Icon(Icons.home_outlined),
-          ),
-          IconButton(
-            onPressed: () {},
-            icon: const Icon(Icons.grid_view_outlined),
-          ),
+          IconButton(onPressed: () {}, icon: const Icon(Icons.home_outlined)),
         ],
       ),
       body: SingleChildScrollView(
@@ -55,13 +147,17 @@ class ReportDetailPage extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _buildActiveReportCard(status),
+            _buildHeaderCard(),
             const SizedBox(height: 16),
-            _buildTimelineCard(timeline),
+            _buildDescriptionCard(),
             const SizedBox(height: 16),
-            _buildStatusUpdateCard(),
+            _buildLocationCard(),
             const SizedBox(height: 16),
-            _buildReportHistoryCard(context, status),
+            if (_photoUrls.isNotEmpty) ...[
+              _buildPhotosCard(context),
+              const SizedBox(height: 16),
+            ],
+            _buildReporterCard(),
             const SizedBox(height: 16),
           ],
         ),
@@ -69,8 +165,7 @@ class ReportDetailPage extends StatelessWidget {
     );
   }
 
-  // ─── Active Report Card ────────────────────────────────────────────────────
-  Widget _buildActiveReportCard(String status) {
+  Widget _buildHeaderCard() {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(18),
@@ -81,324 +176,186 @@ class ReportDetailPage extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Active Report',
-            style: TextStyle(color: Colors.white70, fontSize: 12),
-          ),
+          const Text('Report', style: TextStyle(color: Colors.white70, fontSize: 12)),
           const SizedBox(height: 8),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                report['code'],
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 22,
-                  fontWeight: FontWeight.bold,
-                ),
+              Expanded(
+                child: Text(_code,
+                    style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold),
+                    overflow: TextOverflow.ellipsis),
               ),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF9A825),
+                  color: _statusColor(_statusLabel),
                   borderRadius: BorderRadius.circular(20),
                 ),
-                child: Text(
-                  status,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
+                child: Text(_statusLabel,
+                    style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold)),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              const Icon(Icons.category_outlined, color: Colors.white70, size: 15),
+              const SizedBox(width: 4),
+              Text(_category, style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600)),
+              const SizedBox(width: 12),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                decoration: BoxDecoration(
+                  color: Colors.white.withOpacity(0.18),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(_priorityLabel, style: const TextStyle(color: Colors.white, fontSize: 11)),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              const Icon(Icons.schedule, color: Colors.white70, size: 14),
+              const SizedBox(width: 4),
+              Text(_formattedDate, style: const TextStyle(color: Colors.white70, fontSize: 12)),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDescriptionCard() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('Description',
+              style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Color(0xFF1A2B4A))),
+          const SizedBox(height: 8),
+          Text(_description, style: const TextStyle(fontSize: 13, color: Color(0xFF444444), height: 1.4)),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildLocationCard() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('Location',
+              style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Color(0xFF1A2B4A))),
+          const SizedBox(height: 10),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Icon(Icons.location_on_outlined, color: Color(0xFFB71C1C), size: 18),
+              const SizedBox(width: 8),
+              Expanded(child: Text(_locationText, style: const TextStyle(fontSize: 13, color: Color(0xFF444444)))),
+            ],
+          ),
+          if (_latitude != null && _longitude != null) ...[
+            const SizedBox(height: 6),
+            Text('${_latitude!.toStringAsFixed(5)}, ${_longitude!.toStringAsFixed(5)}',
+                style: const TextStyle(fontSize: 11, color: Colors.grey)),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPhotosCard(BuildContext context) {
+    final urls = _photoUrls;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Photos (${urls.length})',
+              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Color(0xFF1A2B4A))),
+          const SizedBox(height: 12),
+          GridView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            itemCount: urls.length,
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 3,
+              crossAxisSpacing: 8,
+              mainAxisSpacing: 8,
+            ),
+            itemBuilder: (context, index) {
+              final url = urls[index];
+              return GestureDetector(
+                onTap: () => _openPhoto(context, url),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(10),
+                  child: Image.network(
+                    url,
+                    fit: BoxFit.cover,
+                    loadingBuilder: (context, child, progress) {
+                      if (progress == null) return child;
+                      return Container(
+                        color: const Color(0xFFF5F5F5),
+                        child: const Center(
+                          child: SizedBox(
+                            width: 18, height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          ),
+                        ),
+                      );
+                    },
+                    errorBuilder: (_, __, ___) => Container(
+                      color: const Color(0xFFF5F5F5),
+                      child: const Icon(Icons.broken_image, color: Colors.grey),
+                    ),
                   ),
                 ),
-              ),
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildReporterCard() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('Reporter Info',
+              style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Color(0xFF1A2B4A))),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              const Icon(Icons.person_outline, color: Colors.grey, size: 18),
+              const SizedBox(width: 8),
+              Text(_reporterName, style: const TextStyle(fontSize: 13, color: Color(0xFF444444))),
             ],
           ),
           const SizedBox(height: 8),
           Row(
             children: [
-              const Icon(Icons.location_on_outlined, color: Colors.white70, size: 14),
-              const SizedBox(width: 4),
-              Text(
-                report['barangay'],
-                style: const TextStyle(color: Colors.white70, fontSize: 13),
-              ),
+              const Icon(Icons.phone_outlined, color: Colors.grey, size: 18),
+              const SizedBox(width: 8),
+              Text(_reporterContact, style: const TextStyle(fontSize: 13, color: Color(0xFF444444))),
             ],
           ),
         ],
-      ),
-    );
-  }
-
-  // ─── Timeline Card ─────────────────────────────────────────────────────────
-  Widget _buildTimelineCard(List<Map<String, dynamic>> timeline) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'Incident Timeline',
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.bold,
-              color: Color(0xFF1A2B4A),
-            ),
-          ),
-          const SizedBox(height: 4),
-          const Text(
-            'Real-time status updates',
-            style: TextStyle(fontSize: 12, color: Colors.grey),
-          ),
-          const SizedBox(height: 20),
-          ...List.generate(timeline.length, (index) {
-            final step = timeline[index];
-            final isLast = index == timeline.length - 1;
-            final isDone = step['done'] as bool;
-            final isPending = !isDone;
-
-            return Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Icon + vertical line
-                Column(
-                  children: [
-                    Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        color: isDone
-                            ? const Color(0xFF43A047)
-                            : const Color(0xFFEEEEEE),
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(
-                        step['icon'] as IconData,
-                        color: isDone ? Colors.white : Colors.grey,
-                        size: 20,
-                      ),
-                    ),
-                    if (!isLast)
-                      Container(
-                        width: 2,
-                        height: 36,
-                        color: isDone
-                            ? const Color(0xFF43A047)
-                            : const Color(0xFFE0E0E0),
-                      ),
-                  ],
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          step['label'] as String,
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                            color: isPending
-                                ? Colors.grey
-                                : const Color(0xFF1A2B4A),
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          step['time'] as String,
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: isPending
-                                ? const Color(0xFFF9A825)
-                                : Colors.grey,
-                          ),
-                        ),
-                        if (!isLast) const SizedBox(height: 16),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            );
-          }),
-        ],
-      ),
-    );
-  }
-
-  // ─── Status Update Card ────────────────────────────────────────────────────
-  Widget _buildStatusUpdateCard() {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: const Color(0xFFE3F2FD),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFF90CAF9)),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 42,
-            height: 42,
-            decoration: const BoxDecoration(
-              color: Color(0xFF1976D2),
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(Icons.access_time, color: Colors.white, size: 22),
-          ),
-          const SizedBox(width: 12),
-          const Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Status Update',
-                style: TextStyle(
-                  color: Color(0xFF1976D2),
-                  fontWeight: FontWeight.bold,
-                  fontSize: 14,
-                ),
-              ),
-              SizedBox(height: 2),
-              Text(
-                'Incident is being monitored by officials',
-                style: TextStyle(color: Color(0xFF1976D2), fontSize: 12),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  // ─── Report History Card ───────────────────────────────────────────────────
-  Widget _buildReportHistoryCard(BuildContext context, String activeStatus) {
-    // In the detail view, show the current report's history entry + siblings
-    // TODO: Replace with actual API list of reports
-    final historyItems = [
-      {
-        'code': report['code'],
-        'type': report['type'],
-        'datetime': report['datetime'],
-        'status': report['status'],
-        'priority': report['priority'],
-      },
-    ];
-
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'Report History',
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.bold,
-              color: Color(0xFF1A2B4A),
-            ),
-          ),
-          const SizedBox(height: 12),
-          ...historyItems.map((item) => _historyItem(item)),
-        ],
-      ),
-    );
-  }
-
-  Widget _historyItem(Map<String, dynamic> item) {
-    final status = item['status'] as String;
-    final priority = item['priority'] as String;
-
-    Color statusColor;
-    switch (status) {
-      case 'In Progress':
-        statusColor = const Color(0xFF1976D2);
-        break;
-      case 'Resolved':
-        statusColor = const Color(0xFF388E3C);
-        break;
-      default:
-        statusColor = Colors.grey;
-    }
-
-    Color priorityColor;
-    switch (priority) {
-      case 'High Priority':
-        priorityColor = const Color(0xFFB71C1C);
-        break;
-      case 'Medium Priority':
-        priorityColor = const Color(0xFFF9A825);
-        break;
-      default:
-        priorityColor = Colors.grey;
-    }
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: const Color(0xFFF9F9F9),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFE0E0E0)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                item['code'] as String,
-                style: const TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 14,
-                  color: Color(0xFF1A2B4A),
-                ),
-              ),
-              _smallBadge(status, statusColor),
-            ],
-          ),
-          const SizedBox(height: 4),
-          Text(item['type'] as String,
-              style: const TextStyle(fontSize: 12, color: Color(0xFF444444))),
-          const SizedBox(height: 4),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(item['datetime'] as String,
-                  style: const TextStyle(fontSize: 11, color: Colors.grey)),
-              _smallBadge(priority, priorityColor),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _smallBadge(String label, Color color) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: color.withOpacity(0.12),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: color.withOpacity(0.4)),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          fontSize: 10,
-          fontWeight: FontWeight.w600,
-          color: color,
-        ),
       ),
     );
   }

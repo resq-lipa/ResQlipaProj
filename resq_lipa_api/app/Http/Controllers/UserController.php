@@ -7,6 +7,7 @@ use App\Mail\AccountRejectedMail;
 use App\Mail\OtpMail;
 use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
@@ -53,95 +54,6 @@ class UserController extends Controller
     {
         Session::flush();
         return redirect('/login');
-    }
-
-    public function forgotPasswordPage()
-    {
-        return view('auth.forgot-password');
-    }
-
-    public function sendResetOtp(Request $request)
-    {
-        $request->validate([
-            'email' => ['required', 'email'],
-        ]);
-
-        $user = User::where('email', $request->email)->first();
-
-        if (! $user || ! in_array($user->role, ['admin', 'official'], true) || $user->account_status !== 'active') {
-            return back()->withErrors([
-                'email' => 'We could not find an active admin or official account with that email address.',
-            ]);
-        }
-
-        $otp = str_pad(random_int(0, 999999), 6, '0', STR_PAD_LEFT);
-
-        $user->update([
-            'otp' => $otp,
-            'otp_expires_at' => now()->addMinutes(10),
-        ]);
-
-        Mail::to($user->email)->send(new OtpMail($otp, $user->full_name));
-
-        Session::put('password_reset_user_id', $user->id);
-
-        return redirect('/forgot-password/verify');
-    }
-
-    public function forgotPasswordVerifyPage()
-    {
-        if (! Session::has('password_reset_user_id')) {
-            return redirect('/forgot-password');
-        }
-
-        return view('auth.forgot-password-verify');
-    }
-
-    public function resetPassword(Request $request)
-    {
-        $request->validate([
-            'otp' => ['required', 'string', 'size:6'],
-            'password' => ['required', 'confirmed', 'min:8'],
-        ]);
-
-        $userId = Session::get('password_reset_user_id');
-        $user = $userId ? User::find($userId) : null;
-
-        if (! $user || ! in_array($user->role, ['admin', 'official'], true)) {
-            Session::forget('password_reset_user_id');
-
-            return redirect('/forgot-password')->withErrors([
-                'otp' => 'Your reset session has expired. Please request a new code.',
-            ]);
-        }
-
-        if ($user->otp !== $request->otp) {
-            return back()->withErrors([
-                'otp' => 'The OTP you entered is invalid.',
-            ]);
-        }
-
-        if ($user->otp_expires_at && now()->isAfter($user->otp_expires_at)) {
-            $user->update([
-                'otp' => null,
-                'otp_expires_at' => null,
-            ]);
-            Session::forget('password_reset_user_id');
-
-            return redirect('/forgot-password')->withErrors([
-                'otp' => 'The OTP has expired. Please request a new one.',
-            ]);
-        }
-
-        $user->update([
-            'password' => Hash::make($request->password),
-            'otp' => null,
-            'otp_expires_at' => null,
-        ]);
-
-        Session::forget('password_reset_user_id');
-
-        return redirect('/login')->with('success', 'Your password has been reset successfully. Please sign in.');
     }
 
     public function index(Request $request)
@@ -288,6 +200,12 @@ class UserController extends Controller
         return response()->json(['message' => 'Account created.', 'user' => $user], 201);
     }
 
+    // ── OTP-gated registration ────────────────────────────────────────
+    // Nothing is written to the `users` table until the OTP is verified.
+    // Submitted data + uploaded file paths are held in cache under a
+    // random token with a 10-minute TTL. If the user never verifies,
+    // the entry just expires and no account is ever created.
+
     public function apiRegisterInit(Request $request)
     {
         $request->validate([
@@ -319,53 +237,97 @@ class UserController extends Controller
         $idFrontPath = $request->file('valid_id_front')->store('registrations/id_fronts', 'public');
         $idBackPath  = $request->file('valid_id_back')->store('registrations/id_backs', 'public');
 
-        $otp = str_pad(random_int(0, 999999), 6, '0', STR_PAD_LEFT);
-        $expiresAt = now()->addMinutes(10);
+        $otp             = str_pad(random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+        $expiresAtCarbon = now()->addMinutes(10);
 
-        $user = User::create([
+        // Token doubles as the "user_id" the Flutter app already expects
+        // (an int), so the mobile app needs no changes.
+        do {
+            $token = random_int(100000000, 999999999);
+        } while (Cache::has("pending_registration:{$token}"));
+
+        $data = [
             'full_name'           => $request->full_name,
             'username'            => $request->username,
-            'original_username'   => $request->username,
             'email'               => $request->email,
-            'original_email'      => $request->email,
             'phone_number'        => $phone,
             'barangay'            => $request->barangay,
             'password'            => bcrypt($request->password),
-            'role'                => 'resident',
-            'account_status'      => 'pending',
             'selfie_path'         => $selfiePath,
             'valid_id_front_path' => $idFrontPath,
             'valid_id_back_path'  => $idBackPath,
             'otp'                 => $otp,
-            'otp_expires_at'      => $expiresAt,
-        ]);
+            // Stored as a plain string, not a Carbon object — avoids
+            // __PHP_Incomplete_Class errors when the cache driver
+            // serializes/unserializes the array. now()->isAfter()
+            // accepts a plain string directly, so no parsing needed.
+            'otp_expires_at'      => $expiresAtCarbon->toDateTimeString(),
+        ];
 
-        Mail::to($user->email)->send(new OtpMail($otp, $user->full_name));
+        Cache::put("pending_registration:{$token}", $data, $expiresAtCarbon);
+
+        Mail::to($data['email'])->send(new OtpMail($otp, $data['full_name']));
 
         return response()->json([
             'message' => 'OTP sent to your email.',
-            'user_id' => $user->id,
+            'user_id' => $token,
         ], 201);
     }
 
     public function apiVerifyOtp(Request $request)
     {
         $request->validate([
-            'user_id' => 'required|exists:users,id',
+            'user_id' => 'required|integer',
             'otp'     => 'required|string|size:6',
         ]);
 
-        $user = User::find($request->user_id);
+        $token   = (int) $request->user_id;
+        $pending = Cache::get("pending_registration:{$token}");
 
-        if ($user->otp !== $request->otp) {
+        if (! $pending) {
+            return response()->json(['message' => 'Registration not found or already expired. Please register again.'], 404);
+        }
+
+        if ($pending['otp'] !== $request->otp) {
             return response()->json(['message' => 'Invalid OTP.'], 422);
         }
 
-        if (now()->isAfter($user->otp_expires_at)) {
+        if (now()->isAfter($pending['otp_expires_at'])) {
+            Cache::forget("pending_registration:{$token}");
+
             return response()->json(['message' => 'OTP has expired. Please register again.'], 422);
         }
 
-        $user->update(['otp' => null, 'otp_expires_at' => null]);
+        // Re-check uniqueness in case someone else registered the same
+        // username/email while this one was sitting unverified.
+        if (User::where('username', $pending['username'])->exists()
+            || User::where('email', $pending['email'])->exists()) {
+            Cache::forget("pending_registration:{$token}");
+
+            return response()->json(['message' => 'Username or email was taken while awaiting verification. Please register again.'], 422);
+        }
+
+        $user = DB::transaction(function () use ($pending) {
+            return User::create([
+                'full_name'           => $pending['full_name'],
+                'username'            => $pending['username'],
+                'original_username'   => $pending['username'],
+                'email'               => $pending['email'],
+                'original_email'      => $pending['email'],
+                'phone_number'        => $pending['phone_number'],
+                'barangay'            => $pending['barangay'],
+                'password'            => $pending['password'], // already hashed
+                'role'                => 'resident',
+                'account_status'      => 'pending', // still awaits admin approval
+                'selfie_path'         => $pending['selfie_path'],
+                'valid_id_front_path' => $pending['valid_id_front_path'],
+                'valid_id_back_path'  => $pending['valid_id_back_path'],
+                'otp'                 => null,
+                'otp_expires_at'      => null,
+            ]);
+        });
+
+        Cache::forget("pending_registration:{$token}");
 
         return response()->json([
             'message' => 'Email verified. Your account is pending admin approval.',
@@ -374,17 +336,24 @@ class UserController extends Controller
 
     public function apiResendOtp(Request $request)
     {
-        $request->validate(['user_id' => 'required|exists:users,id']);
+        $request->validate(['user_id' => 'required|integer']);
 
-        $user = User::find($request->user_id);
-        $otp  = str_pad(random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+        $token   = (int) $request->user_id;
+        $pending = Cache::get("pending_registration:{$token}");
 
-        $user->update([
-            'otp'            => $otp,
-            'otp_expires_at' => now()->addMinutes(10),
-        ]);
+        if (! $pending) {
+            return response()->json(['message' => 'Registration not found or already expired. Please register again.'], 404);
+        }
 
-        Mail::to($user->email)->send(new OtpMail($otp, $user->full_name));
+        $otp             = str_pad(random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+        $expiresAtCarbon = now()->addMinutes(10);
+
+        $pending['otp']            = $otp;
+        $pending['otp_expires_at'] = $expiresAtCarbon->toDateTimeString();
+
+        Cache::put("pending_registration:{$token}", $pending, $expiresAtCarbon);
+
+        Mail::to($pending['email'])->send(new OtpMail($otp, $pending['full_name']));
 
         return response()->json(['message' => 'OTP resent.']);
     }

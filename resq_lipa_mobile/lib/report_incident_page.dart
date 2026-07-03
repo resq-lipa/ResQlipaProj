@@ -1,7 +1,3 @@
-// ============================================================
-// lib/pages/report_incident_page.dart
-// ============================================================
-
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';

@@ -60,337 +60,317 @@ class _LoginPageState extends State<LoginPage>
     return null;
   }
 
-  // ── Real API Login ───────────────────────────────────────────────────────
-//   Future<void> _handleSignIn() async {
-//     FocusScope.of(context).unfocus();
+  Future<void> _handleSignIn() async {
+    FocusScope.of(context).unfocus();
 
-//     final validationError = _validate();
-//     if (validationError != null) {
-//       setState(() => _errorMessage = validationError);
-//       return;
-//     }
-
-//     setState(() {
-//       _isLoading = true;
-//       _errorMessage = null;
-//     });
-
-//     try {
-//       final response = await http
-//           .post(
-//             Uri.parse('${AppConfig.baseUrl}/api/login'),
-//             headers: {
-//               'Content-Type': 'application/json',
-//               'Accept': 'application/json',
-//             },
-//             body: jsonEncode({
-//               'email': _emailController.text.trim(),
-//               'password': _passwordController.text,
-//             }),
-//           )
-//           .timeout(const Duration(seconds: 15));
-
-//       final body = jsonDecode(response.body) as Map<String, dynamic>;
-
-//       if (response.statusCode == 200) {
-//   final user = body['user'] as Map<String, dynamic>;
-//   final String role     = user['role']         as String? ?? 'resident';
-//   final String fullName = user['full_name']     as String? ?? '';
-//   final String phone    = user['phone_number']  as String? ?? '';
-//   if (!mounted) return;
-//   _routeByRole(role, fullName, phone);
-// } else {
-//         // 401 invalid credentials, 403 inactive account, etc.
-//         setState(() =>
-//             _errorMessage = body['message']?.toString() ?? 'Login failed.');
-//       }
-//     } catch (e) {
-//       setState(() => _errorMessage = 'Could not connect. Check your network.');
-//     } finally {
-//       if (mounted) setState(() => _isLoading = false);
-//     }
-//   }
-
-Future<void> _handleSignIn() async {
-  FocusScope.of(context).unfocus();
-
-  final validationError = _validate();
-  if (validationError != null) {
-    _showErrorDialog(validationError);
-    return;
-  }
-
-  setState(() {
-    _isLoading = true;
-    _errorMessage = null;
-  });
-
-  try {
-    final response = await http
-        .post(
-          Uri.parse('${AppConfig.baseUrl}/api/login'),
-          headers: {
-            'Content-Type': 'application/json',
-            'Accept': 'application/json',
-          },
-          body: jsonEncode({
-            'email': _emailController.text.trim(),
-            'password': _passwordController.text,
-          }),
-        )
-        .timeout(const Duration(seconds: 15));
-
-    final body = jsonDecode(response.body) as Map<String, dynamic>;
-
-    if (response.statusCode == 200) {
-      final user = body['user'] as Map<String, dynamic>;
-      final String role     = user['role']        as String? ?? 'resident';
-      final String fullName = user['full_name']    as String? ?? '';
-      final String phone    = user['phone_number'] as String? ?? '';
-      if (!mounted) return;
-      _routeByRole(role, fullName, phone);
-    } else {
-      if (!mounted) return;
-      _showErrorDialog(body['message']?.toString() ?? 'Login failed.');
+    final validationError = _validate();
+    if (validationError != null) {
+      _showErrorDialog(validationError);
+      return;
     }
-  } catch (e) {
-    if (!mounted) return;
-    _showErrorDialog('Could not connect. Check your network.');
-  } finally {
-    if (mounted) setState(() => _isLoading = false);
-  }
-}
 
-// ── Error Modal ────────────────────────────────────────────────────────
-void _showErrorDialog(String message) {
-  showDialog(
-    context: context,
-    builder: (ctx) => AlertDialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      title: Row(
-        children: const [
-          Icon(Icons.error_outline, color: Color(0xFFB71C1C), size: 26),
-          SizedBox(width: 8),
-          Text('Login Failed',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+
+    try {
+      final response = await http
+          .post(
+            Uri.parse('${AppConfig.baseUrl}/api/login'),
+            headers: {
+              'Content-Type': 'application/json',
+              'Accept': 'application/json',
+            },
+            body: jsonEncode({
+              'email': _emailController.text.trim(),
+              'password': _passwordController.text,
+            }),
+          )
+          .timeout(const Duration(seconds: 15));
+
+      final body = jsonDecode(response.body) as Map<String, dynamic>;
+
+      if (response.statusCode == 200) {
+        final user = body['user'] as Map<String, dynamic>;
+        final String role     = user['role']        as String? ?? 'resident';
+        final String fullName = user['full_name']    as String? ?? '';
+        final String phone    = user['phone_number'] as String? ?? '';
+        if (!mounted) return;
+        _routeByRole(role, fullName, phone);
+      } else {
+        if (!mounted) return;
+        _showErrorDialog(body['message']?.toString() ?? 'Login failed.');
+      }
+    } catch (e) {
+      if (!mounted) return;
+      _showErrorDialog('Could not connect. Check your network.');
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  // ── Error Modal ────────────────────────────────────────────────────────
+  void _showErrorDialog(String message) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: Row(
+          children: const [
+            Icon(Icons.error_outline, color: Color(0xFFB71C1C), size: 26),
+            SizedBox(width: 8),
+            Text('Login Failed',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+          ],
+        ),
+        content: Text(message, style: const TextStyle(fontSize: 13)),
+        actions: [
+          SizedBox(
+            width: double.infinity,
+            child: TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              style: TextButton.styleFrom(
+                backgroundColor: const Color(0xFFB71C1C),
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10)),
+                padding: const EdgeInsets.symmetric(vertical: 12),
+              ),
+              child: const Text('OK',
+                  style: TextStyle(fontWeight: FontWeight.bold)),
+            ),
+          ),
         ],
       ),
-      content: Text(message, style: const TextStyle(fontSize: 13)),
-      actions: [
-        SizedBox(
-          width: double.infinity,
-          child: TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            style: TextButton.styleFrom(
-              backgroundColor: const Color(0xFFB71C1C),
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10)),
-              padding: const EdgeInsets.symmetric(vertical: 12),
-            ),
-            child: const Text('OK',
-                style: TextStyle(fontWeight: FontWeight.bold)),
-          ),
-        ),
-      ],
-    ),
-  );
-}
+    );
+  }
 
   // ── Role-based routing ───────────────────────────────────────────────────
   void _routeByRole(String role, String fullName, String phone) {
-  final Widget destination = switch (role) {
-    'official' => const OfficialHomePage(),
-    _ => HomePage(currentUserName: fullName, currentUserPhone: phone),
-  };
-  Navigator.pushAndRemoveUntil(
-    context,
-    MaterialPageRoute(builder: (_) => destination),
-    (route) => false,
-  );
-}
+    final Widget destination = switch (role) {
+      'official' => const OfficialHomePage(),
+      _ => HomePage(currentUserName: fullName, currentUserPhone: phone),
+    };
+    Navigator.pushAndRemoveUntil(
+      context,
+      MaterialPageRoute(builder: (_) => destination),
+      (route) => false,
+    );
+  }
 
   // ════════════════════════════════════════════════════════════════════════
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFFB71C1C),
+      // Keep this true (it's the default) so the framework knows the
+      // keyboard is covering part of the screen — the SingleChildScrollView
+      // below is what actually lets content scroll clear of it.
+      resizeToAvoidBottomInset: true,
       body: SafeArea(
-        child: Column(
-          children: [
-            // ── Logo ────────────────────────────────────────────────────
-            const Expanded(flex: 2, child: _LogoSection()),
-
-            // ── White Card ───────────────────────────────────────────────
-            Expanded(
-              flex: 5,
-              child: FadeTransition(
-                opacity: _fadeAnim,
-                child: Container(
-                  width: double.infinity,
-                  margin: const EdgeInsets.symmetric(horizontal: 24),
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 24, vertical: 28),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(24),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withOpacity(0.15),
-                        blurRadius: 20,
-                        offset: const Offset(0, 8),
-                      ),
-                    ],
-                  ),
-                  
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            return SingleChildScrollView(
+              // Scrolls the whole page up when the keyboard opens instead
+              // of trying to squeeze fixed-flex sections into less space.
+              physics: const ClampingScrollPhysics(),
+              child: ConstrainedBox(
+                // Ensures the content still fills the screen (so the red
+                // background/footer look right) when the keyboard is closed,
+                // while allowing it to grow taller (and scroll) when open.
+                constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                child: IntrinsicHeight(
                   child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Center(
-                        child: Text(
-                          'Welcome Back',
-                          style: TextStyle(
-                            fontSize: 24,
-                            fontWeight: FontWeight.bold,
-                            color: Color(0xFF1A2B4A),
-                          ),
-                        ),
+                      // ── Logo ──────────────────────────────────────────
+                      const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 32),
+                        child: _LogoSection(),
                       ),
-                      const SizedBox(height: 4),
-                      const Center(
-                        child: Text(
-                          'Sign in to your account',
-                          style: TextStyle(
-                              fontSize: 13, color: Color(0xFF5B8DB8)),
-                        ),
-                      ),
-                      const SizedBox(height: 24),
 
-                      // ── Error banner ─────────────────────────────────
-                      if (_errorMessage != null) ...[
-                        _ErrorBanner(message: _errorMessage!),
-                        const SizedBox(height: 14),
-                      ],
-
-                      // ── Email ────────────────────────────────────────
-                      const _FieldLabel('Email'),
-                      const SizedBox(height: 6),
-                      _InputField(
-                        controller: _emailController,
-                        hint: 'your.email@example.com',
-                        prefixIcon: Icons.email_outlined,
-                        keyboardType: TextInputType.emailAddress,
-                        onChanged: (_) {
-                          if (_errorMessage != null) {
-                            setState(() => _errorMessage = null);
-                          }
-                        },
-                      ),
-                      const SizedBox(height: 16),
-
-                      // ── Password ─────────────────────────────────────
-                      const _FieldLabel('Password'),
-                      const SizedBox(height: 6),
-                      _InputField(
-                        controller: _passwordController,
-                        hint: '••••••••',
-                        prefixIcon: Icons.lock_outline,
-                        obscureText: _obscurePassword,
-                        onChanged: (_) {
-                          if (_errorMessage != null) {
-                            setState(() => _errorMessage = null);
-                          }
-                        },
-                        suffixIcon: IconButton(
-                          icon: Icon(
-                            _obscurePassword
-                                ? Icons.visibility_off_outlined
-                                : Icons.visibility_outlined,
-                            color: Colors.grey,
-                            size: 20,
-                          ),
-                          onPressed: () => setState(
-                              () => _obscurePassword = !_obscurePassword),
-                        ),
-                      ),
-                      const SizedBox(height: 28),
-
-                      // ── Sign In Button ───────────────────────────────
-                      SizedBox(
-                        width: double.infinity,
-                        height: 52,
-                        child: ElevatedButton(
-                          onPressed: _isLoading ? null : _handleSignIn,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFFB71C1C),
-                            foregroundColor: Colors.white,
-                            disabledBackgroundColor:
-                                const Color(0xFFB71C1C).withOpacity(0.6),
-                            shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(14)),
-                            elevation: 3,
-                            shadowColor:
-                                const Color(0xFFB71C1C).withOpacity(0.4),
-                          ),
-                          child: _isLoading
-                              ? const _LoadingIndicator()
-                              : const Text(
-                                  'Sign In',
-                                  style: TextStyle(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.bold,
-                                    letterSpacing: 0.5,
+                      // ── White Card ────────────────────────────────────
+                      Expanded(
+                        child: FadeTransition(
+                          opacity: _fadeAnim,
+                          child: Container(
+                            width: double.infinity,
+                            margin: const EdgeInsets.symmetric(horizontal: 24),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 24, vertical: 28),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(24),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withOpacity(0.15),
+                                  blurRadius: 20,
+                                  offset: const Offset(0, 8),
+                                ),
+                              ],
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Center(
+                                  child: Text(
+                                    'Welcome Back',
+                                    style: TextStyle(
+                                      fontSize: 24,
+                                      fontWeight: FontWeight.bold,
+                                      color: Color(0xFF1A2B4A),
+                                    ),
                                   ),
                                 ),
-                        ),
-                      ),
-                      const SizedBox(height: 18),
-
-                      // ── Register link ────────────────────────────────
-                      Center(
-                        child: GestureDetector(
-                          onTap: _isLoading
-                              ? null
-                              : () => Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                        builder: (_) => const RegisterPage()),
+                                const SizedBox(height: 4),
+                                const Center(
+                                  child: Text(
+                                    'Sign in to your account',
+                                    style: TextStyle(
+                                        fontSize: 13,
+                                        color: Color(0xFF5B8DB8)),
                                   ),
-                          child: const Text.rich(
-                            TextSpan(
-                              text: "Don't have an account? ",
-                              style: TextStyle(
-                                  color: Color(0xFF5B8DB8), fontSize: 13),
-                              children: [
-                                TextSpan(
-                                  text: 'Register',
-                                  style: TextStyle(
-                                      color: Color(0xFFB71C1C),
-                                      fontWeight: FontWeight.bold),
+                                ),
+                                const SizedBox(height: 24),
+
+                                // ── Error banner ───────────────────────
+                                if (_errorMessage != null) ...[
+                                  _ErrorBanner(message: _errorMessage!),
+                                  const SizedBox(height: 14),
+                                ],
+
+                                // ── Email ───────────────────────────────
+                                const _FieldLabel('Email'),
+                                const SizedBox(height: 6),
+                                _InputField(
+                                  controller: _emailController,
+                                  hint: 'your.email@example.com',
+                                  prefixIcon: Icons.email_outlined,
+                                  keyboardType: TextInputType.emailAddress,
+                                  onChanged: (_) {
+                                    if (_errorMessage != null) {
+                                      setState(() => _errorMessage = null);
+                                    }
+                                  },
+                                ),
+                                const SizedBox(height: 16),
+
+                                // ── Password ────────────────────────────
+                                const _FieldLabel('Password'),
+                                const SizedBox(height: 6),
+                                _InputField(
+                                  controller: _passwordController,
+                                  hint: '••••••••',
+                                  prefixIcon: Icons.lock_outline,
+                                  obscureText: _obscurePassword,
+                                  onChanged: (_) {
+                                    if (_errorMessage != null) {
+                                      setState(() => _errorMessage = null);
+                                    }
+                                  },
+                                  suffixIcon: IconButton(
+                                    icon: Icon(
+                                      _obscurePassword
+                                          ? Icons.visibility_off_outlined
+                                          : Icons.visibility_outlined,
+                                      color: Colors.grey,
+                                      size: 20,
+                                    ),
+                                    onPressed: () => setState(() =>
+                                        _obscurePassword = !_obscurePassword),
+                                  ),
+                                ),
+                                const SizedBox(height: 28),
+
+                                // ── Sign In Button ──────────────────────
+                                SizedBox(
+                                  width: double.infinity,
+                                  height: 52,
+                                  child: ElevatedButton(
+                                    onPressed:
+                                        _isLoading ? null : _handleSignIn,
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor:
+                                          const Color(0xFFB71C1C),
+                                      foregroundColor: Colors.white,
+                                      disabledBackgroundColor:
+                                          const Color(0xFFB71C1C)
+                                              .withOpacity(0.6),
+                                      shape: RoundedRectangleBorder(
+                                          borderRadius:
+                                              BorderRadius.circular(14)),
+                                      elevation: 3,
+                                      shadowColor: const Color(0xFFB71C1C)
+                                          .withOpacity(0.4),
+                                    ),
+                                    child: _isLoading
+                                        ? const _LoadingIndicator()
+                                        : const Text(
+                                            'Sign In',
+                                            style: TextStyle(
+                                              fontSize: 16,
+                                              fontWeight: FontWeight.bold,
+                                              letterSpacing: 0.5,
+                                            ),
+                                          ),
+                                  ),
+                                ),
+                                const SizedBox(height: 18),
+
+                                // ── Register link ───────────────────────
+                                Center(
+                                  child: GestureDetector(
+                                    onTap: _isLoading
+                                        ? null
+                                        : () => Navigator.push(
+                                              context,
+                                              MaterialPageRoute(
+                                                  builder: (_) =>
+                                                      const RegisterPage()),
+                                            ),
+                                    child: const Text.rich(
+                                      TextSpan(
+                                        text: "Don't have an account? ",
+                                        style: TextStyle(
+                                            color: Color(0xFF5B8DB8),
+                                            fontSize: 13),
+                                        children: [
+                                          TextSpan(
+                                            text: 'Register',
+                                            style: TextStyle(
+                                                color: Color(0xFFB71C1C),
+                                                fontWeight: FontWeight.bold),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
                                 ),
                               ],
                             ),
                           ),
                         ),
                       ),
+
+                      // ── Footer ────────────────────────────────────────
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 20),
+                        child: Center(
+                          child: Text(
+                            'Lipa City Emergency Response System',
+                            style: TextStyle(
+                                color: Colors.white.withOpacity(0.6),
+                                fontSize: 11),
+                          ),
+                        ),
+                      ),
                     ],
                   ),
                 ),
               ),
-            ),
-
-            // ── Footer ──────────────────────────────────────────────────
-            Expanded(
-              flex: 1,
-              child: Center(
-                child: Text(
-                  'Lipa City Emergency Response System',
-                  style: TextStyle(
-                      color: Colors.white.withOpacity(0.6), fontSize: 11),
-                ),
-              ),
-            ),
-          ],
+            );
+          },
         ),
       ),
     );

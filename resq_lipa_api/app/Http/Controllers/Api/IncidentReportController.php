@@ -9,6 +9,37 @@ use Illuminate\Http\Request;
 
 class IncidentReportController extends Controller
 {
+
+      public function index(Request $request)
+    {
+        $query = IncidentReport::query()->latest();
+
+        if ($request->filled('reporter_contact')) {
+            $query->where('reporter_contact', $request->query('reporter_contact'));
+        }
+
+        $reports = $query->get();
+
+        return response()->json([
+            'data' => $reports,
+        ], 200);
+    }
+
+    public function show($id)
+    {
+        $report = IncidentReport::find($id);
+
+        if (!$report) {
+            return response()->json([
+                'message' => 'Report not found.',
+            ], 404);
+        }
+
+        return response()->json([
+            'data' => $report,
+        ], 200);
+    }
+
     public function store(Request $request)
     {
         $validated = $request->validate([

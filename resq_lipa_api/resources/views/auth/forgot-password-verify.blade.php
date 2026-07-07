@@ -60,15 +60,15 @@
             <form method="POST" action="/forgot-password/reset" id="reset-form">
                 @csrf
 
-                <div class="mb-3">
+                <div class="mb-4">
                     <div class="mb-2 flex items-center justify-between">
                         <label class="block text-sm font-semibold text-gray-700">OTP Code</label>
-                        <span id="otp-timer" data-expires-at="{{ Session::get('password_reset_expires_at') }}" class="text-xs font-semibold text-[#6B0013]">Loading...</span>
+                        <span id="otp-timer" data-expires-at="{{ Session::get('password_reset_expires_at') }}" class="rounded-full bg-red-50 px-3 py-1 text-xs font-semibold text-[#6B0013]">
                     </div>
                     <input
                         type="text"
                         name="otp"
-                        class="w-full rounded-lg border border-gray-300 px-4 py-3 text-center text-lg tracking-[0.5em] text-gray-700 placeholder-gray-400 shadow-sm transition focus:border-[#6B0013] focus:ring-4 focus:ring-red-100 focus:outline-none"
+                        class="w-full rounded-lg border border-gray-300 px-4 py-3 text-center text-lg font-semibold tracking-[0.35em] text-gray-700 placeholder-gray-400 shadow-sm transition focus:border-[#6B0013] focus:ring-4 focus:ring-red-100 focus:outline-none"
                         inputmode="numeric"
                         maxlength="6"
                         placeholder="123456"
@@ -76,9 +76,9 @@
                     >
                 </div>
 
-                <div class="mb-3">
+                <div class="mb-4">
                     <label class="mb-2 block text-sm font-semibold text-gray-700">New Password</label>
-                    <p class="mb-2 text-xs text-gray-500">Use at least 8 characters with letters and numbers.</p>
+                    <p class="mb-2 text-xs leading-5 text-gray-500">Minimum 8 characters and include both letters and numbers.</p>
                     <div class="relative">
                         <input
                             type="password"
@@ -139,7 +139,7 @@
                     type="submit"
                     id="reset-btn"
                     style="border-radius: 0.5rem;"
-                    class="group flex w-full appearance-none items-center justify-center gap-2 rounded-2xl bg-[#6B0013] py-3.5 font-semibold text-white transition duration-300 hover:-translate-y-0.5 hover:bg-[#50000f] hover:shadow-xl active:scale-[0.98] disabled:opacity-70 disabled:hover:translate-y-0 disabled:hover:shadow-none"
+                    class="group flex w-full appearance-none items-center justify-center gap-2 rounded-xl bg-[#6B0013] py-3.5 font-semibold text-white transition duration-300 hover:-translate-y-0.5 hover:bg-[#50000f] hover:shadow-xl active:scale-[0.98] disabled:opacity-70 disabled:hover:translate-y-0 disabled:hover:shadow-none"
                 >
                     <svg class="btn-spinner hidden h-4 w-4 animate-spin" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
                         <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
@@ -152,8 +152,13 @@
                 </button>
             </form>
 
-            <div class="mt-8 text-center text-sm text-gray-500" id="resend-wrap">
-                <a href="/forgot-password" id="resend-link" class="font-medium text-[#6B0013] transition hover:text-[#50000f] hover:underline">Request a new code</a>
+            <div class="mt-8 text-center text-sm text-gray-500">
+                Didn't receive the email?
+                <br>
+                <a href="/forgot-password" id="resend-link" class="mt-2 inline-block font-medium text-[#6B0013] transition hover:text-[#50000f] hover:underline">
+                    Request a new code
+                </a>
+
             </div>
         </div>
     </section>

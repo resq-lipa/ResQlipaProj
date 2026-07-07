@@ -75,7 +75,7 @@ class UserController extends Controller
         }
 
         $otp             = str_pad(random_int(0, 999999), 6, '0', STR_PAD_LEFT);
-        $expiresAtCarbon = now()->addMinutes(1);
+        $expiresAtCarbon = now()->addMinutes(5);
 
         Cache::put("password_reset:{$user->email}", [
             'otp'            => $otp,

@@ -56,7 +56,7 @@
                 </div>
             @endif
 
-            <form method="POST" action="/forgot-password">
+            <form method="POST" action="/forgot-password" id="forgot-form">
                 @csrf
 
                 <div class="mb-4">
@@ -73,11 +73,16 @@
 
                 <button
                     type="submit"
+                    id="forgot-btn"
                     style="border-radius: 0.5rem;"
-                    class="group flex w-full appearance-none items-center justify-center gap-2 rounded-2xl bg-[#6B0013] py-3.5 font-semibold text-white transition duration-300 hover:-translate-y-0.5 hover:bg-[#50000f] hover:shadow-xl active:scale-[0.98]"
+                    class="group flex w-full appearance-none items-center justify-center gap-2 rounded-2xl bg-[#6B0013] py-3.5 font-semibold text-white transition duration-300 hover:-translate-y-0.5 hover:bg-[#50000f] hover:shadow-xl active:scale-[0.98] disabled:opacity-70 disabled:hover:translate-y-0 disabled:hover:shadow-none"
                 >
-                    <span>Send reset code</span>
-                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1">
+                    <svg class="btn-spinner hidden h-4 w-4 animate-spin" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 0 1 8-8V0C5.373 0 0 5.373 0 12h4Z"></path>
+                    </svg>
+                    <span class="btn-text">Send reset code</span>
+                    <svg class="btn-arrow h-4 w-4 transition-transform duration-300 group-hover:translate-x-1" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
                         <path fill-rule="evenodd" d="M3 10a.75.75 0 0 1 .75-.75h10.638L11.29 6.71a.75.75 0 1 1 1.06-1.06l4.5 4.5a.75.75 0 0 1 0 1.06l-4.5 4.5a.75.75 0 1 1-1.06-1.06l3.098-3.09H3.75A.75.75 0 0 1 3 10Z" clip-rule="evenodd" />
                     </svg>
                 </button>
@@ -89,6 +94,26 @@
         </div>
     </section>
 </main>
+
+<script>
+    function setLoading(formId, btnId, loadingText) {
+        const form = document.getElementById(formId);
+        const btn = document.getElementById(btnId);
+        if (!form || !btn) return;
+
+        form.addEventListener('submit', function () {
+            if (btn.disabled) return;
+            btn.disabled = true;
+            document.documentElement.style.cursor = 'wait';
+            btn.style.cursor = 'wait';
+            btn.querySelector('.btn-text').textContent = loadingText;
+            btn.querySelector('.btn-spinner')?.classList.remove('hidden');
+            btn.querySelector('.btn-arrow')?.classList.add('hidden');
+        });
+    }
+
+    setLoading('forgot-form', 'forgot-btn', 'Sending code...');
+</script>
 
 </body>
 </html>

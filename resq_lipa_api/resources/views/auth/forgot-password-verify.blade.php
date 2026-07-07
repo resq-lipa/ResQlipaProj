@@ -57,7 +57,7 @@
                 </div>
             @endif
 
-            <form method="POST" action="/forgot-password/reset">
+            <form method="POST" action="/forgot-password/reset" id="reset-form">
                 @csrf
 
                 <div class="mb-3">
@@ -75,44 +75,123 @@
 
                 <div class="mb-3">
                     <label class="mb-2 block text-sm font-semibold text-gray-700">New Password</label>
-                    <input
-                        type="password"
-                        name="password"
-                        class="w-full rounded-xl border border-gray-300 px-4 py-3 text-gray-700 placeholder-gray-400 shadow-sm transition focus:border-[#6B0013] focus:ring-4 focus:ring-red-100 focus:outline-none"
-                        placeholder="Enter new password"
-                        required
-                    >
+                    <div class="relative">
+                        <input
+                            type="password"
+                            name="password"
+                            id="new-password"
+                            class="w-full rounded-xl border border-gray-300 px-4 py-3 pr-12 text-gray-700 placeholder-gray-400 shadow-sm transition focus:border-[#6B0013] focus:ring-4 focus:ring-red-100 focus:outline-none"
+                            placeholder="Enter new password"
+                            required
+                        >
+                        <button
+                            type="button"
+                            onclick="togglePassword('new-password')"
+                            class="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 transition hover:text-gray-600"
+                            tabindex="-1"
+                        >
+                            <svg id="new-password-icon-eye" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="h-5 w-5">
+                                <path d="M10 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z" />
+                                <path fill-rule="evenodd" d="M.664 10.59a1.651 1.651 0 0 1 0-1.186A10.004 10.004 0 0 1 10 3c4.257 0 7.893 2.66 9.336 6.41.147.381.147.804 0 1.186A10.004 10.004 0 0 1 10 17c-4.257 0-7.893-2.66-9.336-6.41ZM14 10a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z" clip-rule="evenodd" />
+                            </svg>
+                            <svg id="new-password-icon-eye-off" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="hidden h-5 w-5">
+                                <path fill-rule="evenodd" d="M3.28 2.22a.75.75 0 0 0-1.06 1.06l14.5 14.5a.75.75 0 1 0 1.06-1.06l-1.745-1.745a10.029 10.029 0 0 0 3.3-4.38 1.651 1.651 0 0 0 0-1.185A10.004 10.004 0 0 0 9.999 3a9.956 9.956 0 0 0-4.744 1.194L3.28 2.22ZM7.752 6.69l1.092 1.092a2.5 2.5 0 0 1 3.374 3.373l1.091 1.092a4 4 0 0 0-5.557-5.557Z" clip-rule="evenodd" />
+                                <path d="m10.748 13.93 2.523 2.523a9.987 9.987 0 0 1-3.27.547c-4.258 0-7.894-2.66-9.337-6.41a1.651 1.651 0 0 1 0-1.186A10.007 10.007 0 0 1 2.839 6.02L6.07 9.252a4 4 0 0 0 4.678 4.678Z" />
+                            </svg>
+                        </button>
+                    </div>
                 </div>
 
                 <div class="mb-4">
                     <label class="mb-2 block text-sm font-semibold text-gray-700">Confirm Password</label>
-                    <input
-                        type="password"
-                        name="password_confirmation"
-                        class="w-full rounded-xl border border-gray-300 px-4 py-3 text-gray-700 placeholder-gray-400 shadow-sm transition focus:border-[#6B0013] focus:ring-4 focus:ring-red-100 focus:outline-none"
-                        placeholder="Confirm new password"
-                        required
-                    >
+                    <div class="relative">
+                        <input
+                            type="password"
+                            name="password_confirmation"
+                            id="confirm-password"
+                            class="w-full rounded-xl border border-gray-300 px-4 py-3 pr-12 text-gray-700 placeholder-gray-400 shadow-sm transition focus:border-[#6B0013] focus:ring-4 focus:ring-red-100 focus:outline-none"
+                            placeholder="Confirm new password"
+                            required
+                        >
+                        <button
+                            type="button"
+                            onclick="togglePassword('confirm-password')"
+                            class="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 transition hover:text-gray-600"
+                            tabindex="-1"
+                        >
+                            <svg id="confirm-password-icon-eye" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="h-5 w-5">
+                                <path d="M10 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z" />
+                                <path fill-rule="evenodd" d="M.664 10.59a1.651 1.651 0 0 1 0-1.186A10.004 10.004 0 0 1 10 3c4.257 0 7.893 2.66 9.336 6.41.147.381.147.804 0 1.186A10.004 10.004 0 0 1 10 17c-4.257 0-7.893-2.66-9.336-6.41ZM14 10a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z" clip-rule="evenodd" />
+                            </svg>
+                            <svg id="confirm-password-icon-eye-off" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="hidden h-5 w-5">
+                                <path fill-rule="evenodd" d="M3.28 2.22a.75.75 0 0 0-1.06 1.06l14.5 14.5a.75.75 0 1 0 1.06-1.06l-1.745-1.745a10.029 10.029 0 0 0 3.3-4.38 1.651 1.651 0 0 0 0-1.185A10.004 10.004 0 0 0 9.999 3a9.956 9.956 0 0 0-4.744 1.194L3.28 2.22ZM7.752 6.69l1.092 1.092a2.5 2.5 0 0 1 3.374 3.373l1.091 1.092a4 4 0 0 0-5.557-5.557Z" clip-rule="evenodd" />
+                                <path d="m10.748 13.93 2.523 2.523a9.987 9.987 0 0 1-3.27.547c-4.258 0-7.894-2.66-9.337-6.41a1.651 1.651 0 0 1 0-1.186A10.007 10.007 0 0 1 2.839 6.02L6.07 9.252a4 4 0 0 0 4.678 4.678Z" />
+                            </svg>
+                        </button>
+                    </div>
                 </div>
 
                 <button
                     type="submit"
+                    id="reset-btn"
                     style="border-radius: 0.5rem;"
-                    class="group flex w-full appearance-none items-center justify-center gap-2 rounded-2xl bg-[#6B0013] py-3.5 font-semibold text-white transition duration-300 hover:-translate-y-0.5 hover:bg-[#50000f] hover:shadow-xl active:scale-[0.98]"
+                    class="group flex w-full appearance-none items-center justify-center gap-2 rounded-2xl bg-[#6B0013] py-3.5 font-semibold text-white transition duration-300 hover:-translate-y-0.5 hover:bg-[#50000f] hover:shadow-xl active:scale-[0.98] disabled:opacity-70 disabled:hover:translate-y-0 disabled:hover:shadow-none"
                 >
-                    <span>Reset password</span>
-                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1">
+                    <svg class="btn-spinner hidden h-4 w-4 animate-spin" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 0 1 8-8V0C5.373 0 0 5.373 0 12h4Z"></path>
+                    </svg>
+                    <span class="btn-text">Reset password</span>
+                    <svg class="btn-arrow h-4 w-4 transition-transform duration-300 group-hover:translate-x-1" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
                         <path fill-rule="evenodd" d="M3 10a.75.75 0 0 1 .75-.75h10.638L11.29 6.71a.75.75 0 1 1 1.06-1.06l4.5 4.5a.75.75 0 0 1 0 1.06l-4.5 4.5a.75.75 0 1 1-1.06-1.06l3.098-3.09H3.75A.75.75 0 0 1 3 10Z" clip-rule="evenodd" />
                     </svg>
                 </button>
             </form>
 
-            <div class="mt-8 text-center text-sm text-gray-500">
-                <a href="/forgot-password" class="font-medium text-[#6B0013] transition hover:text-[#50000f] hover:underline">Request a new code</a>
+            <div class="mt-8 text-center text-sm text-gray-500" id="resend-wrap">
+                <a href="/forgot-password" id="resend-link" class="font-medium text-[#6B0013] transition hover:text-[#50000f] hover:underline">Request a new code</a>
             </div>
         </div>
     </section>
 </main>
+
+<script>
+    function togglePassword(id) {
+        const input = document.getElementById(id);
+        const eyeIcon = document.getElementById(id + '-icon-eye');
+        const eyeOffIcon = document.getElementById(id + '-icon-eye-off');
+        const isHidden = input.type === 'password';
+        input.type = isHidden ? 'text' : 'password';
+        eyeIcon.classList.toggle('hidden', isHidden);
+        eyeOffIcon.classList.toggle('hidden', !isHidden);
+    }
+
+    function setLoading(formId, btnId, loadingText) {
+        const form = document.getElementById(formId);
+        const btn = document.getElementById(btnId);
+        if (!form || !btn) return;
+
+        form.addEventListener('submit', function () {
+            if (btn.disabled) return;
+            btn.disabled = true;
+            document.documentElement.style.cursor = 'wait';
+            btn.style.cursor = 'wait';
+            btn.querySelector('.btn-text').textContent = loadingText;
+            btn.querySelector('.btn-spinner')?.classList.remove('hidden');
+            btn.querySelector('.btn-arrow')?.classList.add('hidden');
+        });
+    }
+
+    setLoading('reset-form', 'reset-btn', 'Resetting...');
+
+    // "Request a new code" is a plain link (GET navigation), not a form submit,
+    // but it still triggers a full page load — show the same wait cursor so
+    // the user gets consistent feedback and can't double-click it.
+    document.getElementById('resend-link').addEventListener('click', function () {
+        document.documentElement.style.cursor = 'wait';
+        this.style.pointerEvents = 'none';
+    });
+</script>
 
 </body>
 </html>

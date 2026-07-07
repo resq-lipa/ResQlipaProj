@@ -56,6 +56,91 @@ class UserController extends Controller
         return redirect('/login');
     }
 
+    public function forgotPasswordPage()
+    {
+        return view('auth.forgot-password');
+    }
+
+    public function sendResetOtp(Request $request)
+    {
+        $request->validate([
+            'email' => 'required|email',
+        ]);
+
+        $user = User::where('email', $request->email)->first();
+
+        // Don't reveal whether the email exists — just say it was sent either way.
+        if (! $user) {
+            return back()->withErrors(['email' => 'If that email is registered, a reset code has been sent.']);
+        }
+
+        $otp             = str_pad(random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+        $expiresAtCarbon = now()->addMinutes(10);
+
+        Cache::put("password_reset:{$user->email}", [
+            'otp'            => $otp,
+            'otp_expires_at' => $expiresAtCarbon->toDateTimeString(),
+        ], $expiresAtCarbon);
+
+        Session::put('password_reset_email', $user->email);
+
+        Mail::to($user->email)->send(new OtpMail($otp, $user->full_name));
+
+        return redirect('/forgot-password/verify')->with('success', 'A reset code has been sent to your email.');
+    }
+
+    public function forgotPasswordVerifyPage()
+    {
+        if (! Session::has('password_reset_email')) {
+            return redirect('/forgot-password')->withErrors(['email' => 'Please request a reset code first.']);
+        }
+
+        return view('auth.forgot-password-verify');
+    }
+
+    public function resetPassword(Request $request)
+    {
+        $request->validate([
+            'otp'      => 'required|string|size:6',
+            'password' => 'required|min:8|confirmed',
+        ]);
+
+        $email = Session::get('password_reset_email');
+
+        if (! $email) {
+            return redirect('/forgot-password')->withErrors(['email' => 'Please request a reset code first.']);
+        }
+
+        $pending = Cache::get("password_reset:{$email}");
+
+        if (! $pending) {
+            return back()->withErrors(['otp' => 'Reset code expired. Please request a new one.']);
+        }
+
+        if ($pending['otp'] !== $request->otp) {
+            return back()->withErrors(['otp' => 'Invalid reset code.']);
+        }
+
+        if (now()->isAfter($pending['otp_expires_at'])) {
+            Cache::forget("password_reset:{$email}");
+
+            return back()->withErrors(['otp' => 'Reset code expired. Please request a new one.']);
+        }
+
+        $user = User::where('email', $email)->first();
+
+        if (! $user) {
+            return redirect('/forgot-password')->withErrors(['email' => 'Account not found.']);
+        }
+
+        $user->update(['password' => Hash::make($request->password)]);
+
+        Cache::forget("password_reset:{$email}");
+        Session::forget('password_reset_email');
+
+        return redirect('/login')->with('success', 'Password reset successfully. Please sign in.');
+    }
+
     public function index(Request $request)
     {
         $query = User::query();

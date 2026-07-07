@@ -75,7 +75,7 @@ class UserController extends Controller
         }
 
         $otp             = str_pad(random_int(0, 999999), 6, '0', STR_PAD_LEFT);
-        $expiresAtCarbon = now()->addMinutes(10);
+        $expiresAtCarbon = now()->addMinutes(1);
 
         Cache::put("password_reset:{$user->email}", [
             'otp'            => $otp,
@@ -83,6 +83,7 @@ class UserController extends Controller
         ], $expiresAtCarbon);
 
         Session::put('password_reset_email', $user->email);
+        Session::put('password_reset_expires_at', $expiresAtCarbon->toIso8601String());
 
         Mail::to($user->email)->send(new OtpMail($otp, $user->full_name));
 
@@ -102,7 +103,15 @@ class UserController extends Controller
     {
         $request->validate([
             'otp'      => 'required|string|size:6',
-            'password' => 'required|min:8|confirmed',
+            'password' => [
+                'required',
+                'string',
+                'min:8',
+                'confirmed',
+                'regex:/^(?=.*[A-Za-z])(?=.*\d).+$/',
+            ],
+        ], [
+            'password.regex' => 'Password must be at least 8 characters long and include both letters and numbers.',
         ]);
 
         $email = Session::get('password_reset_email');
@@ -137,6 +146,7 @@ class UserController extends Controller
 
         Cache::forget("password_reset:{$email}");
         Session::forget('password_reset_email');
+        Session::forget('password_reset_expires_at');
 
         return redirect('/login')->with('success', 'Password reset successfully. Please sign in.');
     }

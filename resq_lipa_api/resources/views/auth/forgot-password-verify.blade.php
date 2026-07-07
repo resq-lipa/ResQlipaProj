@@ -43,11 +43,11 @@
     </section>
 
     <section class="flex items-center justify-center bg-linear-to-br from-white via-white to-slate-100 p-16">
-        <div class="w-full max-w-sm rounded-3xl bg-white/90 p-8 shadow-2xl backdrop-blur-md ring-1 ring-gray-200">
+        <div class="w-full max-w-md rounded-3xl bg-white/90 p-8 shadow-2xl backdrop-blur-md ring-1 ring-gray-200">
             <div class="mb-6 inline-flex rounded-full bg-red-50 px-4 py-2 text-xs font-bold uppercase tracking-wider text-[#6B0013]">Secure reset</div>
 
             <div class="mb-8">
-                <h2 class="mb-2 text-5xl font-black tracking-tight text-gray-900">Verify your code</h2>
+                <h2 class="mb-2 text-4xl font-black tracking-tight text-gray-900">Verify your code</h2>
                 <p class="text-gray-500">We sent a six-digit code to your email.</p>
             </div>
 
@@ -61,11 +61,14 @@
                 @csrf
 
                 <div class="mb-3">
-                    <label class="mb-2 block text-sm font-semibold text-gray-700">OTP Code</label>
+                    <div class="mb-2 flex items-center justify-between">
+                        <label class="block text-sm font-semibold text-gray-700">OTP Code</label>
+                        <span id="otp-timer" data-expires-at="{{ Session::get('password_reset_expires_at') }}" class="text-xs font-semibold text-[#6B0013]">Loading...</span>
+                    </div>
                     <input
                         type="text"
                         name="otp"
-                        class="w-full rounded-xl border border-gray-300 px-4 py-3 text-center text-lg tracking-[0.5em] text-gray-700 placeholder-gray-400 shadow-sm transition focus:border-[#6B0013] focus:ring-4 focus:ring-red-100 focus:outline-none"
+                        class="w-full rounded-lg border border-gray-300 px-4 py-3 text-center text-lg tracking-[0.5em] text-gray-700 placeholder-gray-400 shadow-sm transition focus:border-[#6B0013] focus:ring-4 focus:ring-red-100 focus:outline-none"
                         inputmode="numeric"
                         maxlength="6"
                         placeholder="123456"
@@ -75,12 +78,13 @@
 
                 <div class="mb-3">
                     <label class="mb-2 block text-sm font-semibold text-gray-700">New Password</label>
+                    <p class="mb-2 text-xs text-gray-500">Use at least 8 characters with letters and numbers.</p>
                     <div class="relative">
                         <input
                             type="password"
                             name="password"
                             id="new-password"
-                            class="w-full rounded-xl border border-gray-300 px-4 py-3 pr-12 text-gray-700 placeholder-gray-400 shadow-sm transition focus:border-[#6B0013] focus:ring-4 focus:ring-red-100 focus:outline-none"
+                            class="w-full rounded-lg border border-gray-300 px-4 py-3 pr-12 text-gray-700 placeholder-gray-400 shadow-sm transition focus:border-[#6B0013] focus:ring-4 focus:ring-red-100 focus:outline-none"
                             placeholder="Enter new password"
                             required
                         >
@@ -109,7 +113,7 @@
                             type="password"
                             name="password_confirmation"
                             id="confirm-password"
-                            class="w-full rounded-xl border border-gray-300 px-4 py-3 pr-12 text-gray-700 placeholder-gray-400 shadow-sm transition focus:border-[#6B0013] focus:ring-4 focus:ring-red-100 focus:outline-none"
+                            class="w-full rounded-lg border border-gray-300 px-4 py-3 pr-12 text-gray-700 placeholder-gray-400 shadow-sm transition focus:border-[#6B0013] focus:ring-4 focus:ring-red-100 focus:outline-none"
                             placeholder="Confirm new password"
                             required
                         >
@@ -183,6 +187,30 @@
     }
 
     setLoading('reset-form', 'reset-btn', 'Resetting...');
+
+    const otpTimer = document.getElementById('otp-timer');
+    if (otpTimer && otpTimer.dataset.expiresAt) {
+        const expiresAt = new Date(otpTimer.dataset.expiresAt).getTime();
+
+        const updateTimer = () => {
+            const remaining = Math.max(0, expiresAt - Date.now());
+            const minutes = Math.floor(remaining / 60000);
+            const seconds = Math.floor((remaining % 60000) / 1000);
+
+            otpTimer.textContent = `Expires in ${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+
+            if (remaining <= 0) {
+                otpTimer.textContent = 'Expired';
+                clearInterval(timerInterval);
+                document.getElementById('reset-btn').disabled = true;
+            }
+        };
+
+        updateTimer();
+        const timerInterval = setInterval(updateTimer, 1000);
+    } else if (otpTimer) {
+        otpTimer.textContent = 'Expires in 05:00';
+    }
 
     // "Request a new code" is a plain link (GET navigation), not a form submit,
     // but it still triggers a full page load — show the same wait cursor so

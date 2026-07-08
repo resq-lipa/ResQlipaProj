@@ -2,73 +2,81 @@
 
 @section('content')
 
-<div class="page-heading">
+<div class="mb-6 flex items-start justify-between gap-4">
     <div>
-        <h1>Resident Verification</h1>
-        <p>Pending resident accounts awaiting document review</p>
+        <h1 class="mb-1.5 text-2xl font-extrabold text-slate-900">Resident Verification</h1>
+        <p class="text-slate-500">Pending resident accounts awaiting document review</p>
     </div>
-    <span class="count-badge">{{ $pendingResidents->count() }} Pending</span>
+    <span class="inline-flex items-center whitespace-nowrap rounded-full bg-red-50 px-4 py-2 text-sm font-bold text-[#6B0013]">{{ $pendingResidents->count() }} Pending</span>
 </div>
 
-<div class="data-panel">
+<div class="overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-lg shadow-slate-200/60">
+
     @if(session('success'))
-        <div class="alert alert-success alert-dismissible fade show m-3 mb-0">
-            {{ session('success') }}
-            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        <div id="success-alert" class="m-4 mb-0 flex items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-700">
+            <span>{{ session('success') }}</span>
+            <button type="button" onclick="document.getElementById('success-alert').remove()" class="text-emerald-500 transition hover:text-emerald-700">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="h-4 w-4">
+                    <path d="M6.28 5.22a.75.75 0 0 0-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 1 0 1.06 1.06L10 11.06l3.72 3.72a.75.75 0 1 0 1.06-1.06L11.06 10l3.72-3.72a.75.75 0 0 0-1.06-1.06L10 8.94 6.28 5.22Z" />
+                </svg>
+            </button>
         </div>
     @endif
 
-    <div class="table-responsive">
-        <table class="table align-middle mb-0 data-table verification-table">
+    <div class="overflow-x-auto">
+        <table class="w-full text-left text-sm">
             <thead>
-                <tr>
-                    <th>Resident</th>
-                    <th>Username</th>
-                    <th>Contact</th>
-                    <th>Barangay</th>
-                    <th>Status</th>
-                    <th>Actions</th>
+                <tr class="border-b border-slate-100">
+                    <th class="px-5 py-4 text-xs font-bold uppercase tracking-wide text-slate-500">Resident</th>
+                    <th class="px-5 py-4 text-xs font-bold uppercase tracking-wide text-slate-500">Username</th>
+                    <th class="px-5 py-4 text-xs font-bold uppercase tracking-wide text-slate-500">Contact</th>
+                    <th class="px-5 py-4 text-xs font-bold uppercase tracking-wide text-slate-500">Barangay</th>
+                    <th class="px-5 py-4 text-xs font-bold uppercase tracking-wide text-slate-500">Status</th>
+                    <th class="px-5 py-4 text-xs font-bold uppercase tracking-wide text-slate-500">Actions</th>
                 </tr>
             </thead>
             <tbody>
                 @forelse($pendingResidents as $resident)
-                    <tr>
-                        <td>
-                            <div class="resident-name">
-                                <div class="avatar-initials">{{ strtoupper(substr($resident->full_name, 0, 1)) }}</div>
+                    <tr class="border-b border-slate-100 last:border-b-0">
+                        <td class="px-5 py-4">
+                            <div class="flex items-center gap-3">
+                                <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-red-50 font-bold text-[#6B0013]">
+                                    {{ strtoupper(substr($resident->full_name, 0, 1)) }}
+                                </div>
                                 <div>
-                                    <div class="fw-semibold">{{ $resident->full_name }}</div>
-                                    <small>{{ $resident->email }}</small>
+                                    <div class="font-semibold text-slate-900">{{ $resident->full_name }}</div>
+                                    <small class="text-slate-400">{{ $resident->email }}</small>
                                 </div>
                             </div>
                         </td>
-                        <td>{{ $resident->username }}</td>
-                        <td>
-                            <div>{{ $resident->email }}</div>
-                            <small>{{ $resident->phone_number }}</small>
+                        <td class="px-5 py-4 text-slate-700">{{ $resident->username }}</td>
+                        <td class="px-5 py-4">
+                            <div class="text-slate-700">{{ $resident->email }}</div>
+                            <small class="text-slate-400">{{ $resident->phone_number }}</small>
                         </td>
-                        <td>{{ $resident->barangay }}</td>
-                        <td><span class="status-pill status-pending">{{ ucfirst($resident->account_status) }}</span></td>
-                        <td>
+                        <td class="px-5 py-4 text-slate-700">{{ $resident->barangay }}</td>
+                        <td class="px-5 py-4">
+                            <span class="whitespace-nowrap rounded-full bg-red-100 px-3 py-1 text-xs font-bold text-red-700">{{ ucfirst($resident->account_status) }}</span>
+                        </td>
+                        <td class="px-5 py-4">
                             <button
                                 type="button"
-                                class="icon-action-btn"
-                                data-bs-toggle="modal"
-                                data-bs-target="#verifyResidentModal{{ $resident->id }}"
+                                onclick="openModal('verifyResidentModal{{ $resident->id }}')"
                                 title="Verify resident"
                                 aria-label="Verify {{ $resident->full_name }}"
+                                class="flex h-10 w-10 items-center justify-center rounded-xl bg-[#6B0013] text-white shadow-sm transition hover:bg-[#50000f]"
                             >
-                                <span class="verify-icon"></span>
+                                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="h-4 w-4">
+                                    <path fill-rule="evenodd" d="M16.704 4.153a.75.75 0 0 1 .143 1.052l-8 10.5a.75.75 0 0 1-1.127.075l-4.5-4.5a.75.75 0 0 1 1.06-1.06l3.894 3.893 7.48-9.82a.75.75 0 0 1 1.05-.143Z" clip-rule="evenodd" />
+                                </svg>
                             </button>
                         </td>
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="6">
-                            <div class="empty-state">
-                                <h5>No pending residents</h5>
-                                <p>New resident registrations with pending status will appear here.</p>
-                            </div>
+                        <td colspan="6" class="px-5 py-16 text-center">
+                            <h5 class="mb-1 font-extrabold text-slate-700">No pending residents</h5>
+                            <p class="text-slate-500">New resident registrations with pending status will appear here.</p>
                         </td>
                     </tr>
                 @endforelse
@@ -78,138 +86,192 @@
 </div>
 
 @foreach($pendingResidents as $resident)
-    <div class="modal fade" id="verifyResidentModal{{ $resident->id }}" tabindex="-1">
-        <div class="modal-dialog modal-xl modal-dialog-scrollable">
-            <div class="modal-content verification-modal">
-                <div class="modal-header">
+    @php
+        $rejectUrl = route('verification.reject', $resident);
+        $approveUrl = route('verification.approve', $resident);
+    @endphp
+    <div id="verifyResidentModal{{ $resident->id }}" class="modal-backdrop fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/40 p-4 backdrop-blur-sm">
+        <div class="max-h-[90vh] w-full max-w-4xl overflow-y-auto rounded-2xl bg-white shadow-2xl">
+
+            <div class="flex items-start justify-between gap-3 border-b border-slate-100 p-6">
+                <div>
+                    <h2 class="text-xl font-black text-slate-900">Verify Resident</h2>
+                    <p class="text-slate-500">{{ $resident->full_name }}</p>
+                </div>
+                <button type="button" onclick="closeModal('verifyResidentModal{{ $resident->id }}')" class="text-slate-400 transition hover:text-slate-600">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="h-5 w-5">
+                        <path d="M6.28 5.22a.75.75 0 0 0-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 1 0 1.06 1.06L10 11.06l3.72 3.72a.75.75 0 1 0 1.06-1.06L11.06 10l3.72-3.72a.75.75 0 0 0-1.06-1.06L10 8.94 6.28 5.22Z" />
+                    </svg>
+                </button>
+            </div>
+
+            <div class="p-6">
+                <div class="mb-6 grid grid-cols-2 gap-4">
                     <div>
-                        <h5 class="modal-title">Verify Resident</h5>
-                        <p class="text-muted mb-0">{{ $resident->full_name }}</p>
+                        <span class="mb-1 block text-xs font-bold uppercase text-slate-400">Full Name</span>
+                        <strong class="block text-slate-900">{{ $resident->full_name }}</strong>
                     </div>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                </div>
-                <div class="modal-body">
-                    <div class="detail-grid mb-4">
-                        <div><span>Full Name</span><strong>{{ $resident->full_name }}</strong></div>
-                        <div><span>Username</span><strong>{{ $resident->username }}</strong></div>
-                        <div><span>Email</span><strong>{{ $resident->email }}</strong></div>
-                        <div><span>Phone Number</span><strong>{{ $resident->phone_number }}</strong></div>
-                        <div><span>Barangay</span><strong>{{ $resident->barangay }}</strong></div>
-                        <div><span>Account Status</span><strong>{{ ucfirst($resident->account_status) }}</strong></div>
+                    <div>
+                        <span class="mb-1 block text-xs font-bold uppercase text-slate-400">Username</span>
+                        <strong class="block text-slate-900">{{ $resident->username }}</strong>
                     </div>
-
-                    <div class="verification-doc-grid">
-                        <div class="document-preview">
-                            <div class="document-preview-header">
-                                <span>Selfie</span>
-                            </div>
-                            @if($resident->selfie_path)
-                                <img src="{{ route('verification.document', [$resident, 'selfie']) }}" alt="Selfie of {{ $resident->full_name }}">
-                            @else
-                                <div class="document-missing">No selfie uploaded</div>
-                            @endif
-                        </div>
-
-                        <div class="document-preview">
-                            <div class="document-preview-header">
-                                <span>Valid ID Front</span>
-                            </div>
-                            @if($resident->valid_id_front_path)
-                                <img src="{{ route('verification.document', [$resident, 'id-front']) }}" alt="Valid ID front of {{ $resident->full_name }}">
-                            @else
-                                <div class="document-missing">No front ID uploaded</div>
-                            @endif
-                        </div>
-
-                        <div class="document-preview">
-                            <div class="document-preview-header">
-                                <span>Valid ID Back</span>
-                            </div>
-                            @if($resident->valid_id_back_path)
-                                <img src="{{ route('verification.document', [$resident, 'id-back']) }}" alt="Valid ID back of {{ $resident->full_name }}">
-                            @else
-                                <div class="document-missing">No back ID uploaded</div>
-                            @endif
-                        </div>
+                    <div>
+                        <span class="mb-1 block text-xs font-bold uppercase text-slate-400">Email</span>
+                        <strong class="block text-slate-900">{{ $resident->email }}</strong>
+                    </div>
+                    <div>
+                        <span class="mb-1 block text-xs font-bold uppercase text-slate-400">Phone Number</span>
+                        <strong class="block text-slate-900">{{ $resident->phone_number }}</strong>
+                    </div>
+                    <div>
+                        <span class="mb-1 block text-xs font-bold uppercase text-slate-400">Barangay</span>
+                        <strong class="block text-slate-900">{{ $resident->barangay }}</strong>
+                    </div>
+                    <div>
+                        <span class="mb-1 block text-xs font-bold uppercase text-slate-400">Account Status</span>
+                        <strong class="block text-slate-900">{{ ucfirst($resident->account_status) }}</strong>
                     </div>
                 </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button>
-                    <button
-                        type="button"
-                        class="btn btn-outline-danger"
-                        data-bs-toggle="modal"
-                        data-bs-target="#confirmActionModal"
-                        data-action="{{ route('verification.reject', $resident) }}"
-                        data-title="Reject resident"
-                        data-message="Reject this resident registration?"
-                        data-method="POST"
-                        data-confirm-class="btn-danger"
-                    >Reject</button>
-                    <button
-                        type="button"
-                        class="btn btn-brand"
-                        data-bs-toggle="modal"
-                        data-bs-target="#confirmActionModal"
-                        data-action="{{ route('verification.approve', $resident) }}"
-                        data-title="Approve resident"
-                        data-message="Approve this resident account?"
-                        data-method="POST"
-                        data-confirm-class="btn-brand"
-                    >Approve</button>
+
+                <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                    <div class="overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
+                        <div class="border-b border-slate-200 bg-white px-3.5 py-3 text-sm font-bold text-slate-700">
+                            <span>Selfie</span>
+                        </div>
+                        @if($resident->selfie_path)
+                            <img src="{{ route('verification.document', [$resident, 'selfie']) }}" alt="Selfie of {{ $resident->full_name }}" class="block h-80 w-full bg-slate-50 object-contain">
+                        @else
+                            <div class="flex h-80 items-center justify-center font-semibold text-slate-400">No selfie uploaded</div>
+                        @endif
+                    </div>
+
+                    <div class="overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
+                        <div class="border-b border-slate-200 bg-white px-3.5 py-3 text-sm font-bold text-slate-700">
+                            <span>Valid ID Front</span>
+                        </div>
+                        @if($resident->valid_id_front_path)
+                            <img src="{{ route('verification.document', [$resident, 'id-front']) }}" alt="Valid ID front of {{ $resident->full_name }}" class="block h-80 w-full bg-slate-50 object-contain">
+                        @else
+                            <div class="flex h-80 items-center justify-center font-semibold text-slate-400">No front ID uploaded</div>
+                        @endif
+                    </div>
+
+                    <div class="overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
+                        <div class="border-b border-slate-200 bg-white px-3.5 py-3 text-sm font-bold text-slate-700">
+                            <span>Valid ID Back</span>
+                        </div>
+                        @if($resident->valid_id_back_path)
+                            <img src="{{ route('verification.document', [$resident, 'id-back']) }}" alt="Valid ID back of {{ $resident->full_name }}" class="block h-80 w-full bg-slate-50 object-contain">
+                        @else
+                            <div class="flex h-80 items-center justify-center font-semibold text-slate-400">No back ID uploaded</div>
+                        @endif
+                    </div>
                 </div>
+            </div>
+
+            <div class="flex justify-end gap-3 border-t border-slate-100 p-6">
+                <button type="button" onclick="closeModal('verifyResidentModal{{ $resident->id }}')" class="rounded-xl border border-slate-300 px-5 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50">
+                    Close
+                </button>
+                <button
+                    type="button"
+                    data-action="{{ $rejectUrl }}"
+                    data-title="Reject resident"
+                    data-message="Reject this resident registration?"
+                    data-method="POST"
+                    data-confirm-class="bg-red-600 hover:bg-red-700"
+                    onclick="openConfirmModalFromButton(this)"
+                    class="rounded-xl border border-red-200 px-5 py-2.5 text-sm font-semibold text-red-600 transition hover:bg-red-50"
+                >
+                    Reject
+                </button>
+                <button
+                    type="button"
+                    data-action="{{ $approveUrl }}"
+                    data-title="Approve resident"
+                    data-message="Approve this resident account?"
+                    data-method="POST"
+                    data-confirm-class="bg-[#6B0013] hover:bg-[#50000f]"
+                    style="border-radius: 0.5rem;"
+                    onclick="openConfirmModalFromButton(this)"
+                    class="appearance-none rounded-xl bg-[#6B0013] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#50000f]"
+                >
+                    Approve
+                </button>
             </div>
         </div>
     </div>
 @endforeach
 
-<div class="modal fade" id="confirmActionModal" tabindex="-1">
-    <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content">
-            <form id="confirmActionForm" method="POST" action="">
-                @csrf
-                <input type="hidden" name="_method" id="confirmActionMethod" value="POST">
+<!-- Shared confirm-action modal (used for Approve / Reject) -->
+<div id="confirmActionModal" class="modal-backdrop fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/40 p-4 backdrop-blur-sm">
+    <div class="w-full max-w-sm rounded-2xl bg-white p-6 shadow-2xl">
+        <form id="confirmActionForm" method="POST" action="">
+            @csrf
+            <input type="hidden" name="_method" id="confirmActionMethod" value="POST">
 
-                <div class="modal-header">
-                    <h5 class="modal-title" id="confirmActionTitle">Confirm action</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                </div>
-                <div class="modal-body">
-                    <p id="confirmActionMessage">Are you sure?</p>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" class="btn btn-danger" id="confirmActionSubmit">Confirm</button>
-                </div>
-            </form>
-        </div>
+            <div class="mb-4 flex items-center justify-between gap-3">
+                <h2 id="confirmActionTitle" class="text-lg font-black text-slate-900">Confirm action</h2>
+                <button type="button" onclick="closeModal('confirmActionModal')" class="text-slate-400 transition hover:text-slate-600">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="h-5 w-5">
+                        <path d="M6.28 5.22a.75.75 0 0 0-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 1 0 1.06 1.06L10 11.06l3.72 3.72a.75.75 0 1 0 1.06-1.06L11.06 10l3.72-3.72a.75.75 0 0 0-1.06-1.06L10 8.94 6.28 5.22Z" />
+                    </svg>
+                </button>
+            </div>
+            <p id="confirmActionMessage" class="mb-6 text-slate-500">Are you sure?</p>
+            <div class="flex justify-end gap-3">
+                <button type="button" onclick="closeModal('confirmActionModal')" class="rounded-xl border border-slate-300 px-5 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50">Cancel</button>
+                <button type="submit" id="confirmActionSubmit" class="rounded-xl bg-red-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-red-700">Confirm</button>
+            </div>
+        </form>
     </div>
 </div>
 
 <script>
-    document.addEventListener('DOMContentLoaded', function () {
-        const modal = document.getElementById('confirmActionModal');
-        const form = document.getElementById('confirmActionForm');
-        const title = document.getElementById('confirmActionTitle');
-        const message = document.getElementById('confirmActionMessage');
-        const methodInput = document.getElementById('confirmActionMethod');
-        const submitButton = document.getElementById('confirmActionSubmit');
+    function openModal(id) {
+        const modal = document.getElementById(id);
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+    }
 
-        modal.addEventListener('show.bs.modal', function (event) {
-            const button = event.relatedTarget;
-            const action = button.getAttribute('data-action');
-            const modalTitle = button.getAttribute('data-title');
-            const modalMessage = button.getAttribute('data-message');
-            const modalMethod = button.getAttribute('data-method') || 'POST';
-            const confirmClass = button.getAttribute('data-confirm-class') || 'btn-danger';
+    function closeModal(id) {
+        const modal = document.getElementById(id);
+        modal.classList.remove('flex');
+        modal.classList.add('hidden');
+    }
 
-            form.action = action;
-            title.textContent = modalTitle;
-            message.textContent = modalMessage;
-            methodInput.value = modalMethod;
+    function openConfirmModal(action, title, message, method, confirmClass) {
+        document.getElementById('confirmActionForm').action = action;
+        document.getElementById('confirmActionTitle').textContent = title;
+        document.getElementById('confirmActionMessage').textContent = message;
+        document.getElementById('confirmActionMethod').value = method;
+        document.getElementById('confirmActionSubmit').className =
+            'rounded-xl px-5 py-2.5 text-sm font-semibold text-white transition ' + confirmClass;
+        openModal('confirmActionModal');
+    }
 
-            submitButton.className = 'btn ' + confirmClass;
+    function openConfirmModalFromButton(button) {
+        openConfirmModal(
+            button.getAttribute('data-action'),
+            button.getAttribute('data-title'),
+            button.getAttribute('data-message'),
+            button.getAttribute('data-method'),
+            button.getAttribute('data-confirm-class')
+        );
+    }
+
+    document.querySelectorAll('.modal-backdrop').forEach(function (modal) {
+        modal.addEventListener('click', function (e) {
+            if (e.target === modal) closeModal(modal.id);
         });
+    });
+
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') {
+            document.querySelectorAll('.modal-backdrop.flex').forEach(function (modal) {
+                closeModal(modal.id);
+            });
+        }
     });
 </script>
 

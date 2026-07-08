@@ -42,7 +42,7 @@
 
 <div class="mb-5 rounded-2xl border border-slate-100 bg-white p-5 shadow-lg shadow-slate-200/60">
     <form method="GET" action="/users" id="filterForm" class="flex flex-wrap items-center gap-3">
-        <div class="relative min-w-[240px] flex-[2]">
+        <div class="relative min-w-60 flex-2">
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400">
                 <path fill-rule="evenodd" d="M9 3.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11ZM2 9a7 7 0 1 1 12.452 4.391l3.328 3.329a.75.75 0 1 1-1.06 1.06l-3.329-3.328A7 7 0 0 1 2 9Z" clip-rule="evenodd" />
             </svg>
@@ -55,14 +55,14 @@
             >
         </div>
 
-        <select name="role" onchange="document.getElementById('filterForm').submit()" class="min-w-[150px] flex-1 rounded-xl border border-slate-300 px-4 py-2.5 text-sm text-slate-700 shadow-sm focus:border-[#6B0013] focus:outline-none focus:ring-4 focus:ring-red-100">
+        <select name="role" onchange="document.getElementById('filterForm').submit()" class="min-w-37.5 flex-1 rounded-xl border border-slate-300 px-4 py-2.5 text-sm text-slate-700 shadow-sm focus:border-[#6B0013] focus:outline-none focus:ring-4 focus:ring-red-100">
             <option value="">All Roles</option>
             <option value="admin" {{ request('role') == 'admin' ? 'selected' : '' }}>Admin</option>
             <option value="official" {{ request('role') == 'official' ? 'selected' : '' }}>Official</option>
             <option value="resident" {{ request('role') == 'resident' ? 'selected' : '' }}>Resident</option>
         </select>
 
-        <select name="status" onchange="document.getElementById('filterForm').submit()" class="min-w-[150px] flex-1 rounded-xl border border-slate-300 px-4 py-2.5 text-sm text-slate-700 shadow-sm focus:border-[#6B0013] focus:outline-none focus:ring-4 focus:ring-red-100">
+        <select name="status" onchange="document.getElementById('filterForm').submit()" class="min-w-37.5 flex-1 rounded-xl border border-slate-300 px-4 py-2.5 text-sm text-slate-700 shadow-sm focus:border-[#6B0013] focus:outline-none focus:ring-4 focus:ring-red-100">
             <option value="">All Status</option>
             <option value="active" {{ request('status') == 'active' ? 'selected' : '' }}>Active</option>
             <option value="inactive" {{ request('status') == 'inactive' ? 'selected' : '' }}>Inactive</option>

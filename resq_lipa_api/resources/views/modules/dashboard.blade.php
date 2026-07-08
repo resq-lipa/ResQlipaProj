@@ -75,8 +75,8 @@
     <!-- Incident trend line chart -->
     <section class="rounded-2xl border border-slate-100 bg-white p-6 shadow-lg shadow-slate-200/60">
         <h2 class="mb-5 text-lg font-black text-slate-900">Incident Trends (24 Hours)</h2>
-        <div class="min-h-[250px]">
-            <svg viewBox="0 0 760 220" role="img" aria-label="Dummy incident trend line chart" class="h-[240px] w-full">
+        <div class="min-h-62.5">
+            <svg viewBox="0 0 760 220" role="img" aria-label="Dummy incident trend line chart" class="h-60 w-full">
                 <g style="stroke:#d9dee8; stroke-width:1; stroke-dasharray:3 3;">
                     <line x1="40" y1="20" x2="740" y2="20"></line>
                     <line x1="40" y1="70" x2="740" y2="70"></line>
@@ -113,12 +113,12 @@
     <!-- Incidents by type donut -->
     <section class="rounded-2xl border border-slate-100 bg-white p-6 shadow-lg shadow-slate-200/60">
         <h2 class="mb-5 text-lg font-black text-slate-900">Incidents by Type</h2>
-        <div class="flex min-h-[240px] flex-col items-center justify-center gap-6 sm:flex-row">
+        <div class="flex min-h-60 flex-col items-center justify-center gap-6 sm:flex-row">
             <div
-                class="relative h-[170px] w-[170px] rounded-full"
+                class="relative h-42.5 w-42.5 rounded-full"
                 style="background: conic-gradient(#ef4444 0 34%, #f59e0b 34% 58%, #ec4899 58% 76%, #8b5cf6 76% 90%, #f97316 90% 100%);"
             >
-                <div class="absolute inset-[46px] rounded-full bg-white"></div>
+                <div class="absolute inset-11.5 rounded-full bg-white"></div>
             </div>
             <div class="grid gap-2.5">
                 <span class="flex items-center gap-2 font-bold text-slate-500"><i class="h-3 w-3 rounded-full bg-red-500"></i> Fire • 15</span>
@@ -132,7 +132,7 @@
     <!-- Reports by barangay bar chart -->
     <section class="rounded-2xl border border-slate-100 bg-white p-6 shadow-lg shadow-slate-200/60">
         <h2 class="mb-5 text-lg font-black text-slate-900">Reports by Barangay</h2>
-        <div class="grid min-h-[260px] grid-cols-5 items-end gap-5 border-b-2 border-l-2 border-slate-300 px-6 pb-2 pt-5">
+        <div class="grid min-h-65 grid-cols-5 items-end gap-5 border-b-2 border-l-2 border-slate-300 px-6 pb-2 pt-5">
             <div class="grid items-end justify-items-center gap-2 text-center font-bold text-slate-500">
                 <span class="w-full rounded-t bg-blue-500" style="height: 190px;"></span>
                 <strong>Poblacion</strong>
@@ -225,19 +225,19 @@
 <!-- Emergency type summary cards -->
 <div class="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-3">
 
-    <div class="min-h-[150px] rounded-2xl p-6 text-white shadow-lg" style="background: linear-gradient(135deg, #ef001e, #ff1744);">
+    <div class="min-h-37.5 rounded-2xl p-6 text-white shadow-lg" style="background: linear-gradient(135deg, #ef001e, #ff1744);">
         <span class="block h-8 w-8 rounded-full border-4 border-white/90"></span>
         <strong class="mt-5 block text-3xl">15</strong>
         <p class="mt-1 font-bold">Fire Incidents</p>
     </div>
 
-    <div class="min-h-[150px] rounded-2xl p-6 text-white shadow-lg" style="background: linear-gradient(135deg, #f5b400, #d98d00);">
+    <div class="min-h-37.5 rounded-2xl p-6 text-white shadow-lg" style="background: linear-gradient(135deg, #f5b400, #d98d00);">
         <span class="block h-8 w-8 rounded-full border-4 border-white/90"></span>
         <strong class="mt-5 block text-3xl">16</strong>
         <p class="mt-1 font-bold">Traffic &amp; Accidents</p>
     </div>
 
-    <div class="min-h-[150px] rounded-2xl p-6 text-white shadow-lg" style="background: linear-gradient(135deg, #ec4899, #e6007a);">
+    <div class="min-h-37.5 rounded-2xl p-6 text-white shadow-lg" style="background: linear-gradient(135deg, #ec4899, #e6007a);">
         <span class="block h-8 w-8 rounded-full border-4 border-white/90"></span>
         <strong class="mt-5 block text-3xl">8</strong>
         <p class="mt-1 font-bold">Medical Emergencies</p>

@@ -160,7 +160,7 @@
                     <span class="absolute inset-1.5 rounded-full bg-white"></span>
                 </a>
             @empty
-                <div class="absolute left-1/2 top-1/2 z-[4] -translate-x-1/2 -translate-y-1/2 rounded-xl border border-slate-200 bg-white/95 px-4.5 py-3.5 font-extrabold text-slate-500">
+                <div class="absolute left-1/2 top-1/2 z-4 -translate-x-1/2 -translate-y-1/2 rounded-xl border border-slate-200 bg-white/95 px-4.5 py-3.5 font-extrabold text-slate-500">
                     No incidents match the selected filters.
                 </div>
             @endforelse

@@ -46,14 +46,32 @@
             <div class="mb-6 inline-flex rounded-full bg-red-50 px-4 py-2 text-xs font-bold uppercase tracking-wider text-[#6B0013]">Password recovery</div>
 
             <div class="mb-8">
-                <h2 class="mb-2 text-5xl font-black tracking-tight text-gray-900">Forgot your password?</h2>
+                <h2 class="mb-2 text-3xl font-black tracking-tight text-gray-900">Forgot your password?</h2>
                 <p class="text-gray-500">Enter the email tied to your admin or official account.</p>
             </div>
 
-            @if ($errors->any())
-                <div class="mb-4 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
-                    {{ $errors->first() }}
-                </div>
+            @if(session('success'))
+            <div class="mb-4 rounded-xl border border-green-200 bg-green-50 p-4 text-sm text-green-700">
+                {{ session('success') }}
+            </div>
+            @endif
+
+            @if(session('warning'))
+            <div class="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-700">
+                {{ session('warning') }}
+            </div>
+            @endif
+
+            @if(session('error'))
+            <div class="mb-4 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+                {{ session('error') }}
+            </div>
+            @endif
+
+            @if($errors->any())
+            <div class="mb-4 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+                {{ $errors->first() }}
+            </div>
             @endif
 
             <form method="POST" action="/forgot-password" id="forgot-form">

@@ -64,7 +64,7 @@
             <div class="mb-6 inline-flex rounded-full bg-red-50 px-4 py-2 text-xs font-bold uppercase tracking-wider text-[#6B0013]">Authorized personnel only</div>
 
             <div class="mb-8">
-                <h2 class="mb-2 text-5xl font-black tracking-tight text-gray-900">Welcome back</h2>
+                <h2 class="mb-2 text-3xl font-black tracking-tight text-gray-900">Welcome back</h2>
                 <p class="text-gray-500">Sign in with your admin or official account.</p>
             </div>
 

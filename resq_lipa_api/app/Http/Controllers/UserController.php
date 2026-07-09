@@ -12,6 +12,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Session;
+use Illuminate\Support\Facades\Log;
+use Throwable;
 
 class UserController extends Controller
 {
@@ -69,25 +71,50 @@ class UserController extends Controller
 
         $user = User::where('email', $request->email)->first();
 
-        // Don't reveal whether the email exists — just say it was sent either way.
+        // Don't reveal whether the email exists.
         if (! $user) {
-            return back()->withErrors(['email' => 'If that email is registered, a reset code has been sent.']);
+            return back()->with(
+                'error',
+                'No account was found with that email address.'
+            );
         }
 
         $otp             = str_pad(random_int(0, 999999), 6, '0', STR_PAD_LEFT);
         $expiresAtCarbon = now()->addMinutes(5);
 
         Cache::put("password_reset:{$user->email}", [
-            'otp'            => $otp,
+            'otp' => $otp,
             'otp_expires_at' => $expiresAtCarbon->toDateTimeString(),
         ], $expiresAtCarbon);
 
         Session::put('password_reset_email', $user->email);
         Session::put('password_reset_expires_at', $expiresAtCarbon->toIso8601String());
 
-        Mail::to($user->email)->send(new OtpMail($otp, $user->full_name));
+        try {
 
-        return redirect('/forgot-password/verify')->with('success', 'A reset code has been sent to your email.');
+            Mail::to($user->email)->send(new OtpMail($otp, $user->full_name));
+
+        } catch (Throwable $e) {
+
+            Log::error('Forgot password email failed.', [
+                'email' => $user->email,
+                'error' => $e->getMessage(),
+            ]);
+
+            Cache::forget("password_reset:{$user->email}");
+            Session::forget('password_reset_email');
+            Session::forget('password_reset_expires_at');
+
+            return back()
+                ->withInput()
+                ->with(
+                    'error',
+                    'We were unable to send the reset code right now. Please check your internet connection or try again in a few minutes.'
+                );
+        }
+
+        return redirect('/forgot-password/verify')
+            ->with('success', 'A reset code has been sent to your email.');
     }
 
     public function forgotPasswordVerifyPage()
@@ -142,13 +169,25 @@ class UserController extends Controller
             return redirect('/forgot-password')->withErrors(['email' => 'Account not found.']);
         }
 
-        $user->update(['password' => Hash::make($request->password)]);
+        try {
 
-        Cache::forget("password_reset:{$email}");
-        Session::forget('password_reset_email');
-        Session::forget('password_reset_expires_at');
+            $user->update(['password' => Hash::make($request->password)]);
 
-        return redirect('/login')->with('success', 'Password reset successfully. Please sign in.');
+            Cache::forget("password_reset:{$email}");
+
+            Session::forget('password_reset_email');
+            Session::forget('password_reset_expires_at');
+
+            return redirect('/login')
+                ->with('success', 'Password reset successfully. Please sign in.');
+
+        } catch (\Exception $e) {
+
+            Log::error('Password reset failed: ' . $e->getMessage());
+
+            return back()->with('error', 'Something went wrong while resetting your password. Please try again.');
+
+        }
     }
 
     public function index(Request $request)
@@ -361,12 +400,25 @@ class UserController extends Controller
 
         Cache::put("pending_registration:{$token}", $data, $expiresAtCarbon);
 
-        Mail::to($data['email'])->send(new OtpMail($otp, $data['full_name']));
+        try {
 
-        return response()->json([
-            'message' => 'OTP sent to your email.',
-            'user_id' => $token,
-        ], 201);
+            Mail::to($data['email'])->send(new OtpMail($otp, $data['full_name']));
+
+        } catch (Throwable $e) {
+
+            Log::error('Registration OTP email failed.', [
+                'email' => $data['email'],
+                'error' => $e->getMessage(),
+            ]);
+
+            Cache::forget("pending_registration:{$token}");
+
+            return response()->json([
+                'message' => 'Unable to send the verification email. Please try again later.'
+            ], 500);
+        }
+
+        return response()->json(['message' => 'OTP sent to your email.', 'user_id' => $token,], 201);
     }
 
     public function apiVerifyOtp(Request $request)
@@ -448,7 +500,21 @@ class UserController extends Controller
 
         Cache::put("pending_registration:{$token}", $pending, $expiresAtCarbon);
 
-        Mail::to($pending['email'])->send(new OtpMail($otp, $pending['full_name']));
+        try {
+
+            Mail::to($pending['email'])->send(new OtpMail($otp, $pending['full_name']));
+
+        } catch (Throwable $e) {
+
+            Log::error('Resend OTP email failed.', [
+                'email' => $pending['email'],
+                'error' => $e->getMessage(),
+            ]);
+
+            return response()->json([
+                'message' => 'Unable to resend the verification email. Please try again later.'
+            ], 500);
+        }
 
         return response()->json(['message' => 'OTP resent.']);
     }
@@ -456,7 +522,24 @@ class UserController extends Controller
     public function approveUser(User $user)
     {
         $user->update(['account_status' => 'active']);
-        Mail::to($user->email)->send(new AccountApprovedMail($user->full_name));
+
+        try {
+
+            Mail::to($user->email)->send(new AccountApprovedMail($user->full_name));
+
+        } catch (Throwable $e) {
+
+            Log::error('Approval email failed.', [
+                'user_id' => $user->id,
+                'email' => $user->email,
+                'error' => $e->getMessage(),
+            ]);
+
+            return redirect('/users')->with(
+                'warning',
+                'User was approved, but the notification email could not be sent.'
+            );
+        }
 
         return redirect('/users')->with('success', 'User approved and notified by email.');
     }
@@ -473,7 +556,23 @@ class UserController extends Controller
             'original_email' => $user->original_email ?: $user->email,
         ]);
 
-        Mail::to($user->email)->send(new AccountApprovedMail($user->full_name));
+        try {
+
+            Mail::to($user->email)->send(new AccountApprovedMail($user->full_name));
+
+        } catch (Throwable $e) {
+
+            Log::error('Resident approval email failed.', [
+                'user_id' => $user->id,
+                'email' => $user->email,
+                'error' => $e->getMessage(),
+            ]);
+
+            return redirect('/verification')->with(
+                'warning',
+                'Resident was approved, but the notification email could not be sent.'
+            );
+        }
 
         return redirect('/verification')->with('success', 'Resident approved and notified by email.');
     }
@@ -508,9 +607,26 @@ class UserController extends Controller
             ]);
         });
 
-        Mail::to($originalEmail)->send(new AccountRejectedMail($user->full_name));
+        try {
 
-        return redirect('/verification')->with('success', 'Resident rejected and notified by email.');
+            Mail::to($originalEmail)->send(new AccountRejectedMail($user->full_name));
+
+        } catch (Throwable $e) {
+
+            Log::error('Resident rejection email failed.', [
+                'user_id' => $user->id,
+                'email' => $originalEmail,
+                'error' => $e->getMessage(),
+            ]);
+
+            return redirect('/verification')->with(
+                'warning',
+                'Resident was rejected, but the notification email could not be sent.'
+            );
+        }
+
+        return redirect('/verification')->with('success', 'Resident rejected and notified by email.'
+        );
     }
 
     private function normalizePhilippinePhone(string $input): ?string

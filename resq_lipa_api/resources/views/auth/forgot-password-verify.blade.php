@@ -51,10 +51,28 @@
                 <p class="text-gray-500">We sent a six-digit code to your email.</p>
             </div>
 
-            @if ($errors->any())
-                <div class="mb-4 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
-                    {{ $errors->first() }}
-                </div>
+            @if(session('success'))
+            <div class="mb-4 rounded-xl border border-green-200 bg-green-50 p-4 text-sm text-green-700">
+                {{ session('success') }}
+            </div>
+            @endif
+
+            @if(session('warning'))
+            <div class="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-700">
+                {{ session('warning') }}
+            </div>
+            @endif
+
+            @if(session('error'))
+            <div class="mb-4 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+                {{ session('error') }}
+            </div>
+            @endif
+
+            @if($errors->any())
+            <div class="mb-4 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+                {{ $errors->first() }}
+            </div>
             @endif
 
             <form method="POST" action="/forgot-password/reset" id="reset-form">

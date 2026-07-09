@@ -65,7 +65,7 @@
     };
 @endphp
 
-<div class="mb-6 flex items-start justify-between gap-4">
+<div class="mb-6 flex items-start justify-between gap-4 pt-8">
     <div>
         <h1 class="mb-1.5 text-2xl font-extrabold text-slate-900">Interactive Map</h1>
         <p class="text-slate-500">Map-ready incident monitoring across Lipa City with category-coded pins</p>

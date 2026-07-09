@@ -167,10 +167,10 @@
                     <button type="button" onclick="openModal('editUserModal{{ $user->id }}')" class="rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50">
                         Edit
                     </button>
-                    <button type="button" onclick="openStatusModal('{{ $user->id }}', '{{ $user->account_status }}')" class="rounded-lg border border-blue-200 bg-blue-50 px-4 py-2.5 text-sm font-semibold text-blue-700 transition hover:bg-blue-100">
-                        Status
-                    </button>
                     @if($user->id !== session('user_id'))
+                        <button type="button" onclick="openStatusModal('{{ $user->id }}', '{{ $user->account_status }}')" class="rounded-lg border border-blue-200 bg-blue-50 px-4 py-2.5 text-sm font-semibold text-blue-700 transition hover:bg-blue-100">
+                            Status
+                        </button>
                         <button type="button" onclick="openConfirmModal('/users/{{ $user->id }}', 'Delete user', 'Delete this user?', 'DELETE', 'bg-red-600 hover:bg-red-700')"  class="rounded-lg border border-red-200 bg-red-50 px-4 py-2.5 text-sm font-semibold text-red-700 transition hover:bg-red-100">
                             Delete
                         </button>
@@ -249,10 +249,10 @@
                                     <button type="button" onclick="openModal('editUserModal{{ $user->id }}')" class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-50">
                                         Edit
                                     </button>
-                                    <button type="button" onclick="openStatusModal('{{ $user->id }}', '{{ $user->account_status }}')" class="rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700 transition hover:bg-blue-100">
-                                        Status
-                                    </button>
                                     @if($user->id !== session('user_id'))
+                                        <button type="button" onclick="openStatusModal('{{ $user->id }}', '{{ $user->account_status }}')" class="rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700 transition hover:bg-blue-100">
+                                            Status
+                                        </button>
                                         <button type="button" onclick="openConfirmModal('/users/{{ $user->id }}', 'Delete user', 'Delete this user?', 'DELETE', 'bg-red-600 hover:bg-red-700')" class="rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-700 transition hover:bg-red-100">Delete</button>
                                     @endif
                                 @else

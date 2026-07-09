@@ -47,7 +47,7 @@
     };
 @endphp
 
-<div class="mb-6 flex items-start justify-between gap-4">
+<div class="mb-6 flex items-start justify-between gap-4 pt-8">
     <div>
         <h1 class="mb-1.5 text-2xl font-extrabold text-slate-900">Incident Monitoring</h1>
         <p class="text-slate-500">Real-time incident tracking and management</p>

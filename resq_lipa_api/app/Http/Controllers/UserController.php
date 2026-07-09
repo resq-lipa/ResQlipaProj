@@ -53,9 +53,11 @@ class UserController extends Controller
         return redirect('/dashboard');
     }
 
-    public function webLogout()
+    public function webLogout(Request $request)
     {
-        Session::flush();
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+
         return redirect('/login');
     }
 

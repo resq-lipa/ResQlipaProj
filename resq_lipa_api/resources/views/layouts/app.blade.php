@@ -194,7 +194,7 @@
 
         <main class="flex-1 overflow-y-auto p-8">
 
-            @if(session('success'))
+            @if(session('success') && !request()->is('users'))
             <div class="mb-6 rounded-lg border border-green-200 bg-green-50 px-5 py-4 text-green-700">
                 {{ session('success') }}
             </div>

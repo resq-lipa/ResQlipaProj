@@ -224,7 +224,16 @@ class UserController extends Controller
             'full_name' => 'required',
             'username'  => 'required|unique:users,username',
             'email'     => 'required|email|unique:users,email',
-            'password'  => 'required|min:8',
+            'password' => [
+                'required',
+                'string',
+                'min:8',
+                'same:confirm_password',
+                'regex:/^(?=.*[A-Za-z])(?=.*\d).+$/',
+            ],
+        ], [
+            'password.same' => 'Password and confirmation do not match.',
+            'password.regex' => 'Password must be at least 8 characters long and include both letters and numbers.',
         ]);
 
         User::create([
@@ -251,6 +260,8 @@ class UserController extends Controller
             'username'  => 'required|unique:users,username,' . $user->id,
         ]);
 
+        $roleLocked = $user->role === 'official' || $user->id === Session::get('user_id');
+
         $data = [
             'full_name'      => $request->full_name,
             'username'       => $request->username,
@@ -259,24 +270,65 @@ class UserController extends Controller
             'original_email' => $user->original_email ?: $request->email,
             'phone_number'   => $request->phone_number,
             'barangay'       => $request->barangay,
-            'role'           => $request->role,
+            'role'           => $roleLocked ? $user->role : $request->role,
             'account_status' => $request->account_status,
         ];
 
         if ($request->filled('password')) {
             $request->validate([
-                'password' => 'min:8|same:confirm_password',
+                'password' => [
+                    'string',
+                    'min:8',
+                    'same:confirm_password',
+                    'regex:/^(?=.*[A-Za-z])(?=.*\d).+$/',
+                ],
+            ], [
+                'password.same' => 'Password and confirmation do not match.',
+                'password.regex' => 'Password must be at least 8 characters long and include both letters and numbers.',
             ]);
             $data['password'] = Hash::make($request->password);
         }
 
         $user->update($data);
 
+        // Keep the session in sync if the admin edited their own account
+        if ($user->id === Session::get('user_id')) {
+            Session::put('user_name', $user->full_name);
+            Session::put('user_role', $user->role);
+        }
+
         return redirect('/users')->with('success', 'User updated successfully.');
+    }
+
+    public function updateStatus(Request $request, User $user)
+    {
+        $request->validate([
+            'account_status' => 'required|in:active,inactive,suspended',
+        ]);
+
+        if ($user->account_status === 'pending') {
+            return back()->with('error', 'Pending accounts must be approved or rejected in the Verification module first.');
+        }
+
+        if ($user->id === Session::get('user_id') && $request->account_status !== 'active') {
+            return back()->with('error', 'You cannot deactivate your own account while logged in.');
+        }
+
+        $user->update(['account_status' => $request->account_status]);
+
+        return redirect('/users')->with('success', 'Account status updated.');
     }
 
     public function destroy(User $user)
     {
+        if ($user->id === Session::get('user_id')) {
+            return redirect('/users')->with('error', 'You cannot delete your own account.');
+        }
+
+        if ($user->role === 'resident' && $user->account_status !== 'rejected') {
+            return redirect('/users')->with('error', 'Only rejected resident accounts can be deleted.');
+        }
+
         $user->delete();
         return redirect('/users')->with('success', 'User deleted.');
     }
@@ -682,62 +734,62 @@ class UserController extends Controller
     }
 
     public function apiSendPasswordChangeOtp(Request $request)
-{
-    $request->validate([
-        'user_id' => 'required|integer|exists:users,id',
-    ]);
+    {
+        $request->validate([
+            'user_id' => 'required|integer|exists:users,id',
+        ]);
 
-    $user = User::find($request->user_id);
+        $user = User::find($request->user_id);
 
-    $otp             = str_pad(random_int(0, 999999), 6, '0', STR_PAD_LEFT);
-    $expiresAtCarbon = now()->addMinutes(5);
+        $otp             = str_pad(random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+        $expiresAtCarbon = now()->addMinutes(5);
 
-    Cache::put("password_change:{$user->id}", [
-        'otp'            => $otp,
-        'otp_expires_at' => $expiresAtCarbon->toDateTimeString(),
-    ], $expiresAtCarbon);
+        Cache::put("password_change:{$user->id}", [
+            'otp'            => $otp,
+            'otp_expires_at' => $expiresAtCarbon->toDateTimeString(),
+        ], $expiresAtCarbon);
 
-    Mail::to($user->email)->send(new OtpMail($otp, $user->full_name));
+        Mail::to($user->email)->send(new OtpMail($otp, $user->full_name));
 
-    return response()->json(['message' => 'Verification code sent.']);
-}
-
-public function apiVerifyPasswordChangeOtp(Request $request)
-{
-    $request->validate([
-        'user_id'      => 'required|integer|exists:users,id',
-        'otp'          => 'required|string|size:6',
-        'new_password' => [
-            'required',
-            'string',
-            'min:8',
-            'regex:/^(?=.*[A-Za-z])(?=.*\d).+$/',
-        ],
-    ], [
-        'new_password.regex' => 'Password must be at least 8 characters and include both letters and numbers.',
-    ]);
-
-    $pending = Cache::get("password_change:{$request->user_id}");
-
-    if (! $pending) {
-        return response()->json(['message' => 'Verification code expired. Please request a new one.'], 422);
+        return response()->json(['message' => 'Verification code sent.']);
     }
 
-    if ($pending['otp'] !== $request->otp) {
-        return response()->json(['message' => 'Invalid verification code.'], 422);
-    }
+    public function apiVerifyPasswordChangeOtp(Request $request)
+    {
+        $request->validate([
+            'user_id'      => 'required|integer|exists:users,id',
+            'otp'          => 'required|string|size:6',
+            'new_password' => [
+                'required',
+                'string',
+                'min:8',
+                'regex:/^(?=.*[A-Za-z])(?=.*\d).+$/',
+            ],
+        ], [
+            'new_password.regex' => 'Password must be at least 8 characters and include both letters and numbers.',
+        ]);
 
-    if (now()->isAfter($pending['otp_expires_at'])) {
+        $pending = Cache::get("password_change:{$request->user_id}");
+
+        if (! $pending) {
+            return response()->json(['message' => 'Verification code expired. Please request a new one.'], 422);
+        }
+
+        if ($pending['otp'] !== $request->otp) {
+            return response()->json(['message' => 'Invalid verification code.'], 422);
+        }
+
+        if (now()->isAfter($pending['otp_expires_at'])) {
+            Cache::forget("password_change:{$request->user_id}");
+
+            return response()->json(['message' => 'Verification code expired. Please request a new one.'], 422);
+        }
+
+        $user = User::find($request->user_id);
+        $user->update(['password' => Hash::make($request->new_password)]);
+
         Cache::forget("password_change:{$request->user_id}");
 
-        return response()->json(['message' => 'Verification code expired. Please request a new one.'], 422);
+        return response()->json(['message' => 'Password updated successfully.']);
     }
-
-    $user = User::find($request->user_id);
-    $user->update(['password' => Hash::make($request->new_password)]);
-
-    Cache::forget("password_change:{$request->user_id}");
-
-    return response()->json(['message' => 'Password updated successfully.']);
-}
 }

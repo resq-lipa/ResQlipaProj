@@ -17,13 +17,13 @@
 <div class="mb-6 flex items-start justify-between gap-4">
     <div>
         <h1 class="mb-1.5 text-2xl font-extrabold text-slate-900">User Accounts</h1>
-        <p class="text-slate-500">Manage administrator, official, and resident access for ResQ-Lipa</p>
+        <p class="text-slate-500">Manage and monitor User Accounts for ResQ-Lipa</p>
     </div>
     <button
         type="button"
         onclick="openModal('userModal')"
         style="border-radius: 0.5rem;"
-        class="appearance-none rounded-xl bg-[#6B0013] px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#50000f]"
+        class="appearance-none rounded-lg bg-[#6B0013] px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#50000f]"
     >
         Add User
     </button>
@@ -49,20 +49,20 @@
             <input
                 type="text"
                 name="search"
-                class="w-full rounded-xl border border-slate-300 py-2.5 pl-11 pr-4 text-sm text-slate-700 shadow-sm transition focus:border-[#6B0013] focus:outline-none focus:ring-4 focus:ring-red-100"
+                class="w-full rounded-lg border border-slate-300 py-2.5 pl-11 pr-4 text-sm text-slate-700 shadow-sm transition focus:border-[#6B0013] focus:outline-none focus:ring-4 focus:ring-red-100"
                 placeholder="Search by name, username, or email..."
                 value="{{ request('search') }}"
             >
         </div>
 
-        <select name="role" onchange="document.getElementById('filterForm').submit()" class="min-w-37.5 flex-1 rounded-xl border border-slate-300 px-4 py-2.5 text-sm text-slate-700 shadow-sm focus:border-[#6B0013] focus:outline-none focus:ring-4 focus:ring-red-100">
+        <select name="role" onchange="document.getElementById('filterForm').submit()" class="min-w-37.5 flex-1 rounded-lg border border-slate-300 px-4 py-2.5 text-sm text-slate-700 shadow-sm focus:border-[#6B0013] focus:outline-none focus:ring-4 focus:ring-red-100">
             <option value="">All Roles</option>
             <option value="admin" {{ request('role') == 'admin' ? 'selected' : '' }}>Admin</option>
-            <option value="official" {{ request('role') == 'official' ? 'selected' : '' }}>Official</option>
+            <option value="official" {{ request('role') == 'official' ? 'selected' : '' }}>Govt. Official</option>
             <option value="resident" {{ request('role') == 'resident' ? 'selected' : '' }}>Resident</option>
         </select>
 
-        <select name="status" onchange="document.getElementById('filterForm').submit()" class="min-w-37.5 flex-1 rounded-xl border border-slate-300 px-4 py-2.5 text-sm text-slate-700 shadow-sm focus:border-[#6B0013] focus:outline-none focus:ring-4 focus:ring-red-100">
+        <select name="status" onchange="document.getElementById('filterForm').submit()" class="min-w-37.5 flex-1 rounded-lg border border-slate-300 px-4 py-2.5 text-sm text-slate-700 shadow-sm focus:border-[#6B0013] focus:outline-none focus:ring-4 focus:ring-red-100">
             <option value="">All Status</option>
             <option value="active" {{ request('status') == 'active' ? 'selected' : '' }}>Active</option>
             <option value="inactive" {{ request('status') == 'inactive' ? 'selected' : '' }}>Inactive</option>
@@ -70,7 +70,7 @@
             <option value="rejected" {{ request('status') == 'rejected' ? 'selected' : '' }}>Rejected</option>
         </select>
 
-        <a href="/users" class="rounded-xl border border-slate-300 px-5 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50 {{ request('role') || request('status') || request('search') ? '' : 'pointer-events-none opacity-40' }}">
+        <a href="/users" class="rounded-lg border border-slate-300 px-5 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50 {{ request('role') || request('status') || request('search') ? '' : 'pointer-events-none opacity-40' }}">
             Clear
         </a>
     </form>
@@ -130,25 +130,56 @@
                 </div>
             </div>
 
-            <div class="mt-4 grid grid-cols-[1fr_auto] gap-2">
-                @if($user->role !== 'resident')
+            @if($user->role !== 'resident')
+                <div class="mt-4 grid grid-cols-[1fr_auto] gap-2">
                     <button
                         type="button"
                         onclick="openModal('editUserModal{{ $user->id }}')"
-                        class="rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50"
+                        class="rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50"
                     >
                         Edit
                     </button>
-                @endif
 
-                <button
-                    type="button"
-                    onclick="openConfirmModal('/users/{{ $user->id }}', 'Delete user', 'Delete this user?', 'DELETE', 'bg-red-600 hover:bg-red-700')"
-                    class="rounded-xl border border-red-200 px-4 py-2.5 text-sm font-semibold text-red-600 transition hover:bg-red-50"
-                >
-                    Delete
-                </button>
-            </div>
+                    @if($user->id !== session('user_id'))
+                        <button
+                            type="button"
+                            onclick="openConfirmModal('/users/{{ $user->id }}', 'Delete user', 'Delete this user?', 'DELETE', 'bg-red-600 hover:bg-red-700')"
+                            class="rounded-lg border border-red-200 px-4 py-2.5 text-sm font-semibold text-red-600 transition hover:bg-red-50"
+                        >
+                            Delete
+                        </button>
+                    @endif
+                </div>
+            @else
+                <div class="mt-4">
+                    @if($user->account_status === 'rejected')
+                        <button
+                            type="button"
+                            onclick="openConfirmModal('/users/{{ $user->id }}', 'Delete rejected account', 'Permanently delete this rejected registration?', 'DELETE', 'bg-red-600 hover:bg-red-700')"
+                            class="w-full rounded-lg border border-red-200 px-4 py-2.5 text-sm font-semibold text-red-600 transition hover:bg-red-50"
+                        >
+                            Delete
+                        </button>
+                    @elseif($user->account_status === 'pending')
+                        <button
+                            type="button"
+                            disabled
+                            title="Pending residents must be approved or rejected in the Verification module first"
+                            class="w-full cursor-not-allowed rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm font-semibold text-slate-400"
+                        >
+                            Status (Pending Verification)
+                        </button>
+                    @else
+                        <button
+                            type="button"
+                            onclick="openStatusModal('{{ $user->id }}', '{{ $user->account_status }}')"
+                            class="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50"
+                        >
+                            Status
+                        </button>
+                    @endif
+                </div>
+            @endif
         </div>
 
         <!-- Edit user modal -->
@@ -172,24 +203,24 @@
 
                     <div class="grid grid-cols-1 gap-4 p-6 sm:grid-cols-2">
                         <div>
-                            <label class="mb-2 block text-sm font-semibold text-slate-700">Full Name</label>
-                            <input type="text" name="full_name" value="{{ $user->full_name }}" class="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm text-slate-700 shadow-sm focus:border-[#6B0013] focus:outline-none focus:ring-4 focus:ring-red-100" required>
+                            <label class="mb-2 block text-sm font-semibold text-slate-700">Full Name <span class="text-red-500">*</span></label>
+                            <input type="text" name="full_name" value="{{ $user->full_name }}" class="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm text-slate-700 shadow-sm focus:border-[#6B0013] focus:outline-none focus:ring-4 focus:ring-red-100" required>
                         </div>
                         <div>
-                            <label class="mb-2 block text-sm font-semibold text-slate-700">Username</label>
-                            <input type="text" name="username" value="{{ $user->username }}" class="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm text-slate-700 shadow-sm focus:border-[#6B0013] focus:outline-none focus:ring-4 focus:ring-red-100" required>
+                            <label class="mb-2 block text-sm font-semibold text-slate-700">Username <span class="text-red-500">*</span></label>
+                            <input type="text" name="username" value="{{ $user->username }}" class="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm text-slate-700 shadow-sm focus:border-[#6B0013] focus:outline-none focus:ring-4 focus:ring-red-100" required>
                         </div>
                         <div>
-                            <label class="mb-2 block text-sm font-semibold text-slate-700">Email</label>
-                            <input type="email" name="email" value="{{ $user->email }}" class="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm text-slate-700 shadow-sm focus:border-[#6B0013] focus:outline-none focus:ring-4 focus:ring-red-100" required>
+                            <label class="mb-2 block text-sm font-semibold text-slate-700">Email <span class="text-red-500">*</span></label>
+                            <input type="email" name="email" value="{{ $user->email }}" class="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm text-slate-700 shadow-sm focus:border-[#6B0013] focus:outline-none focus:ring-4 focus:ring-red-100" required>
                         </div>
                         <div>
                             <label class="mb-2 block text-sm font-semibold text-slate-700">Phone Number</label>
-                            <input type="text" name="phone_number" value="{{ $user->phone_number }}" class="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm text-slate-700 shadow-sm focus:border-[#6B0013] focus:outline-none focus:ring-4 focus:ring-red-100">
+                            <input type="text" name="phone_number" value="{{ $user->phone_number }}" class="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm text-slate-700 shadow-sm focus:border-[#6B0013] focus:outline-none focus:ring-4 focus:ring-red-100">
                         </div>
                         <div>
                             <label class="mb-2 block text-sm font-semibold text-slate-700">Assigned Barangay</label>
-                            <select name="barangay" class="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm text-slate-700 shadow-sm focus:border-[#6B0013] focus:outline-none focus:ring-4 focus:ring-red-100">
+                            <select name="barangay" class="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm text-slate-700 shadow-sm focus:border-[#6B0013] focus:outline-none focus:ring-4 focus:ring-red-100">
                                 <option value="">Select barangay</option>
                                 @foreach([
                                     'Bagong Pook','Balintawak','Banaybanay','Barangay 1 (Poblacion)',
@@ -210,15 +241,24 @@
                         </div>
                         <div>
                             <label class="mb-2 block text-sm font-semibold text-slate-700">Role</label>
-                            <select name="role" class="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm text-slate-700 shadow-sm focus:border-[#6B0013] focus:outline-none focus:ring-4 focus:ring-red-100">
+                            @php $roleLocked = $user->role === 'official' || $user->id === session('user_id'); @endphp
+                            <select
+                                name="role"
+                                @if($roleLocked) disabled @endif
+                                class="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm text-slate-700 shadow-sm focus:border-[#6B0013] focus:outline-none focus:ring-4 focus:ring-red-100 {{ $roleLocked ? 'cursor-not-allowed bg-slate-50 text-slate-400' : '' }}"
+                            >
                                 <option value="admin" {{ $user->role == 'admin' ? 'selected' : '' }}>Admin</option>
-                                <option value="official" {{ $user->role == 'official' ? 'selected' : '' }}>Official</option>
+                                <option value="official" {{ $user->role == 'official' ? 'selected' : '' }}>Govt. Official</option>
                                 <option value="resident" {{ $user->role == 'resident' ? 'selected' : '' }}>Resident</option>
                             </select>
+                            @if($roleLocked)
+                                <input type="hidden" name="role" value="{{ $user->role }}">
+                                <p class="mt-1 text-xs text-slate-400">Role cannot be changed for this account.</p>
+                            @endif
                         </div>
                         <div>
-                            <label class="mb-2 block text-sm font-semibold text-slate-700">Account Status</label>
-                            <select name="account_status" class="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm text-slate-700 shadow-sm focus:border-[#6B0013] focus:outline-none focus:ring-4 focus:ring-red-100">
+                            <label class="mb-2 block text-sm font-semibold text-slate-700">Account Status <span class="text-red-500">*</span></label>
+                            <select name="account_status" class="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm text-slate-700 shadow-sm focus:border-[#6B0013] focus:outline-none focus:ring-4 focus:ring-red-100">
                                 <option value="active" {{ $user->account_status == 'active' ? 'selected' : '' }}>Active</option>
                                 <option value="inactive" {{ $user->account_status == 'inactive' ? 'selected' : '' }}>Inactive</option>
                                 <option value="suspended" {{ $user->account_status == 'suspended' ? 'selected' : '' }}>Suspended</option>
@@ -232,17 +272,67 @@
                         </div>
                         <div>
                             <label class="mb-2 block text-sm font-semibold text-slate-700">New Password</label>
-                            <input type="password" name="password" placeholder="Min. 8 characters" class="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm text-slate-700 shadow-sm focus:border-[#6B0013] focus:outline-none focus:ring-4 focus:ring-red-100">
+
+                            <div class="relative">
+                                <input
+                                    type="password"
+                                    id="newPassword"
+                                    name="password"
+                                    placeholder="Min. 8 characters"
+                                    class="w-full rounded-lg border border-slate-300 px-4 py-2.5 pr-11 text-sm text-slate-700 shadow-sm focus:border-[#6B0013] focus:outline-none focus:ring-4 focus:ring-red-100">
+
+                                <button
+                                    type="button"
+                                    onclick="togglePassword(this)"
+                                    class="absolute inset-y-0 right-0 flex items-center px-3 text-slate-500 hover:text-slate-700">
+
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 eye-open" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                        <path stroke-linecap="round" stroke-linejoin="round"
+                                            d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
+                                        <circle cx="12" cy="12" r="3"/>
+                                    </svg>
+
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="hidden h-5 w-5 eye-closed" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                        <path stroke-linecap="round" stroke-linejoin="round"
+                                            d="M3 3l18 18M10.477 10.488A3 3 0 0012 15a3 3 0 002.512-1.477M9.88 5.09A9.956 9.956 0 0112 5c4.478 0 8.268 2.943 9.542 7a9.97 9.97 0 01-4.293 5.135M6.228 6.228A9.956 9.956 0 002.458 12a9.966 9.966 0 003.087 4.568"/>
+                                    </svg>
+                                </button>
+                            </div>
                         </div>
                         <div>
                             <label class="mb-2 block text-sm font-semibold text-slate-700">Confirm New Password</label>
-                            <input type="password" name="confirm_password" placeholder="Repeat new password" class="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm text-slate-700 shadow-sm focus:border-[#6B0013] focus:outline-none focus:ring-4 focus:ring-red-100">
+
+                            <div class="relative">
+                                <input
+                                    type="password"
+                                    id="confirmPassword"
+                                    name="confirm_password"
+                                    placeholder="Repeat new password"
+                                    class="w-full rounded-lg border border-slate-300 px-4 py-2.5 pr-11 text-sm text-slate-700 shadow-sm focus:border-[#6B0013] focus:outline-none focus:ring-4 focus:ring-red-100">
+
+                                <button
+                                    type="button"
+                                    onclick="togglePassword(this)"
+                                    class="absolute inset-y-0 right-0 flex items-center px-3 text-slate-500 hover:text-slate-700">
+
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 eye-open" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                        <path stroke-linecap="round" stroke-linejoin="round"
+                                            d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
+                                        <circle cx="12" cy="12" r="3"/>
+                                    </svg>
+
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="hidden h-5 w-5 eye-closed" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                        <path stroke-linecap="round" stroke-linejoin="round"
+                                            d="M3 3l18 18M10.477 10.488A3 3 0 0012 15a3 3 0 002.512-1.477M9.88 5.09A9.956 9.956 0 0112 5c4.478 0 8.268 2.943 9.542 7a9.97 9.97 0 01-4.293 5.135M6.228 6.228A9.956 9.956 0 002.458 12a9.966 9.966 0 003.087 4.568"/>
+                                    </svg>
+                                </button>
+                            </div>
                         </div>
                     </div>
 
                     <div class="flex justify-end gap-3 border-t border-slate-100 p-6">
-                        <button type="button" onclick="closeModal('editUserModal{{ $user->id }}')" class="rounded-xl border border-slate-300 px-5 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50">Cancel</button>
-                        <button type="submit" style="border-radius: 0.5rem;" class="appearance-none rounded-xl bg-[#6B0013] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#50000f]">Update</button>
+                        <button type="button" onclick="closeModal('editUserModal{{ $user->id }}')" class="rounded-lg border border-slate-300 px-5 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50">Cancel</button>
+                        <button type="submit" data-loading-text="Updating..." style="border-radius: 0.5rem;" class="updateUserBtn appearance-none rounded-lg bg-[#6B0013] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#50000f]">Update</button>
                     </div>
                 </form>
             </div>
@@ -274,71 +364,127 @@
             @csrf
             <div class="grid grid-cols-1 gap-4 p-6 sm:grid-cols-2">
                 <div>
-                    <label class="mb-2 block text-sm font-semibold text-slate-700">Full Name</label>
-                    <input type="text" name="full_name" class="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm text-slate-700 shadow-sm focus:border-[#6B0013] focus:outline-none focus:ring-4 focus:ring-red-100" required>
+                    <label class="mb-2 block text-sm font-semibold text-slate-700">Full Name <span class="text-red-500">*</span></label>
+                    <input type="text" name="full_name" class="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm text-slate-700 shadow-sm focus:border-[#6B0013] focus:outline-none focus:ring-4 focus:ring-red-100" required>
                 </div>
                 <div>
-                    <label class="mb-2 block text-sm font-semibold text-slate-700">Username</label>
-                    <input type="text" name="username" class="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm text-slate-700 shadow-sm focus:border-[#6B0013] focus:outline-none focus:ring-4 focus:ring-red-100" required>
+                    <label class="mb-2 block text-sm font-semibold text-slate-700">Username <span class="text-red-500">*</span></label>
+                    <input type="text" name="username" class="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm text-slate-700 shadow-sm focus:border-[#6B0013] focus:outline-none focus:ring-4 focus:ring-red-100" required>
                 </div>
                 <div>
-                    <label class="mb-2 block text-sm font-semibold text-slate-700">Email</label>
-                    <input type="email" name="email" class="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm text-slate-700 shadow-sm focus:border-[#6B0013] focus:outline-none focus:ring-4 focus:ring-red-100" required>
+                    <label class="mb-2 block text-sm font-semibold text-slate-700">Email <span class="text-red-500">*</span></label>
+                    <input type="email" name="email" class="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm text-slate-700 shadow-sm focus:border-[#6B0013] focus:outline-none focus:ring-4 focus:ring-red-100" required>
                 </div>
                 <div>
                     <label class="mb-2 block text-sm font-semibold text-slate-700">Phone Number</label>
-                    <input type="text" name="phone_number" class="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm text-slate-700 shadow-sm focus:border-[#6B0013] focus:outline-none focus:ring-4 focus:ring-red-100">
+                    <input type="text" name="phone_number" class="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm text-slate-700 shadow-sm focus:border-[#6B0013] focus:outline-none focus:ring-4 focus:ring-red-100">
                 </div>
                 <div>
-                    <label class="mb-2 block text-sm font-semibold text-slate-700">Assigned Barangay</label>
-                    <select name="barangay" class="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm text-slate-700 shadow-sm focus:border-[#6B0013] focus:outline-none focus:ring-4 focus:ring-red-100">
+                    <label class="mb-2 block text-sm font-semibold text-slate-700">Assigned Barangay</span></label>
+                    <select name="barangay" class="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm text-slate-700 shadow-sm focus:border-[#6B0013] focus:outline-none focus:ring-4 focus:ring-red-100">
                         <option value="">Select barangay</option>
                         @foreach([
-                            'Bagong Pook','Balintawak','Banaybanay','Barangay I (Poblacion)',
-                            'Barangay II (Poblacion)','Barangay III (Poblacion)','Barangay IV (Poblacion)',
-                            'Bolbok','Bukal','Bulacnin','Calamias','Cumba','Dagatan','Halang',
-                            'Inosluban','Kayumanggi','Lipa City Proper','Lodlod','Lumbang','Mabini',
-                            'Malagonlong','Marawoy','Mataas na Lupa','Munting Pulo','Pagolingin Bata',
-                            'Pagolingin Malaki','Pangao','Pinagkawitan','Pinagtongulan','Plaridel',
-                            'Poblacion Barangay 5','Poblacion Barangay 6','Poblacion Barangay 7',
-                            'Poblacion Barangay 8','Pusil','Quezon','Sampaguita','San Benito',
-                            'San Carlos','San Celestino','San Francisco','San Guillermo','San Jose',
-                            'San Lucas','San Salvador','San Sebastian','Santo Niño','Santo Toribio',
-                            'Sapac','Sico','Talisay','Tambo','Tangob','Tanguay','Tibig','Tipacan',
+                            'Bagong Pook', 'Balintawak', 'Banaybanay', 'Barangay 1 (Poblacion)',
+                            'Barangay 2 (Poblacion)', 'Barangay 3 (Poblacion)', 'Barangay 4 (Poblacion)',
+                            'Barangay 5 (Poblacion)', 'Barangay 6 (Poblacion)', 'Barangay 7 (Poblacion)',
+                            'Barangay 8 (Poblacion)', 'Bolbok', 'Bukal', 'Bulacnin', 'Calamias',
+                            'Cumba', 'Dagatan', 'Halang', 'Inosluban', 'Kayumanggi',
+                            'Lipa City Proper', 'Lodlod', 'Lumbang', 'Mabini', 'Malagonlong',
+                            'Marawoy', 'Mataas na Lupa', 'Munting Pulo', 'Pagolingin Bata',
+                            'Pagolingin Malaki', 'Pangao', 'Pinagkawitan', 'Pinagtongulan', 'Plaridel',
+                            'Pusil', 'Quezon', 'Sampaguita', 'San Benito', 'San Carlos',
+                            'San Celestino', 'San Francisco', 'San Guillermo', 'San Jose',
+                            'San Lucas', 'San Salvador', 'San Sebastian', 'Santo Niño',
+                            'Santo Toribio', 'Sapac', 'Sico', 'Talisay', 'Tambo',
+                            'Tangob', 'Tanguay', 'Tibig', 'Tipacan',
                         ] as $barangay)
                             <option value="{{ $barangay }}" {{ old('barangay') === $barangay ? 'selected' : '' }}>{{ $barangay }}</option>
                         @endforeach
                     </select>
                 </div>
                 <div>
-                    <label class="mb-2 block text-sm font-semibold text-slate-700">Role</label>
-                    <select name="role" class="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm text-slate-700 shadow-sm focus:border-[#6B0013] focus:outline-none focus:ring-4 focus:ring-red-100">
-                        <option value="official" selected>Official</option>
+                    <label class="mb-2 block text-sm font-semibold text-slate-700">Role <span class="text-red-500">*</span></label>
+                    <select name="role" class="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm text-slate-700 shadow-sm focus:border-[#6B0013] focus:outline-none focus:ring-4 focus:ring-red-100">
+                        <option value="official" selected>Govt. Official</option>
                         <option value="admin">Admin</option>
-                        <option value="resident">Resident</option>
+                        <!-- <option value="resident">Resident</option> Admins don't add residents--> 
                     </select>
                 </div>
                 <div>
-                    <label class="mb-2 block text-sm font-semibold text-slate-700">Account Status</label>
-                    <select name="account_status" class="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm text-slate-700 shadow-sm focus:border-[#6B0013] focus:outline-none focus:ring-4 focus:ring-red-100">
+                    <label class="mb-2 block text-sm font-semibold text-slate-700">
+                        Password <span class="text-red-500">*</span>
+                    </label>
+
+                    <div class="relative">
+                        <input
+                            type="password"
+                            id="password"
+                            name="password"
+                            required
+                            class="w-full rounded-lg border border-slate-300 px-4 py-2.5 pr-11 text-sm text-slate-700 shadow-sm focus:border-[#6B0013] focus:outline-none focus:ring-4 focus:ring-red-100">
+
+                        <button
+                            type="button"
+                            onclick="togglePassword(this)"
+                            class="absolute inset-y-0 right-0 flex items-center px-3 text-slate-500 hover:text-slate-700">
+
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 eye-open" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round"
+                                    d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
+                                <circle cx="12" cy="12" r="3"/>
+                            </svg>
+
+                            <svg xmlns="http://www.w3.org/2000/svg" class="hidden h-5 w-5 eye-closed" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round"
+                                    d="M3 3l18 18M10.477 10.488A3 3 0 0012 15a3 3 0 002.512-1.477M9.88 5.09A9.956 9.956 0 0112 5c4.478 0 8.268 2.943 9.542 7a9.97 9.97 0 01-4.293 5.135M6.228 6.228A9.956 9.956 0 002.458 12a9.966 9.966 0 003.087 4.568"/>
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+                <div>
+                    <label class="mb-2 block text-sm font-semibold text-slate-700">
+                        Confirm Password <span class="text-red-500">*</span>
+                    </label>
+
+                    <div class="relative">
+                        <input
+                            type="password"
+                            id="confirmPassword"
+                            name="confirm_password"
+                            required
+                            class="w-full rounded-lg border border-slate-300 px-4 py-2.5 pr-11 text-sm text-slate-700 shadow-sm focus:border-[#6B0013] focus:outline-none focus:ring-4 focus:ring-red-100">
+
+                        <button
+                            type="button"
+                            onclick="togglePassword(this)"
+                            class="absolute inset-y-0 right-0 flex items-center px-3 text-slate-500 hover:text-slate-700">
+
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 eye-open" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round"
+                                    d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
+                                <circle cx="12" cy="12" r="3"/>
+                            </svg>
+
+                            <svg xmlns="http://www.w3.org/2000/svg" class="hidden h-5 w-5 eye-closed" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round"
+                                    d="M3 3l18 18M10.477 10.488A3 3 0 0012 15a3 3 0 002.512-1.477M9.88 5.09A9.956 9.956 0 0112 5c4.478 0 8.268 2.943 9.542 7a9.97 9.97 0 01-4.293 5.135M6.228 6.228A9.956 9.956 0 002.458 12a9.966 9.966 0 003.087 4.568"/>
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+                <div>
+                    <label class="mb-2 block text-sm font-semibold text-slate-700">Account Status <span class="text-red-500">*</span></label>
+                    <select name="account_status" class="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm text-slate-700 shadow-sm focus:border-[#6B0013] focus:outline-none focus:ring-4 focus:ring-red-100">
                         <option value="active" selected>Active</option>
                         <option value="inactive">Inactive</option>
                         <option value="suspended">Suspended</option>
                         <option value="rejected">Rejected</option>
                     </select>
                 </div>
-                <div>
-                    <label class="mb-2 block text-sm font-semibold text-slate-700">Password</label>
-                    <input type="password" name="password" class="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm text-slate-700 shadow-sm focus:border-[#6B0013] focus:outline-none focus:ring-4 focus:ring-red-100" required>
-                </div>
-                <div>
-                    <label class="mb-2 block text-sm font-semibold text-slate-700">Confirm Password</label>
-                    <input type="password" name="confirm_password" class="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm text-slate-700 shadow-sm focus:border-[#6B0013] focus:outline-none focus:ring-4 focus:ring-red-100" required>
-                </div>
             </div>
             <div class="flex justify-end gap-3 border-t border-slate-100 p-6">
-                <button type="button" onclick="closeModal('userModal')" class="rounded-xl border border-slate-300 px-5 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50">Cancel</button>
-                <button type="submit" style="border-radius: 0.5rem;" class="appearance-none rounded-xl bg-[#6B0013] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#50000f]">Save</button>
+                <button type="button" onclick="closeModal('userModal')" class="rounded-lg border border-slate-300 px-5 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50">Cancel</button>
+                <button id="saveUserBtn" type="submit" data-loading-text="Creating..." style="border-radius: 0.5rem;" class="appearance-none rounded-lg bg-[#6B0013] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#50000f]">Save</button>
             </div>
         </form>
     </div>
@@ -361,8 +507,72 @@
             </div>
             <p id="confirmActionMessage" class="mb-6 text-slate-500">Are you sure?</p>
             <div class="flex justify-end gap-3">
-                <button type="button" onclick="closeModal('confirmActionModal')" class="rounded-xl border border-slate-300 px-5 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50">Cancel</button>
-                <button type="submit" id="confirmActionSubmit" class="rounded-xl bg-red-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-red-700">Confirm</button>
+                <button type="button" onclick="closeModal('confirmActionModal')" class="rounded-lg border border-slate-300 px-5 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50">Cancel</button>
+                <button
+                    type="submit"
+                    id="confirmActionSubmit"
+                    data-loading-text="Deleting..."
+                    class="rounded-lg bg-red-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-red-700">
+
+                    <span class="inline-flex items-center gap-2">
+                        <svg
+                            class="confirm-spinner hidden h-4 w-4 animate-spin"
+                            xmlns="http://www.w3.org/2000/svg"
+                            fill="none"
+                            viewBox="0 0 24 24">
+
+                            <circle
+                                class="opacity-25"
+                                cx="12"
+                                cy="12"
+                                r="10"
+                                stroke="currentColor"
+                                stroke-width="4">
+                            </circle>
+
+                            <path
+                                class="opacity-75"
+                                fill="currentColor"
+                                d="M4 12a8 8 0 018-8v8H4z">
+                            </path>
+
+                        </svg>
+
+                        <span class="confirm-text">Confirm</span>
+                    </span>
+
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Status change modal -->
+<div id="statusModal" class="modal-backdrop fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/40 p-4 backdrop-blur-sm">
+    <div class="w-full max-w-sm rounded-2xl bg-white p-6 shadow-2xl">
+        <form id="statusForm" method="POST" action="">
+            @csrf
+            @method('PATCH')
+
+            <div class="mb-4 flex items-center justify-between gap-3">
+                <h2 class="text-lg font-black text-slate-900">Change Account Status</h2>
+                <button type="button" onclick="closeModal('statusModal')" class="text-slate-400 transition hover:text-slate-600">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="h-5 w-5">
+                        <path d="M6.28 5.22a.75.75 0 0 0-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 1 0 1.06 1.06L10 11.06l3.72 3.72a.75.75 0 1 0 1.06-1.06L11.06 10l3.72-3.72a.75.75 0 0 0-1.06-1.06L10 8.94 6.28 5.22Z" />
+                    </svg>
+                </button>
+            </div>
+
+            <label class="mb-2 block text-sm font-semibold text-slate-700">Account Status</label>
+            <select name="account_status" id="statusSelect" class="mb-6 w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm text-slate-700 shadow-sm focus:border-[#6B0013] focus:outline-none focus:ring-4 focus:ring-red-100">
+                <option value="active">Active</option>
+                <option value="inactive">Inactive</option>
+                <option value="suspended">Suspended</option>
+            </select>
+
+            <div class="flex justify-end gap-3">
+                <button type="button" onclick="closeModal('statusModal')" class="rounded-lg border border-slate-300 px-5 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50">Cancel</button>
+                <button type="submit" style="border-radius: 0.5rem;" class="appearance-none rounded-lg bg-[#6B0013] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#50000f]">Update Status</button>
             </div>
         </form>
     </div>
@@ -387,8 +597,118 @@
         document.getElementById('confirmActionMessage').textContent = message;
         document.getElementById('confirmActionMethod').value = method;
         document.getElementById('confirmActionSubmit').className =
-            'rounded-xl px-5 py-2.5 text-sm font-semibold text-white transition ' + confirmClass;
+            'rounded-lg px-5 py-2.5 text-sm font-semibold text-white transition ' + confirmClass;
         openModal('confirmActionModal');
+    }
+
+    function openStatusModal(userId, currentStatus) {
+        document.getElementById('statusForm').action = '/users/' + userId + '/status';
+        document.getElementById('statusSelect').value = currentStatus;
+        openModal('statusModal');
+    }
+
+    // Edit User modals — password optional, but if typed, must match
+    document.querySelectorAll('form').forEach(function (form) {
+        const pw = form.querySelector('[name="password"]');
+        const cpw = form.querySelector('[name="confirm_password"]');
+        if (!pw || !cpw) return;
+
+        const isAddForm = form.closest('#userModal') !== null;
+
+        form.addEventListener('submit', function (e) {
+
+            if (!isAddForm && pw.value === '' && cpw.value === '') {
+                cpw.setCustomValidity('');
+            } else {
+
+                const passwordPattern = /^(?=.*[A-Za-z])(?=.*\d).{8,}$/;
+
+                if (!passwordPattern.test(pw.value)) {
+                    pw.setCustomValidity(
+                        'Password must be at least 8 characters long and include both letters and numbers.'
+                    );
+                    pw.reportValidity();
+                    e.preventDefault();
+                    return;
+                } else {
+                    pw.setCustomValidity('');
+                }
+
+                if (pw.value !== cpw.value) {
+                    cpw.setCustomValidity('Passwords do not match.');
+                    cpw.reportValidity();
+                    e.preventDefault();
+                    return;
+                }
+
+                cpw.setCustomValidity('');
+            }
+
+            // Let the browser handle required/email/etc.
+            if (!form.checkValidity()) {
+                return;
+            }
+
+            if (e.defaultPrevented) {
+                return;
+            }
+
+            const submitButton = form.querySelector('button[type="submit"]');
+
+            if (!submitButton) return;
+
+            submitButton.disabled = true;
+            submitButton.style.cursor = 'wait';
+
+            const loadingText =
+                submitButton.dataset.loadingText || 'Saving...';
+
+            submitButton.innerHTML = `
+                <span class="inline-flex items-center gap-2">
+                    <svg class="h-4 w-4 animate-spin"
+                        xmlns="http://www.w3.org/2000/svg"
+                        fill="none"
+                        viewBox="0 0 24 24">
+                        <circle
+                            class="opacity-25"
+                            cx="12"
+                            cy="12"
+                            r="10"
+                            stroke="currentColor"
+                            stroke-width="4">
+                        </circle>
+
+                        <path
+                            class="opacity-75"
+                            fill="currentColor"
+                            d="M4 12a8 8 0 018-8v8H4z">
+                        </path>
+                    </svg>
+
+                    ${loadingText}
+                </span>
+            `;
+        });
+
+        cpw.addEventListener('input', () => cpw.setCustomValidity(''));
+        pw.addEventListener('input', () => pw.setCustomValidity(''));
+    });
+
+    function togglePassword(button) {
+        const input = button.parentElement.querySelector('input');
+
+        const eyeOpen = button.querySelector('.eye-open');
+        const eyeClosed = button.querySelector('.eye-closed');
+
+        if (input.type === 'password') {
+            input.type = 'text';
+            eyeOpen.classList.add('hidden');
+            eyeClosed.classList.remove('hidden');
+        } else {
+            input.type = 'password';
+            eyeOpen.classList.remove('hidden');
+            eyeClosed.classList.add('hidden');
+        }
     }
 
     // Close any modal when clicking its backdrop
@@ -406,6 +726,24 @@
             });
         }
     });
+
+    document.getElementById('confirmActionForm').addEventListener('submit', function () {
+
+        const btn = document.getElementById('confirmActionSubmit');
+
+        btn.disabled = true;
+        btn.style.cursor = 'wait';
+
+        document.documentElement.style.cursor = 'wait';
+        document.body.style.cursor = 'wait';
+
+        btn.querySelector('.confirm-spinner').classList.remove('hidden');
+
+        btn.querySelector('.confirm-text').textContent =
+            btn.dataset.loadingText || 'Deleting...';
+
+    });
+
 </script>
 
 @endsection

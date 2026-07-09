@@ -82,3 +82,4 @@ Route::post('/logout', [UserController::class, 'webLogout']);
 Route::post('/users/{user}/approve', [UserController::class, 'approveUser'])->name('users.approve');
 Route::post('/verification/{user}/approve', [UserController::class, 'approveResident'])->name('verification.approve');
 Route::post('/verification/{user}/reject', [UserController::class, 'rejectResident'])->name('verification.reject');
+Route::patch('/users/{user}/status', [UserController::class, 'updateStatus']);

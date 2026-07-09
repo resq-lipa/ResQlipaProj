@@ -93,11 +93,8 @@ class _LoginPageState extends State<LoginPage>
 
       if (response.statusCode == 200) {
         final user = body['user'] as Map<String, dynamic>;
-        final String role     = user['role']        as String? ?? 'resident';
-        final String fullName = user['full_name']    as String? ?? '';
-        final String phone    = user['phone_number'] as String? ?? '';
         if (!mounted) return;
-        _routeByRole(role, fullName, phone);
+        _routeByRole(user);
       } else {
         if (!mounted) return;
         _showErrorDialog(body['message']?.toString() ?? 'Login failed.');
@@ -147,10 +144,21 @@ class _LoginPageState extends State<LoginPage>
   }
 
   // ── Role-based routing ───────────────────────────────────────────────────
-  void _routeByRole(String role, String fullName, String phone) {
+  void _routeByRole(Map<String, dynamic> user) {
+    final String role = user['role'] as String? ?? 'resident';
+
     final Widget destination = switch (role) {
       'official' => const OfficialHomePage(),
-      _ => HomePage(currentUserName: fullName, currentUserPhone: phone),
+      _ => HomePage(
+          currentUserId:         user['id'] as int? ?? 0,
+          currentUserName:       user['full_name'] as String? ?? '',
+          currentUserUsername:   user['username'] as String? ?? '',
+          currentUserEmail:      user['email'] as String? ?? '',
+          currentUserPhone:      user['phone_number'] as String? ?? '',
+          currentUserBarangay:   user['barangay'] as String? ?? '',
+          currentAccountStatus:  user['account_status'] as String? ?? '',
+          currentProfilePhotoUrl: user['profile_photo_url'] as String?,
+        ),
     };
     Navigator.pushAndRemoveUntil(
       context,

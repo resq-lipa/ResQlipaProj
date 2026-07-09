@@ -1,8 +1,46 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'login_page.dart';
+import '../services/user_service.dart';
 
-class ProfilePage extends StatelessWidget {
-  const ProfilePage({super.key});
+class ProfilePage extends StatefulWidget {
+  final int userId;
+  final String fullName;
+  final String username;
+  final String email;
+  final String phoneNumber;
+  final String barangay;
+  final String accountStatus;
+  final String? profilePhotoUrl;
+  // Called immediately after a successful photo upload so the parent
+  // (HomePage) can keep its own copy in sync — otherwise navigating back
+  // and re-opening this page hands it the old, stale URL again.
+  final ValueChanged<String>? onPhotoUpdated;
+
+  const ProfilePage({
+    super.key,
+    required this.userId,
+    required this.fullName,
+    required this.username,
+    required this.email,
+    required this.phoneNumber,
+    required this.barangay,
+    required this.accountStatus,
+    this.profilePhotoUrl,
+    this.onPhotoUpdated,
+  });
+
+  @override
+  State<ProfilePage> createState() => _ProfilePageState();
+}
+
+class _ProfilePageState extends State<ProfilePage> {
+  late String? _profilePhotoUrl;
+  File? _localPreviewFile; // shown instantly while the upload is in-flight
+  bool _isUploadingPhoto = false;
+
+  final ImagePicker _picker = ImagePicker();
 
   // ─── Hotlines data ────────────────────────────────────────────────────────
   final List<Map<String, String>> _hotlines = const [
@@ -13,13 +51,110 @@ class ProfilePage extends StatelessWidget {
     {'name': 'NDRRMC', 'type': 'Disaster', 'number': '(02) 911-5061'},
   ];
 
-  // ─── Settings items ───────────────────────────────────────────────────────
-  final List<Map<String, dynamic>> _settings = const [
-    {'label': 'Notifications', 'icon': Icons.notifications_outlined, 'color': Color(0xFFF9A825)},
-    {'label': 'Privacy & Security', 'icon': Icons.shield_outlined, 'color': Color(0xFF388E3C)},
-    {'label': 'App Settings', 'icon': Icons.settings_outlined, 'color': Color(0xFF5B8DB8)},
-    {'label': 'About ResQ-Lipa', 'icon': Icons.info_outline, 'color': Color(0xFF7B1FA2)},
-  ];
+  @override
+  void initState() {
+    super.initState();
+    _profilePhotoUrl = widget.profilePhotoUrl;
+  }
+
+  // ── Pick + upload profile photo ─────────────────────────────────────────
+  Future<void> _changeProfilePhoto() async {
+    final source = await _showPhotoSourceSheet();
+    if (source == null) return;
+
+    final picked = await _picker.pickImage(source: source, imageQuality: 85);
+    if (picked == null) return;
+
+    final file = File(picked.path);
+
+    setState(() {
+      _localPreviewFile = file; // instant feedback
+      _isUploadingPhoto = true;
+    });
+
+    try {
+      final newUrl = await UserService.updateProfilePhoto(
+        userId: widget.userId,
+        photo: file,
+      );
+      if (!mounted) return;
+      setState(() {
+        _profilePhotoUrl = newUrl;
+        _localPreviewFile = null;
+      });
+      // Push the new URL up to HomePage right away so it survives even if
+      // the user leaves this page via the system back button rather than
+      // the in-app back arrow.
+      widget.onPhotoUpdated?.call(newUrl);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Profile photo updated.'),
+          backgroundColor: Color(0xFF388E3C),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _localPreviewFile = null);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Failed to update photo: $e'),
+          backgroundColor: const Color(0xFFB71C1C),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _isUploadingPhoto = false);
+    }
+  }
+
+  Future<ImageSource?> _showPhotoSourceSheet() {
+    return showModalBottomSheet<ImageSource>(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Padding(
+              padding: EdgeInsets.only(top: 16, bottom: 8),
+              child: Text('Update Profile Photo',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+            ),
+            ListTile(
+              leading: const Icon(Icons.camera_alt_outlined, color: Color(0xFFB71C1C)),
+              title: const Text('Take a photo'),
+              onTap: () => Navigator.pop(ctx, ImageSource.camera),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined, color: Color(0xFFB71C1C)),
+              title: const Text('Choose from gallery'),
+              onTap: () => Navigator.pop(ctx, ImageSource.gallery),
+            ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ── Change password (email OTP verified) ────────────────────────────────
+  void _showChangePasswordSheet() {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
+        child: _ChangePasswordSheet(
+          userId: widget.userId,
+          email: widget.email,
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -80,10 +215,6 @@ class ProfilePage extends StatelessWidget {
             onPressed: () => Navigator.pop(context),
             icon: const Icon(Icons.home_outlined, color: Colors.white),
           ),
-          IconButton(
-            onPressed: () {},
-            icon: const Icon(Icons.dashboard_outlined, color: Colors.white),
-          ),
         ],
       ),
     );
@@ -107,33 +238,28 @@ class ProfilePage extends StatelessWidget {
         children: [
           Row(
             children: [
-              Container(
-                width: 64,
-                height: 64,
-                decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.25),
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(Icons.person, color: Colors.white, size: 36),
-              ),
+              _buildAvatar(),
               const SizedBox(width: 16),
-              const Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Juan Dela Cruz',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      widget.fullName.isNotEmpty ? widget.fullName : 'Resident',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                      ),
+                      overflow: TextOverflow.ellipsis,
                     ),
-                  ),
-                  SizedBox(height: 4),
-                  Text(
-                    'Resident Account',
-                    style: TextStyle(color: Colors.white70, fontSize: 13),
-                  ),
-                ],
+                    const SizedBox(height: 4),
+                    const Text(
+                      'Resident Account',
+                      style: TextStyle(color: Colors.white70, fontSize: 13),
+                    ),
+                  ],
+                ),
               ),
             ],
           ),
@@ -156,12 +282,12 @@ class ProfilePage extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF388E3C),
+                    color: _statusColor(widget.accountStatus),
                     borderRadius: BorderRadius.circular(20),
                   ),
-                  child: const Text(
-                    'Verified',
-                    style: TextStyle(
+                  child: Text(
+                    _statusLabel(widget.accountStatus),
+                    style: const TextStyle(
                       color: Colors.white,
                       fontSize: 12,
                       fontWeight: FontWeight.bold,
@@ -174,6 +300,107 @@ class ProfilePage extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  Widget _buildAvatar() {
+    return GestureDetector(
+      onTap: _isUploadingPhoto ? null : _changeProfilePhoto,
+      child: Stack(
+        children: [
+          Container(
+            width: 64,
+            height: 64,
+            decoration: BoxDecoration(
+              color: Colors.white.withOpacity(0.25),
+              shape: BoxShape.circle,
+              image: _avatarImage() != null
+                  ? DecorationImage(image: _avatarImage()!, fit: BoxFit.cover)
+                  : null,
+            ),
+            child: _avatarImage() == null
+                ? const Icon(Icons.person, color: Colors.white, size: 36)
+                : null,
+          ),
+          if (_isUploadingPhoto)
+            Container(
+              width: 64,
+              height: 64,
+              decoration: const BoxDecoration(
+                color: Colors.black45,
+                shape: BoxShape.circle,
+              ),
+              child: const Center(
+                child: SizedBox(
+                  width: 22,
+                  height: 22,
+                  child: CircularProgressIndicator(
+                      color: Colors.white, strokeWidth: 2.5),
+                ),
+              ),
+            ),
+          Positioned(
+            bottom: 0,
+            right: 0,
+            child: Container(
+              width: 22,
+              height: 22,
+              decoration: BoxDecoration(
+                color: Colors.white,
+                shape: BoxShape.circle,
+                border: Border.all(color: const Color(0xFFB71C1C), width: 1.5),
+              ),
+              child: const Icon(Icons.camera_alt, color: Color(0xFFB71C1C), size: 12),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  ImageProvider? _avatarImage() {
+    if (_localPreviewFile != null) return FileImage(_localPreviewFile!);
+    if (_profilePhotoUrl != null && _profilePhotoUrl!.isNotEmpty) {
+      return NetworkImage(_profilePhotoUrl!);
+    }
+    return null;
+  }
+
+  // Avoids showing "Barangay Barangay 1" when the stored value already
+  // includes the word "Barangay" (e.g. from the registration dropdown or
+  // manual admin entry). Only prepends it when it's genuinely missing.
+  String _formatBarangay(String barangay) {
+    final trimmed = barangay.trim();
+    if (trimmed.isEmpty) return '—';
+    final display = trimmed.toLowerCase().startsWith('barangay')
+        ? trimmed
+        : 'Barangay $trimmed';
+    return '$display, Lipa City';
+  }
+
+  Color _statusColor(String status) {
+    switch (status) {
+      case 'active':
+        return const Color(0xFF388E3C);
+      case 'pending':
+        return const Color(0xFFF9A825);
+      case 'rejected':
+        return const Color(0xFFB71C1C);
+      default:
+        return Colors.grey;
+    }
+  }
+
+  String _statusLabel(String status) {
+    switch (status) {
+      case 'active':
+        return 'Verified';
+      case 'pending':
+        return 'Pending Approval';
+      case 'rejected':
+        return 'Rejected';
+      default:
+        return status.isNotEmpty ? status : 'Unknown';
+    }
   }
 
   // ─── Personal Info ────────────────────────────────────────────────────────
@@ -201,7 +428,7 @@ class ProfilePage extends StatelessWidget {
             iconBg: const Color(0xFFE3F0FF),
             iconColor: const Color(0xFF1976D2),
             label: 'Email Address',
-            value: 'juan.delacruz@email.com',
+            value: widget.email.isNotEmpty ? widget.email : '—',
           ),
           const SizedBox(height: 10),
           _infoRow(
@@ -209,7 +436,7 @@ class ProfilePage extends StatelessWidget {
             iconBg: const Color(0xFFE8F5E9),
             iconColor: const Color(0xFF388E3C),
             label: 'Phone Number',
-            value: '+63 912 345 6789',
+            value: widget.phoneNumber.isNotEmpty ? widget.phoneNumber : '—',
           ),
           const SizedBox(height: 10),
           _infoRow(
@@ -217,7 +444,7 @@ class ProfilePage extends StatelessWidget {
             iconBg: const Color(0xFFF3E5F5),
             iconColor: const Color(0xFF7B1FA2),
             label: 'Barangay',
-            value: 'Barangay Poblacion, Lipa City',
+            value: _formatBarangay(widget.barangay),
           ),
         ],
       ),
@@ -249,27 +476,30 @@ class ProfilePage extends StatelessWidget {
             child: Icon(icon, color: iconColor, size: 18),
           ),
           const SizedBox(width: 12),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 11,
-                  color: iconColor,
-                  fontWeight: FontWeight.w500,
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: iconColor,
+                    fontWeight: FontWeight.w500,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                value,
-                style: const TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: Color(0xFF1A2B4A),
+                const SizedBox(height: 2),
+                Text(
+                  value,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFF1A2B4A),
+                  ),
+                  overflow: TextOverflow.ellipsis,
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ],
       ),
@@ -277,6 +507,9 @@ class ProfilePage extends StatelessWidget {
   }
 
   // ─── Settings ─────────────────────────────────────────────────────────────
+  // Trimmed down to only "Change Password" (email-OTP protected) and
+  // "About ResQ-Lipa" per request — Notifications / Privacy & Security /
+  // App Settings have been removed.
   Widget _buildSettingsCard(BuildContext context) {
     return Container(
       padding: const EdgeInsets.all(16),
@@ -296,12 +529,18 @@ class ProfilePage extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 8),
-          ..._settings.map((item) => _settingsRow(
-                icon: item['icon'] as IconData,
-                color: item['color'] as Color,
-                label: item['label'] as String,
-                onTap: () {},
-              )),
+          _settingsRow(
+            icon: Icons.lock_outline,
+            color: const Color(0xFF5B8DB8),
+            label: 'Change Password',
+            onTap: _showChangePasswordSheet,
+          ),
+          _settingsRow(
+            icon: Icons.info_outline,
+            color: const Color(0xFF7B1FA2),
+            label: 'About ResQ-Lipa',
+            onTap: () {},
+          ),
         ],
       ),
     );
@@ -488,6 +727,280 @@ class ProfilePage extends StatelessWidget {
             child: const Text('Sign Out'),
           ),
         ],
+      ),
+    );
+  }
+}
+
+// ─── Change Password sheet (email OTP verified) ──────────────────────────
+// Flow:
+//   1. User enters new password + confirmation.
+//   2. Tapping "Send OTP" calls UserService.sendPasswordChangeOtp, which
+//      emails a one-time code to the account's registered address.
+//   3. User enters that code and taps "Verify & Change Password".
+//   4. Only after the OTP is confirmed does UserService.verifyOtpAndChangePassword
+//      actually write the new password to the database.
+//
+// NOTE: UserService needs two new methods to back this (not shown here,
+// since user_service.dart wasn't provided):
+//
+//   static Future<void> sendPasswordChangeOtp({required int userId}) async { ... }
+//   static Future<void> verifyOtpAndChangePassword({
+//     required int userId,
+//     required String otp,
+//     required String newPassword,
+//   }) async { ... }
+//
+// Both should hit your backend, which should independently verify the OTP
+// server-side before touching the password column — never trust a
+// client-side "OTP looked right" check alone.
+class _ChangePasswordSheet extends StatefulWidget {
+  final int userId;
+  final String email;
+
+  const _ChangePasswordSheet({
+    required this.userId,
+    required this.email,
+  });
+
+  @override
+  State<_ChangePasswordSheet> createState() => _ChangePasswordSheetState();
+}
+
+class _ChangePasswordSheetState extends State<_ChangePasswordSheet> {
+  final _formKey = GlobalKey<FormState>();
+  final _newPasswordController = TextEditingController();
+  final _confirmPasswordController = TextEditingController();
+  final _otpController = TextEditingController();
+
+  bool _otpSent = false;
+  bool _isSendingOtp = false;
+  bool _isVerifying = false;
+  bool _obscureNew = true;
+  bool _obscureConfirm = true;
+  String? _errorText;
+
+  @override
+  void dispose() {
+    _newPasswordController.dispose();
+    _confirmPasswordController.dispose();
+    _otpController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _sendOtp() async {
+    // Validate the password fields before we even bother sending an OTP.
+    if (!_formKey.currentState!.validate()) return;
+
+    setState(() {
+      _isSendingOtp = true;
+      _errorText = null;
+    });
+
+    try {
+      await UserService.sendPasswordChangeOtp(userId: widget.userId);
+      if (!mounted) return;
+      setState(() => _otpSent = true);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('A verification code was sent to ${widget.email}.'),
+          backgroundColor: const Color(0xFF388E3C),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _errorText = 'Failed to send code: $e');
+    } finally {
+      if (mounted) setState(() => _isSendingOtp = false);
+    }
+  }
+
+  Future<void> _verifyAndChangePassword() async {
+    if (_otpController.text.trim().isEmpty) {
+      setState(() => _errorText = 'Please enter the code sent to your email.');
+      return;
+    }
+
+    setState(() {
+      _isVerifying = true;
+      _errorText = null;
+    });
+
+    try {
+      // The backend must verify the OTP itself before updating the
+      // password — this call only succeeds/updates the DB if the code
+      // checks out server-side.
+      await UserService.verifyOtpAndChangePassword(
+        userId: widget.userId,
+        otp: _otpController.text.trim(),
+        newPassword: _newPasswordController.text,
+      );
+      if (!mounted) return;
+      Navigator.pop(context);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Password changed successfully.'),
+          backgroundColor: Color(0xFF388E3C),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _errorText = 'Incorrect or expired code: $e');
+    } finally {
+      if (mounted) setState(() => _isVerifying = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+        child: Form(
+          key: _formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  margin: const EdgeInsets.only(bottom: 16),
+                  decoration: BoxDecoration(
+                    color: Colors.grey.shade300,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                ),
+              ),
+              Row(
+                children: const [
+                  Icon(Icons.lock_outline, color: Color(0xFFB71C1C)),
+                  SizedBox(width: 8),
+                  Text(
+                    'Change Password',
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Text(
+                _otpSent
+                    ? 'Enter the code sent to ${widget.email} to confirm.'
+                    : 'A verification code will be sent to ${widget.email} before this takes effect.',
+                style: const TextStyle(fontSize: 13, color: Colors.grey),
+              ),
+              const SizedBox(height: 20),
+
+              // New password
+              TextFormField(
+                controller: _newPasswordController,
+                obscureText: _obscureNew,
+                enabled: !_otpSent, // lock fields once OTP has been requested
+                decoration: InputDecoration(
+                  labelText: 'New Password',
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                  suffixIcon: IconButton(
+                    icon: Icon(_obscureNew ? Icons.visibility_off : Icons.visibility),
+                    onPressed: () => setState(() => _obscureNew = !_obscureNew),
+                  ),
+                ),
+                validator: (value) {
+                  if (value == null || value.length < 8) {
+                    return 'Password must be at least 8 characters.';
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: 14),
+
+              // Confirm password
+              TextFormField(
+                controller: _confirmPasswordController,
+                obscureText: _obscureConfirm,
+                enabled: !_otpSent,
+                decoration: InputDecoration(
+                  labelText: 'Confirm New Password',
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                  suffixIcon: IconButton(
+                    icon: Icon(_obscureConfirm ? Icons.visibility_off : Icons.visibility),
+                    onPressed: () => setState(() => _obscureConfirm = !_obscureConfirm),
+                  ),
+                ),
+                validator: (value) {
+                  if (value != _newPasswordController.text) {
+                    return 'Passwords do not match.';
+                  }
+                  return null;
+                },
+              ),
+
+              if (_otpSent) ...[
+                const SizedBox(height: 14),
+                TextFormField(
+                  controller: _otpController,
+                  keyboardType: TextInputType.number,
+                  maxLength: 6,
+                  decoration: InputDecoration(
+                    labelText: 'Verification Code',
+                    counterText: '',
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                  ),
+                ),
+              ],
+
+              if (_errorText != null) ...[
+                const SizedBox(height: 8),
+                Text(
+                  _errorText!,
+                  style: const TextStyle(color: Color(0xFFB71C1C), fontSize: 13),
+                ),
+              ],
+
+              const SizedBox(height: 20),
+
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton(
+                  onPressed: _isSendingOtp || _isVerifying
+                      ? null
+                      : (_otpSent ? _verifyAndChangePassword : _sendOtp),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFFB71C1C),
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  child: (_isSendingOtp || _isVerifying)
+                      ? const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(
+                            color: Colors.white,
+                            strokeWidth: 2.5,
+                          ),
+                        )
+                      : Text(
+                          _otpSent ? 'Verify & Change Password' : 'Send Verification Code',
+                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                        ),
+                ),
+              ),
+
+              if (_otpSent) ...[
+                const SizedBox(height: 8),
+                Center(
+                  child: TextButton(
+                    onPressed: _isSendingOtp ? null : _sendOtp,
+                    child: const Text('Resend Code'),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
       ),
     );
   }

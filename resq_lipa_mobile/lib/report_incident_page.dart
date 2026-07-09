@@ -29,14 +29,20 @@ const double _lipaCenterLng = 121.1631;
 class ReportIncidentPage extends StatefulWidget {
   final String? preSelectedCategory;
   // Pass logged-in user info from your auth state
+  final int? currentUserId;
   final String? currentUserName;
   final String? currentUserPhone;
+  final double? currentLatitude;
+  final double? currentLongitude;
 
   const ReportIncidentPage({
     super.key,
     this.preSelectedCategory,
+    this.currentUserId,
     this.currentUserName,
     this.currentUserPhone,
+     this.currentLatitude, 
+    this.currentLongitude,
   });
 
   @override
@@ -96,6 +102,50 @@ class _ReportIncidentPageState extends State<ReportIncidentPage> {
     if (widget.currentUserPhone != null) {
       _reporterContactController.text = widget.currentUserPhone!;
     }
+     if (widget.currentLatitude != null && widget.currentLongitude != null) {
+      _prefillGpsFromPassedCoordinates(
+        widget.currentLatitude!,
+        widget.currentLongitude!,
+      );
+    }
+  }
+
+   Future<void> _prefillGpsFromPassedCoordinates(double lat, double lng) async {
+    setState(() {
+      _gpsLatitude   = lat;
+      _gpsLongitude  = lng;
+      _gpsStatusText = 'Resolving address...';
+    });
+
+    String placeName;
+    try {
+      final placemarks = await placemarkFromCoordinates(lat, lng);
+      if (placemarks.isNotEmpty) {
+        final p = placemarks.first;
+        final parts = <String>[];
+        if (p.thoroughfare != null && p.thoroughfare!.isNotEmpty) parts.add(p.thoroughfare!);
+        if (p.subLocality != null && p.subLocality!.isNotEmpty) parts.add(p.subLocality!);
+        if (p.locality != null && p.locality!.isNotEmpty) parts.add(p.locality!);
+        if (p.administrativeArea != null &&
+            p.administrativeArea!.isNotEmpty &&
+            !parts.contains(p.administrativeArea)) {
+          parts.add(p.administrativeArea!);
+        }
+        placeName = parts.isNotEmpty
+            ? parts.join(', ')
+            : '${lat.toStringAsFixed(5)}, ${lng.toStringAsFixed(5)}';
+      } else {
+        placeName = '${lat.toStringAsFixed(5)}, ${lng.toStringAsFixed(5)}';
+      }
+    } catch (_) {
+      placeName = '${lat.toStringAsFixed(5)}, ${lng.toStringAsFixed(5)}';
+    }
+
+    if (!mounted) return;
+    setState(() {
+      _gpsPlaceName  = placeName;
+      _gpsStatusText = placeName;
+    });
   }
 
   @override
@@ -106,6 +156,7 @@ class _ReportIncidentPageState extends State<ReportIncidentPage> {
     _reporterContactController.dispose();
     super.dispose();
   }
+  
 
   // ─── GPS with reverse-geocoding ───────────────────────────────────────────
   Future<void> _fetchGpsLocation() async {
@@ -343,11 +394,16 @@ class _ReportIncidentPageState extends State<ReportIncidentPage> {
     _showSnackBar('Please pick a location on the map.');
     return;
   }
+  if (widget.currentUserId == null) {
+    _showSnackBar('Could not identify your account. Please log in again.');
+    return;
+  }
 
   setState(() => _isSubmitting = true);
 
   try {
     await IncidentReportService.submitReport(
+      userId:          widget.currentUserId!,
       category:        _selectedCategory!,
       description:     _descriptionController.text.trim(),
       locationMode:    _locationMode,
@@ -446,7 +502,10 @@ void _showFalseReportDialog() {
         title: const Text('Report Incident',
             style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
         actions: [
-          IconButton(onPressed: () {}, icon: const Icon(Icons.home_outlined)),
+          IconButton(
+            onPressed: () => Navigator.popUntil(context, (route) => route.isFirst),
+            icon: const Icon(Icons.home_outlined),
+          ),
           IconButton(onPressed: () {}, icon: const Icon(Icons.grid_view_outlined)),
         ],
       ),

@@ -15,3 +15,6 @@ Route::prefix('incident-reports')->group(function () {
 Route::post('/register/init',       [UserController::class, 'apiRegisterInit']);
 Route::post('/register/verify-otp', [UserController::class, 'apiVerifyOtp']);
 Route::post('/register/resend-otp', [UserController::class, 'apiResendOtp']);
+Route::post('/profile/password/send-otp',   [UserController::class, 'apiSendPasswordChangeOtp']);
+Route::post('/profile/password/verify-otp', [UserController::class, 'apiVerifyPasswordChangeOtp']);
+Route::post('/profile/photo', [UserController::class, 'apiUpdateProfilePhoto']);

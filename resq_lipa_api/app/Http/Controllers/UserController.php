@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Session;
+use Illuminate\Support\Facades\Storage;
 
 class UserController extends Controller
 {
@@ -261,13 +262,45 @@ class UserController extends Controller
         return response()->json([
             'message' => 'Login successful.',
             'user'    => [
-                'id'        => $user->id,
-                'full_name' => $user->full_name,
-                'email'     => $user->email,
-                'phone_number' => $user->phone_number,
-                'role'      => $user->role,
-                'barangay'  => $user->barangay,
+                'id'                => $user->id,
+                'full_name'         => $user->full_name,
+                'username'          => $user->username,
+                'email'             => $user->email,
+                'phone_number'      => $user->phone_number,
+                'role'              => $user->role,
+                'barangay'          => $user->barangay,
+                'account_status'    => $user->account_status,
+                // Full public URL to the photo (via the `storage` symlink),
+                // or null if the user hasn't set one yet.
+                'profile_photo_url' => $user->profile_photo_path
+                    ? asset('storage/' . $user->profile_photo_path)
+                    : null,
             ],
+        ]);
+    }
+
+    public function apiUpdateProfilePhoto(Request $request)
+    {
+        $request->validate([
+            'user_id' => 'required|integer|exists:users,id',
+            'photo'   => 'required|file|mimes:jpeg,jpg,png|max:10240',
+        ]);
+
+        $user = User::find($request->user_id);
+
+        // Delete the old photo file (if any) so storage doesn't accumulate
+        // orphaned images every time the user changes their picture.
+        if ($user->profile_photo_path) {
+            Storage::disk('public')->delete($user->profile_photo_path);
+        }
+
+        $path = $request->file('photo')->store('profile_photos', 'public');
+
+        $user->update(['profile_photo_path' => $path]);
+
+        return response()->json([
+            'message'           => 'Profile photo updated.',
+            'profile_photo_url' => asset('storage/' . $path),
         ]);
     }
 
@@ -531,4 +564,64 @@ class UserController extends Controller
 
         return null;
     }
+
+    public function apiSendPasswordChangeOtp(Request $request)
+{
+    $request->validate([
+        'user_id' => 'required|integer|exists:users,id',
+    ]);
+
+    $user = User::find($request->user_id);
+
+    $otp             = str_pad(random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+    $expiresAtCarbon = now()->addMinutes(5);
+
+    Cache::put("password_change:{$user->id}", [
+        'otp'            => $otp,
+        'otp_expires_at' => $expiresAtCarbon->toDateTimeString(),
+    ], $expiresAtCarbon);
+
+    Mail::to($user->email)->send(new OtpMail($otp, $user->full_name));
+
+    return response()->json(['message' => 'Verification code sent.']);
+}
+
+public function apiVerifyPasswordChangeOtp(Request $request)
+{
+    $request->validate([
+        'user_id'      => 'required|integer|exists:users,id',
+        'otp'          => 'required|string|size:6',
+        'new_password' => [
+            'required',
+            'string',
+            'min:8',
+            'regex:/^(?=.*[A-Za-z])(?=.*\d).+$/',
+        ],
+    ], [
+        'new_password.regex' => 'Password must be at least 8 characters and include both letters and numbers.',
+    ]);
+
+    $pending = Cache::get("password_change:{$request->user_id}");
+
+    if (! $pending) {
+        return response()->json(['message' => 'Verification code expired. Please request a new one.'], 422);
+    }
+
+    if ($pending['otp'] !== $request->otp) {
+        return response()->json(['message' => 'Invalid verification code.'], 422);
+    }
+
+    if (now()->isAfter($pending['otp_expires_at'])) {
+        Cache::forget("password_change:{$request->user_id}");
+
+        return response()->json(['message' => 'Verification code expired. Please request a new one.'], 422);
+    }
+
+    $user = User::find($request->user_id);
+    $user->update(['password' => Hash::make($request->new_password)]);
+
+    Cache::forget("password_change:{$request->user_id}");
+
+    return response()->json(['message' => 'Password updated successfully.']);
+}
 }

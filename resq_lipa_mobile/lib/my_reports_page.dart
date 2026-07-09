@@ -3,11 +3,10 @@ import 'report_detail_page.dart';
 import '../services/incident_report_service.dart';
 
 class MyReportsPage extends StatefulWidget {
-  // Pass this in once you have auth/session info wired up, so the API
-  // can filter to "my" reports. Leave null for now to fetch everything.
-  final String? reporterContact;
+  // Required so the API can filter down to just this user's own reports.
+  final int userId;
 
-  const MyReportsPage({super.key, this.reporterContact});
+  const MyReportsPage({super.key, required this.userId});
 
   @override
   State<MyReportsPage> createState() => _MyReportsPageState();
@@ -30,9 +29,15 @@ class _MyReportsPageState extends State<MyReportsPage> {
       _errorMessage = null;
     });
     try {
-      final reports = await IncidentReportService.getMyReports(
-        reporterContact: widget.reporterContact,
+      final reports = await IncidentReportService.fetchMyReports(
+        userId: widget.userId,
       );
+      // Newest first.
+      reports.sort((a, b) {
+        final aDate = DateTime.tryParse(_field(a, ['created_at', 'submitted_at'], '')) ?? DateTime.fromMillisecondsSinceEpoch(0);
+        final bDate = DateTime.tryParse(_field(b, ['created_at', 'submitted_at'], '')) ?? DateTime.fromMillisecondsSinceEpoch(0);
+        return bDate.compareTo(aDate);
+      });
       if (!mounted) return;
       setState(() => _reports = reports);
     } catch (e) {
@@ -58,20 +63,12 @@ class _MyReportsPageState extends State<MyReportsPage> {
   String _category(Map<String, dynamic> r) =>
       _field(r, ['category', 'type'], 'Incident');
 
-  String _statusLabel(Map<String, dynamic> r) {
+  String? _statusLabel(Map<String, dynamic> r) {
     final s = _field(r, ['status'], 'pending').toLowerCase();
     if (s.contains('progress') || s == 'responding') return 'In Progress';
     if (s.contains('resolve')) return 'Resolved';
     if (s.contains('reject') || s.contains('cancel')) return 'Rejected';
-    return 'Pending';
-  }
-
-  String _priorityLabel(Map<String, dynamic> r) {
-    final p = _field(r, ['priority'], 'normal').toLowerCase();
-    if (p.contains('high')) return 'High Priority';
-    if (p.contains('med')) return 'Medium Priority';
-    if (p.contains('low')) return 'Low Priority';
-    return 'Normal Priority';
+    return null; // pending — no badge
   }
 
   String _formatDate(Map<String, dynamic> r) {
@@ -94,17 +91,7 @@ class _MyReportsPageState extends State<MyReportsPage> {
       case 'In Progress': return const Color(0xFF1976D2);
       case 'Resolved':    return const Color(0xFF388E3C);
       case 'Rejected':    return const Color(0xFFB71C1C);
-      case 'Pending':     return const Color(0xFFF9A825);
       default:            return Colors.grey;
-    }
-  }
-
-  Color _priorityColor(String priority) {
-    switch (priority) {
-      case 'High Priority':   return const Color(0xFFB71C1C);
-      case 'Medium Priority': return const Color(0xFFF9A825);
-      case 'Low Priority':    return const Color(0xFF388E3C);
-      default:                return Colors.grey;
     }
   }
 
@@ -123,7 +110,10 @@ class _MyReportsPageState extends State<MyReportsPage> {
         title: const Text('My Reports',
             style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
         actions: [
-          IconButton(onPressed: () {}, icon: const Icon(Icons.home_outlined)),
+          IconButton(
+            onPressed: () => Navigator.popUntil(context, (route) => route.isFirst),
+            icon: const Icon(Icons.home_outlined),
+          ),
           IconButton(onPressed: _fetchReports, icon: const Icon(Icons.refresh)),
         ],
       ),
@@ -176,7 +166,6 @@ class _MyReportsPageState extends State<MyReportsPage> {
 
   Widget _buildReportCard(Map<String, dynamic> report) {
     final status = _statusLabel(report);
-    final priority = _priorityLabel(report);
 
     return GestureDetector(
       onTap: () {
@@ -205,19 +194,13 @@ class _MyReportsPageState extends State<MyReportsPage> {
                       style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: Color(0xFF1A2B4A)),
                       overflow: TextOverflow.ellipsis),
                 ),
-                _badge(status, _statusColor(status)),
+                if (status != null) _badge(status, _statusColor(status)),
               ],
             ),
             const SizedBox(height: 6),
             Text(_category(report), style: const TextStyle(fontSize: 13, color: Color(0xFF444444))),
             const SizedBox(height: 4),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Expanded(child: Text(_formatDate(report), style: const TextStyle(fontSize: 12, color: Colors.grey))),
-                _badge(priority, _priorityColor(priority), small: true),
-              ],
-            ),
+            Text(_formatDate(report), style: const TextStyle(fontSize: 12, color: Colors.grey)),
           ],
         ),
       ),

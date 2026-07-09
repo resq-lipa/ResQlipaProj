@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 class IncidentReport extends Model
 {
     protected $fillable = [
+        'user_id',
         'reference_number',
         'category', 'description', 'location_mode',
         'latitude', 'longitude', 'manual_location',

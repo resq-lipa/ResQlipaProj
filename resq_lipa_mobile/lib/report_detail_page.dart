@@ -22,20 +22,15 @@ class ReportDetailPage extends StatelessWidget {
   String get _reporterName => _field(['reporter_name'], 'Not provided');
   String get _reporterContact => _field(['reporter_contact'], 'Not provided');
 
-  String get _statusLabel {
+  // Returns null for a still-pending report so the UI can skip rendering a
+  // status badge entirely rather than showing a "Pending" label that's true
+  // of every report by default and adds no information.
+  String? get _statusLabel {
     final s = _field(['status'], 'pending').toLowerCase();
     if (s.contains('progress') || s == 'responding') return 'In Progress';
     if (s.contains('resolve')) return 'Resolved';
     if (s.contains('reject') || s.contains('cancel')) return 'Rejected';
-    return 'Pending';
-  }
-
-  String get _priorityLabel {
-    final p = _field(['priority'], 'normal').toLowerCase();
-    if (p.contains('high')) return 'High Priority';
-    if (p.contains('med')) return 'Medium Priority';
-    if (p.contains('low')) return 'Low Priority';
-    return 'Normal Priority';
+    return null; // pending — no badge
   }
 
   double? get _latitude {
@@ -81,17 +76,7 @@ class ReportDetailPage extends StatelessWidget {
       case 'In Progress': return const Color(0xFF1976D2);
       case 'Resolved':    return const Color(0xFF388E3C);
       case 'Rejected':    return const Color(0xFFB71C1C);
-      case 'Pending':     return const Color(0xFFF9A825);
       default:            return Colors.grey;
-    }
-  }
-
-  Color _priorityColor(String priority) {
-    switch (priority) {
-      case 'High Priority':   return const Color(0xFFB71C1C);
-      case 'Medium Priority': return const Color(0xFFF9A825);
-      case 'Low Priority':    return const Color(0xFF388E3C);
-      default:                return Colors.grey;
     }
   }
 
@@ -139,7 +124,10 @@ class ReportDetailPage extends StatelessWidget {
         ),
         title: const Text('Report Details', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
         actions: [
-          IconButton(onPressed: () {}, icon: const Icon(Icons.home_outlined)),
+          IconButton(
+            onPressed: () => Navigator.popUntil(context, (route) => route.isFirst),
+            icon: const Icon(Icons.home_outlined),
+          ),
         ],
       ),
       body: SingleChildScrollView(
@@ -186,15 +174,16 @@ class ReportDetailPage extends StatelessWidget {
                     style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold),
                     overflow: TextOverflow.ellipsis),
               ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                decoration: BoxDecoration(
-                  color: _statusColor(_statusLabel),
-                  borderRadius: BorderRadius.circular(20),
+              if (_statusLabel != null)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: _statusColor(_statusLabel!),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(_statusLabel!,
+                      style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold)),
                 ),
-                child: Text(_statusLabel,
-                    style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold)),
-              ),
             ],
           ),
           const SizedBox(height: 10),
@@ -203,15 +192,6 @@ class ReportDetailPage extends StatelessWidget {
               const Icon(Icons.category_outlined, color: Colors.white70, size: 15),
               const SizedBox(width: 4),
               Text(_category, style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600)),
-              const SizedBox(width: 12),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-                decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.18),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Text(_priorityLabel, style: const TextStyle(color: Colors.white, fontSize: 11)),
-              ),
             ],
           ),
           const SizedBox(height: 6),

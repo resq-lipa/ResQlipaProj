@@ -10,9 +10,15 @@ use Illuminate\Http\Request;
 class IncidentReportController extends Controller
 {
 
-      public function index(Request $request)
+    public function index(Request $request)
     {
         $query = IncidentReport::query()->latest();
+
+        // Restrict to the requesting user's own reports so residents can't
+        // see each other's incident reports on the Home / My Reports screens.
+        if ($request->filled('user_id')) {
+            $query->where('user_id', $request->query('user_id'));
+        }
 
         if ($request->filled('reporter_contact')) {
             $query->where('reporter_contact', $request->query('reporter_contact'));
@@ -43,6 +49,7 @@ class IncidentReportController extends Controller
     public function store(Request $request)
     {
         $validated = $request->validate([
+            'user_id'          => 'required|integer|exists:users,id',
             'category'         => 'required|string',
             'description'      => 'required|string|min:5',
             'location_mode'    => 'required|in:GPS,Manual',
@@ -84,6 +91,7 @@ class IncidentReportController extends Controller
             : $validated['category'];
 
         $report = IncidentReport::create([
+            'user_id'          => $validated['user_id'],
             'category'         => $finalCategory,
             'description'      => $validated['description'],
             'location_mode'    => $validated['location_mode'],

@@ -1,53 +1,62 @@
 import 'package:flutter/material.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:geocoding/geocoding.dart';
 import 'report_incident_page.dart';
 import 'my_reports_page.dart';
 import 'report_detail_page.dart';
 import 'profile_page.dart';
+import '../services/incident_report_service.dart';
 
 class HomePage extends StatefulWidget {
+  final int currentUserId;
   final String currentUserName;
+  final String currentUserUsername;
+  final String currentUserEmail;
   final String currentUserPhone;
+  final String currentUserBarangay;
+  final String currentAccountStatus;
+  final String? currentProfilePhotoUrl;
 
   const HomePage({
     super.key,
+    this.currentUserId = 0,
     this.currentUserName = '',
+    this.currentUserUsername = '',
+    this.currentUserEmail = '',
     this.currentUserPhone = '',
+    this.currentUserBarangay = '',
+    this.currentAccountStatus = '',
+    this.currentProfilePhotoUrl,
   });
 
   @override
   State<HomePage> createState() => _HomePageState();
 }
 
+// Tracks why we're (not) showing a live location, so the UI can render the
+// right message/action for each case instead of just failing silently.
+enum _LocationStatus {
+  loading,
+  granted,
+  serviceDisabled,
+  permissionDenied,
+  permissionDeniedForever,
+  error,
+}
+
 class _HomePageState extends State<HomePage> {
   // --- State ---
   bool _isLoadingReports = false;
-  String _currentLocation = 'Barangay Balete, Lipa City';
   String _accountType = 'Resident';
 
-  // Dummy reports — replace with API response model
-  List<Map<String, dynamic>> _myReports = [
-    {
-      'type': 'Fire',
-      'code': 'RQL-2026-0547',
-      'barangay': 'Balete',
-      'time': '10 mins ago',
-      'status': 'Responding',
-    },
-    {
-      'type': 'Accident',
-      'code': 'RQL-2026-0523',
-      'barangay': 'Poblacion',
-      'time': '1 hour ago',
-      'status': 'Resolved',
-    },
-    {
-      'type': 'Medical',
-      'code': 'RQL-2026-0498',
-      'barangay': 'Tambo',
-      'time': '2 hours ago',
-      'status': 'Pending',
-    },
-  ];
+  late String? _profilePhotoUrl;
+
+  List<Map<String, dynamic>> _myReports = [];
+
+  // --- Live location state ---
+  _LocationStatus _locationStatus = _LocationStatus.loading;
+  String? _resolvedAddress; // human-readable address from reverse geocoding
+  Position? _currentPosition;
 
   // --- Emergency categories config ---
   final List<Map<String, dynamic>> _categories = [
@@ -59,26 +68,76 @@ class _HomePageState extends State<HomePage> {
     {'label': 'Disaster', 'icon': Icons.thunderstorm, 'color': Color(0xFF1976D2), 'incidentLabel': 'Natural Disaster'},
   ];
 
-  // --- Status badge color ---
+  // --- Barangay text fallback (used only while we don't yet have a GPS fix) ---
+  String _formatBarangay(String barangay) {
+    final trimmed = barangay.trim();
+    if (trimmed.isEmpty) return 'Location not set';
+    final display = trimmed.toLowerCase().startsWith('barangay')
+        ? trimmed
+        : 'Barangay $trimmed';
+    return '$display, Lipa City';
+  }
+
   Color _statusColor(String status) {
     switch (status) {
       case 'Responding':
         return const Color(0xFF1976D2);
       case 'Resolved':
         return const Color(0xFF388E3C);
-      case 'Pending':
-        return const Color(0xFFF9A825);
+      case 'Rejected':
+        return const Color(0xFFB71C1C);
       default:
         return Colors.grey;
     }
   }
 
-  // --- Fetch reports from API (wire up later) ---
+  // ── Report field helpers ────────────────────────────────────────────────
+  String _reportField(Map<String, dynamic> report, List<String> keys, [String fallback = '—']) {
+    for (final k in keys) {
+      final v = report[k];
+      if (v != null && v.toString().trim().isNotEmpty) return v.toString();
+    }
+    return fallback;
+  }
+
+  // Returns null for a still-pending report so the preview list can skip
+  // the status badge rather than showing "Pending" for every fresh report.
+  String? _statusLabel(String raw) {
+    final s = raw.toLowerCase();
+    if (s.contains('resolve')) return 'Resolved';
+    if (s.contains('progress') || s.contains('respond')) return 'Responding';
+    if (s.contains('reject') || s.contains('cancel')) return 'Rejected';
+    return null; // pending — no badge
+  }
+
+  String _timeAgo(String rawDate) {
+    if (rawDate.isEmpty) return '';
+    final dt = DateTime.tryParse(rawDate)?.toLocal();
+    if (dt == null) return rawDate;
+    final diff = DateTime.now().difference(dt);
+    if (diff.inMinutes < 1) return 'Just now';
+    if (diff.inMinutes < 60) return '${diff.inMinutes} min${diff.inMinutes == 1 ? '' : 's'} ago';
+    if (diff.inHours < 24) return '${diff.inHours} hour${diff.inHours == 1 ? '' : 's'} ago';
+    if (diff.inDays < 7) return '${diff.inDays} day${diff.inDays == 1 ? '' : 's'} ago';
+    return '${dt.month}/${dt.day}/${dt.year}';
+  }
+
+  DateTime _reportDate(Map<String, dynamic> report) {
+    final raw = _reportField(report, ['created_at', 'submitted_at'], '');
+    return DateTime.tryParse(raw) ?? DateTime.fromMillisecondsSinceEpoch(0);
+  }
+
+  // --- Fetch reports from API ---
   Future<void> _fetchReports() async {
     setState(() => _isLoadingReports = true);
     try {
-      // TODO: Replace with actual API call
-      await Future.delayed(const Duration(seconds: 1));
+      final reports = await IncidentReportService.fetchMyReports(
+        userId: widget.currentUserId,
+      );
+      reports.sort((a, b) => _reportDate(b).compareTo(_reportDate(a)));
+      if (mounted) {
+        setState(() => _myReports = reports.take(3).toList());
+      }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -90,10 +149,79 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
+  // ─── Live location ─────────────────────────────────────────────────────
+  // Full permission dance: checks the OS location toggle first, then the
+  // app-level permission, requesting it if it hasn't been decided yet.
+  // Every branch ends in a distinct _LocationStatus so the card can show
+  // exactly what's going on instead of a generic failure.
+  Future<void> _initLocation() async {
+    setState(() => _locationStatus = _LocationStatus.loading);
+
+    final serviceEnabled = await Geolocator.isLocationServiceEnabled();
+    if (!serviceEnabled) {
+      if (mounted) setState(() => _locationStatus = _LocationStatus.serviceDisabled);
+      return;
+    }
+
+    LocationPermission permission = await Geolocator.checkPermission();
+    if (permission == LocationPermission.denied) {
+      permission = await Geolocator.requestPermission();
+    }
+
+    if (permission == LocationPermission.denied) {
+      if (mounted) setState(() => _locationStatus = _LocationStatus.permissionDenied);
+      return;
+    }
+
+    if (permission == LocationPermission.deniedForever) {
+      if (mounted) setState(() => _locationStatus = _LocationStatus.permissionDeniedForever);
+      return;
+    }
+
+    // whileInUse or always — we're good to fetch a fix.
+    try {
+      final position = await Geolocator.getCurrentPosition(
+        desiredAccuracy: LocationAccuracy.high,
+      );
+
+      String? address;
+      try {
+        final placemarks = await placemarkFromCoordinates(
+          position.latitude,
+          position.longitude,
+        );
+        if (placemarks.isNotEmpty) {
+          final p = placemarks.first;
+          // Prefer subLocality (barangay-level) then locality (city).
+          final parts = [
+            if ((p.subLocality ?? '').isNotEmpty) p.subLocality,
+            if ((p.locality ?? '').isNotEmpty) p.locality,
+          ];
+          if (parts.isNotEmpty) address = parts.join(', ');
+        }
+      } catch (_) {
+        // Reverse geocoding failed (e.g. offline) — we still have raw
+        // coordinates, so fall back to those rather than losing the fix.
+      }
+
+      if (!mounted) return;
+      setState(() {
+        _currentPosition = position;
+        _resolvedAddress = address ??
+            '${position.latitude.toStringAsFixed(5)}, ${position.longitude.toStringAsFixed(5)}';
+        _locationStatus = _LocationStatus.granted;
+      });
+    } catch (e) {
+      if (mounted) setState(() => _locationStatus = _LocationStatus.error);
+    }
+  }
+
   @override
   void initState() {
     super.initState();
+    _profilePhotoUrl = widget.currentProfilePhotoUrl;
     _fetchReports();
+    _initLocation();
   }
 
   @override
@@ -112,7 +240,7 @@ class _HomePageState extends State<HomePage> {
                   children: [
                     _buildInfoCards(),
                     const SizedBox(height: 16),
-                    _buildReportEmergencyButton(),
+                    _buildQuickActions(),
                     const SizedBox(height: 20),
                     _buildEmergencyCategories(),
                     const SizedBox(height: 20),
@@ -137,47 +265,40 @@ class _HomePageState extends State<HomePage> {
       child: Row(
         children: [
           const Icon(Icons.health_and_safety, color: Colors.white, size: 28),
-          const Spacer(),
-          // Notification button
-          IconButton(
-            onPressed: () {
-              // TODO: Navigator.push to NotificationsPage
-            },
-            icon: Stack(
-              clipBehavior: Clip.none,
-              children: [
-                const Icon(Icons.notifications_outlined, color: Colors.white, size: 26),
-                Positioned(
-                  top: -2,
-                  right: -2,
-                  child: Container(
-                    width: 10,
-                    height: 10,
-                    decoration: const BoxDecoration(
-                      color: Colors.orange,
-                      shape: BoxShape.circle,
-                    ),
-                  ),
-                ),
-              ],
+          const SizedBox(width: 8),
+          const Text(
+            'Res-Q Lipa',
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: 18,
+              fontWeight: FontWeight.bold,
+              letterSpacing: 0.3,
             ),
           ),
-          // ✅ Profile button — now navigates to ProfilePage
+          const Spacer(),
+         
           IconButton(
             onPressed: () {
               Navigator.push(
                 context,
-                MaterialPageRoute(builder: (context) => const ProfilePage()),
+                MaterialPageRoute(
+                  builder: (context) => ProfilePage(
+                    userId:            widget.currentUserId,
+                    fullName:          widget.currentUserName,
+                    username:          widget.currentUserUsername,
+                    email:             widget.currentUserEmail,
+                    phoneNumber:       widget.currentUserPhone,
+                    barangay:          widget.currentUserBarangay,
+                    accountStatus:     widget.currentAccountStatus,
+                    profilePhotoUrl:   _profilePhotoUrl,
+                    onPhotoUpdated: (newUrl) {
+                      setState(() => _profilePhotoUrl = newUrl);
+                    },
+                  ),
+                ),
               );
             },
             icon: const Icon(Icons.person_outline, color: Colors.white, size: 26),
-          ),
-          // Location button
-          IconButton(
-            onPressed: () {
-              // TODO: Show location picker or map
-            },
-            icon: const Icon(Icons.location_on_outlined, color: Colors.white, size: 26),
           ),
         ],
       ),
@@ -188,11 +309,7 @@ class _HomePageState extends State<HomePage> {
   Widget _buildInfoCards() {
     return Column(
       children: [
-        _infoCard(
-          icon: Icons.location_on_outlined,
-          label: 'Current Location',
-          value: _currentLocation,
-        ),
+        _buildLocationCard(),
         const SizedBox(height: 10),
         _infoCard(
           icon: Icons.shield_outlined,
@@ -203,10 +320,162 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
+  // Renders a different message/action for each _LocationStatus so the
+  // person always understands why (or whether) their live location is
+  // showing, instead of it just quietly falling back to profile data.
+  Widget _buildLocationCard() {
+    switch (_locationStatus) {
+      case _LocationStatus.loading:
+        return _locationStatusCard(
+          icon: Icons.location_searching,
+          title: 'Current Location',
+          message: 'Detecting your location…',
+          showSpinner: true,
+        );
+
+      case _LocationStatus.granted:
+        return _infoCard(
+          icon: Icons.location_on,
+          label: 'Current Location',
+          value: _resolvedAddress ?? _formatBarangay(widget.currentUserBarangay),
+          trailing: IconButton(
+            onPressed: _initLocation,
+            icon: const Icon(Icons.refresh, color: Colors.white70, size: 18),
+            tooltip: 'Refresh location',
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(),
+          ),
+        );
+
+      case _LocationStatus.serviceDisabled:
+        return _locationStatusCard(
+          icon: Icons.location_off,
+          title: 'Location Services Off',
+          message: 'Turn on location services so responders can find you faster.',
+          actionLabel: 'Turn On',
+          onAction: () async {
+            await Geolocator.openLocationSettings();
+            _initLocation();
+          },
+        );
+
+      case _LocationStatus.permissionDenied:
+        return _locationStatusCard(
+          icon: Icons.location_off,
+          title: 'Location Access Needed',
+          message:
+              'SIGABA uses your location to auto-fill your barangay for faster, more accurate emergency reports.',
+          actionLabel: 'Allow Access',
+          onAction: _initLocation,
+        );
+
+      case _LocationStatus.permissionDeniedForever:
+        return _locationStatusCard(
+          icon: Icons.location_off,
+          title: 'Location Access Blocked',
+          message:
+              'You previously denied location access. Enable it in Settings to show your real-time location.',
+          actionLabel: 'Open Settings',
+          onAction: () async {
+            await Geolocator.openAppSettings();
+          },
+        );
+
+      case _LocationStatus.error:
+        return _locationStatusCard(
+          icon: Icons.error_outline,
+          title: 'Location Unavailable',
+          message: 'We couldn\'t get a location fix. Showing your saved barangay instead.',
+          actionLabel: 'Retry',
+          onAction: _initLocation,
+          fallbackValue: _formatBarangay(widget.currentUserBarangay),
+        );
+    }
+  }
+
+  // Shared layout for the non-"granted" location states: an explanatory
+  // message plus an optional action button (enable/retry/open settings).
+  Widget _locationStatusCard({
+    required IconData icon,
+    required String title,
+    required String message,
+    bool showSpinner = false,
+    String? actionLabel,
+    VoidCallback? onAction,
+    String? fallbackValue,
+  }) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      decoration: BoxDecoration(
+        color: const Color(0xFFB71C1C).withOpacity(0.85),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, color: Colors.white70, size: 18),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title,
+                    style: const TextStyle(
+                        color: Colors.white70, fontSize: 11, fontWeight: FontWeight.w500)),
+                const SizedBox(height: 2),
+                if (showSpinner)
+                  const Padding(
+                    padding: EdgeInsets.only(top: 4),
+                    child: SizedBox(
+                      width: 14,
+                      height: 14,
+                      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                    ),
+                  )
+                else ...[
+                  Text(
+                    fallbackValue ?? message,
+                    style: const TextStyle(color: Colors.white, fontSize: 13),
+                  ),
+                  if (fallbackValue != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: Text(message,
+                          style: const TextStyle(color: Colors.white70, fontSize: 11)),
+                    ),
+                ],
+                if (actionLabel != null && onAction != null) ...[
+                  const SizedBox(height: 8),
+                  GestureDetector(
+                    onTap: onAction,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Text(
+                        actionLabel,
+                        style: const TextStyle(
+                            color: Color(0xFFB71C1C), fontSize: 12, fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _infoCard({
     required IconData icon,
     required String label,
     required String value,
+    Widget? trailing,
   }) {
     return Container(
       width: double.infinity,
@@ -219,18 +488,21 @@ class _HomePageState extends State<HomePage> {
         children: [
           Icon(icon, color: Colors.white70, size: 18),
           const SizedBox(width: 8),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(label,
-                  style: const TextStyle(
-                      color: Colors.white70, fontSize: 11, fontWeight: FontWeight.w500)),
-              const SizedBox(height: 2),
-              Text(value,
-                  style: const TextStyle(
-                      color: Colors.white, fontSize: 14, fontWeight: FontWeight.bold)),
-            ],
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(label,
+                    style: const TextStyle(
+                        color: Colors.white70, fontSize: 11, fontWeight: FontWeight.w500)),
+                const SizedBox(height: 2),
+                Text(value,
+                    style: const TextStyle(
+                        color: Colors.white, fontSize: 14, fontWeight: FontWeight.bold)),
+              ],
+            ),
           ),
+          if (trailing != null) trailing,
         ],
       ),
     );
@@ -247,11 +519,16 @@ class _HomePageState extends State<HomePage> {
           context,
           MaterialPageRoute(
             builder: (context) => ReportIncidentPage(
-              currentUserName:  widget.currentUserName,   // ← add this
-              currentUserPhone: widget.currentUserPhone,  // ← add this
+              currentUserId:    widget.currentUserId,
+              currentUserName:  widget.currentUserName,
+              currentUserPhone: widget.currentUserPhone,
+              // Pass the live GPS fix through so the report page can
+              // pre-fill precise coordinates when we have them.
+              currentLatitude:  _currentPosition?.latitude,
+              currentLongitude: _currentPosition?.longitude,
             ),
           ),
-        );
+        ).then((_) => _fetchReports());
       },
       icon: const Icon(Icons.error_outline, size: 24),
       label: const Text(
@@ -283,7 +560,6 @@ class _HomePageState extends State<HomePage> {
           const Text('Emergency Categories',
               style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Color(0xFF1A2B4A))),
           const SizedBox(height: 16),
-          // ✅ FIX: Use Wrap instead of GridView to avoid clipping/tap issues
           Wrap(
             spacing: 8,
             runSpacing: 16,
@@ -298,11 +574,14 @@ class _HomePageState extends State<HomePage> {
                     MaterialPageRoute(
                       builder: (context) => ReportIncidentPage(
                         preSelectedCategory: cat['incidentLabel'] as String,
-                        currentUserName:     widget.currentUserName,   // ← add this
-                        currentUserPhone:    widget.currentUserPhone,  // ← add this
+                        currentUserId:       widget.currentUserId,
+                        currentUserName:     widget.currentUserName,
+                        currentUserPhone:    widget.currentUserPhone,
+                        currentLatitude:     _currentPosition?.latitude,
+                        currentLongitude:    _currentPosition?.longitude,
                       ),
                     ),
-                  );
+                  ).then((_) => _fetchReports());
                 },
                   borderRadius: BorderRadius.circular(12),
                   child: Padding(
@@ -359,8 +638,8 @@ class _HomePageState extends State<HomePage> {
                 onTap: () {
                   Navigator.push(
                     context,
-                    MaterialPageRoute(builder: (context) => const MyReportsPage()),
-                  );
+                    MaterialPageRoute(builder: (context) => MyReportsPage(userId: widget.currentUserId)),
+                  ).then((_) => _fetchReports());
                 },
                 child: const Text('View All',
                     style: TextStyle(
@@ -391,27 +670,20 @@ class _HomePageState extends State<HomePage> {
               separatorBuilder: (_, __) => const Divider(height: 1),
               itemBuilder: (context, index) {
                 final report = _myReports[index];
+
+                final code      = _reportField(report, ['reference_number', 'report_code', 'code', 'id']);
+                final type      = _reportField(report, ['category', 'type'], 'Incident');
+                final location  = _reportField(report, ['barangay', 'manual_location', 'location_name'], 'Location unavailable');
+                final rawStatus = _reportField(report, ['status'], 'pending');
+                final status    = _statusLabel(rawStatus); // null when still pending
+                final timeText  = _timeAgo(_reportField(report, ['created_at', 'submitted_at'], ''));
+
                 return GestureDetector(
                   onTap: () {
                     Navigator.push(
                       context,
                       MaterialPageRoute(
-                        builder: (context) => ReportDetailPage(report: {
-                          'code': report['code'],
-                          'type': report['type'],
-                          'barangay': 'Barangay ${report['barangay']}, Lipa City',
-                          'datetime': report['time'],
-                          'status': report['status'],
-                          'priority': 'High Priority',
-                          'timeline': [
-                            {'label': 'Report Submitted', 'time': report['time'], 'done': true, 'icon': Icons.check_circle},
-                            {'label': 'AI Classification Complete', 'time': 'Processing...', 'done': true, 'icon': Icons.check_circle},
-                            {'label': 'Status Updated', 'time': 'Updated', 'done': true, 'icon': Icons.check_circle},
-                            {'label': 'Team En Route', 'time': 'En Route', 'done': report['status'] != 'Pending', 'icon': Icons.people},
-                            {'label': 'Team Arrived', 'time': 'Pending', 'done': report['status'] == 'Resolved', 'icon': Icons.location_on},
-                            {'label': 'Incident Resolved', 'time': report['status'] == 'Resolved' ? 'Resolved' : 'Pending', 'done': report['status'] == 'Resolved', 'icon': Icons.check_circle_outline},
-                          ],
-                        }),
+                        builder: (context) => ReportDetailPage(report: report),
                       ),
                     );
                   },
@@ -424,7 +696,7 @@ class _HomePageState extends State<HomePage> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(report['type'],
+                              Text(type,
                                   style: const TextStyle(
                                       fontWeight: FontWeight.bold,
                                       fontSize: 14,
@@ -432,42 +704,46 @@ class _HomePageState extends State<HomePage> {
                               const SizedBox(height: 4),
                               Row(
                                 children: [
-                                  Text(report['code'],
+                                  Text(code,
                                       style: const TextStyle(
                                           fontSize: 12, color: Colors.grey)),
                                   const SizedBox(width: 6),
                                   const Icon(Icons.location_on_outlined,
                                       size: 12, color: Colors.grey),
                                   const SizedBox(width: 2),
-                                  Text(report['barangay'],
-                                      style: const TextStyle(
-                                          fontSize: 12, color: Colors.grey)),
+                                  Expanded(
+                                    child: Text(location,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                            fontSize: 12, color: Colors.grey)),
+                                  ),
                                 ],
                               ),
                               const SizedBox(height: 2),
-                              Text(report['time'],
+                              Text(timeText,
                                   style: const TextStyle(fontSize: 11, color: Colors.grey)),
                             ],
                           ),
                         ),
-                        Container(
-                          padding:
-                              const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: _statusColor(report['status']).withOpacity(0.12),
-                            borderRadius: BorderRadius.circular(20),
-                            border: Border.all(
-                                color: _statusColor(report['status']).withOpacity(0.4)),
-                          ),
-                          child: Text(
-                            report['status'],
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                              color: _statusColor(report['status']),
+                        if (status != null)
+                          Container(
+                            padding:
+                                const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: _statusColor(status).withOpacity(0.12),
+                              borderRadius: BorderRadius.circular(20),
+                              border: Border.all(
+                                  color: _statusColor(status).withOpacity(0.4)),
+                            ),
+                            child: Text(
+                              status,
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: _statusColor(status),
+                              ),
                             ),
                           ),
-                        ),
                       ],
                     ),
                   ),
@@ -479,28 +755,29 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  // ─── Bottom Bar ───────────────────────────────────────────────────────────
-  Widget _buildBottomBar() {
+  // ─── Quick Actions (moved up from the old bottom bar) ─────────────────────
+  Widget _buildQuickActions() {
     return Container(
-      decoration: const BoxDecoration(
+      padding: const EdgeInsets.symmetric(vertical: 14),
+      decoration: BoxDecoration(
         color: Colors.white,
-        border: Border(top: BorderSide(color: Color(0xFFE0E0E0))),
+        borderRadius: BorderRadius.circular(16),
       ),
-      padding: const EdgeInsets.symmetric(vertical: 10),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceEvenly,
         children: [
           _bottomBarItem(
             icon: Icons.description_outlined,
             label: 'My Reports',
-            sublabel: 'Track status',
+            sublabel: 'Track reports',
             onTap: () {
               Navigator.push(
                 context,
-                MaterialPageRoute(builder: (context) => const MyReportsPage()),
-              );
+                MaterialPageRoute(builder: (context) => MyReportsPage(userId: widget.currentUserId)),
+              ).then((_) => _fetchReports());
             },
           ),
+          Container(width: 1, height: 40, color: const Color(0xFFE0E0E0)),
           _bottomBarItem(
             icon: Icons.phone_outlined,
             label: 'Hotlines',
@@ -512,6 +789,18 @@ class _HomePageState extends State<HomePage> {
           ),
         ],
       ),
+    );
+  }
+
+  // ─── Bottom Bar — now holds the Report Emergency button ───────────────────
+  Widget _buildBottomBar() {
+    return Container(
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        border: Border(top: BorderSide(color: Color(0xFFE0E0E0))),
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      child: _buildReportEmergencyButton(),
     );
   }
 

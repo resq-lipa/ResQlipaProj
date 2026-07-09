@@ -13,8 +13,8 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Facades\Log;
-use Throwable;
 use Illuminate\Support\Facades\Storage;
+use Throwable;
 
 class UserController extends Controller
 {
@@ -39,7 +39,7 @@ class UserController extends Controller
         }
 
         if ($user->account_status !== 'active') {
-            return back()->withErrors(['login' => 'Your account is inactive. Contact admin.']);
+            return back()->withErrors(['login' => 'Your account is inactive or suspended. Contact admin.']); //will add separate condition for suspended accounts if needed
         }
 
         if (! in_array($user->role, ['admin', 'official'])) {
@@ -72,7 +72,6 @@ class UserController extends Controller
 
         $user = User::where('email', $request->email)->first();
 
-        // Don't reveal whether the email exists.
         if (! $user) {
             return back()->with(
                 'error',
@@ -113,7 +112,6 @@ class UserController extends Controller
                     'We were unable to send the reset code right now. Please check your internet connection or try again in a few minutes.'
                 );
         }
-
         return redirect('/forgot-password/verify')
             ->with('success', 'A reset code has been sent to your email.');
     }
@@ -171,7 +169,6 @@ class UserController extends Controller
         }
 
         try {
-
             $user->update(['password' => Hash::make($request->password)]);
 
             Cache::forget("password_reset:{$email}");
@@ -181,13 +178,9 @@ class UserController extends Controller
 
             return redirect('/login')
                 ->with('success', 'Password reset successfully. Please sign in.');
-
         } catch (\Exception $e) {
-
             Log::error('Password reset failed: ' . $e->getMessage());
-
             return back()->with('error', 'Something went wrong while resetting your password. Please try again.');
-
         }
     }
 
@@ -218,7 +211,7 @@ class UserController extends Controller
         return view('modules.users', compact('users'));
     }
 
-    public function store(Request $request)
+    public function store(Request $request) //Add new user
     {
         $request->validate([
             'full_name' => 'required',
@@ -245,14 +238,14 @@ class UserController extends Controller
             'phone_number'   => $request->phone_number,
             'barangay'       => $request->barangay,
             'role'           => $request->role,
-            'account_status' => $request->account_status,
+            'account_status' => 'active', // New users are active by default
             'password'       => Hash::make($request->password),
         ]);
 
         return redirect('/users')->with('success', 'User created successfully.');
     }
 
-    public function update(Request $request, User $user)
+    public function update(Request $request, User $user) //Update user details
     {
         $request->validate([
             'full_name' => 'required',
@@ -271,7 +264,6 @@ class UserController extends Controller
             'phone_number'   => $request->phone_number,
             'barangay'       => $request->barangay,
             'role'           => $roleLocked ? $user->role : $request->role,
-            'account_status' => $request->account_status,
         ];
 
         if ($request->filled('password')) {
@@ -296,11 +288,10 @@ class UserController extends Controller
             Session::put('user_name', $user->full_name);
             Session::put('user_role', $user->role);
         }
-
         return redirect('/users')->with('success', 'User updated successfully.');
     }
 
-    public function updateStatus(Request $request, User $user)
+    public function updateStatus(Request $request, User $user) //Update user account status
     {
         $request->validate([
             'account_status' => 'required|in:active,inactive,suspended',
@@ -319,7 +310,7 @@ class UserController extends Controller
         return redirect('/users')->with('success', 'Account status updated.');
     }
 
-    public function destroy(User $user)
+    public function destroy(User $user) //Delete user account
     {
         if ($user->id === Session::get('user_id')) {
             return redirect('/users')->with('error', 'You cannot delete your own account.');
@@ -333,7 +324,7 @@ class UserController extends Controller
         return redirect('/users')->with('success', 'User deleted.');
     }
 
-    public function apiLogin(Request $request)
+    public function apiLogin(Request $request) //Mobile app login endpoint
     {
         $request->validate([
             'email'    => 'required|email',
@@ -347,7 +338,7 @@ class UserController extends Controller
         }
 
         if ($user->account_status !== 'active') {
-            return response()->json(['message' => 'Your account is inactive. Contact admin.'], 403);
+            return response()->json(['message' => 'Your account is inactive or suspended. Contact admin.'], 403);
         }
 
         return response()->json([
@@ -370,7 +361,7 @@ class UserController extends Controller
         ]);
     }
 
-    public function apiUpdateProfilePhoto(Request $request)
+    public function apiUpdateProfilePhoto(Request $request) //Mobile app endpoint to update the user's profile photo
     {
         $request->validate([
             'user_id' => 'required|integer|exists:users,id',
@@ -395,7 +386,7 @@ class UserController extends Controller
         ]);
     }
 
-    public function apiRegister(Request $request)
+    public function apiRegister(Request $request) //Mobile app endpoint to register a new user (without OTP verification)
     {
         $request->validate([
             'full_name'    => 'required|string|max:255',
@@ -502,11 +493,10 @@ class UserController extends Controller
                 'message' => 'Unable to send the verification email. Please try again later.'
             ], 500);
         }
-
         return response()->json(['message' => 'OTP sent to your email.', 'user_id' => $token,], 201);
     }
 
-    public function apiVerifyOtp(Request $request)
+    public function apiVerifyOtp(Request $request) //Mobile app endpoint to verify the OTP and finalize registration
     {
         $request->validate([
             'user_id' => 'required|integer',
@@ -566,7 +556,7 @@ class UserController extends Controller
         ]);
     }
 
-    public function apiResendOtp(Request $request)
+    public function apiResendOtp(Request $request) //Mobile app endpoint to resend the OTP for pending registration
     {
         $request->validate(['user_id' => 'required|integer']);
 
@@ -604,7 +594,7 @@ class UserController extends Controller
         return response()->json(['message' => 'OTP resent.']);
     }
 
-    public function approveUser(User $user)
+    public function approveUser(User $user) //Admin endpoint to approve a pending user account
     {
         $user->update(['account_status' => 'active']);
 
@@ -625,11 +615,10 @@ class UserController extends Controller
                 'User was approved, but the notification email could not be sent.'
             );
         }
-
         return redirect('/users')->with('success', 'User approved and notified by email.');
     }
 
-    public function approveResident(User $user)
+    public function approveResident(User $user) //Admin endpoint to approve a pending resident account
     {
         if ($user->account_status !== 'pending') {
             return redirect('/verification')->with('success', 'Resident is no longer pending verification.');
@@ -658,11 +647,10 @@ class UserController extends Controller
                 'Resident was approved, but the notification email could not be sent.'
             );
         }
-
         return redirect('/verification')->with('success', 'Resident approved and notified by email.');
     }
 
-    public function rejectResident(User $user)
+    public function rejectResident(User $user) //Admin endpoint to reject a pending resident account
     {
         if ($user->account_status !== 'pending') {
             return redirect('/verification')->with('success', 'Resident is no longer pending verification.');
@@ -709,7 +697,6 @@ class UserController extends Controller
                 'Resident was rejected, but the notification email could not be sent.'
             );
         }
-
         return redirect('/verification')->with('success', 'Resident rejected and notified by email.'
         );
     }
@@ -729,11 +716,10 @@ class UserController extends Controller
         if (strlen($digits) === 10 && str_starts_with($digits, '9')) {
             return '+63' . $digits;
         }
-
         return null;
     }
 
-    public function apiSendPasswordChangeOtp(Request $request)
+    public function apiSendPasswordChangeOtp(Request $request) //Mobile app endpoint to send an OTP for password change
     {
         $request->validate([
             'user_id' => 'required|integer|exists:users,id',
@@ -754,7 +740,7 @@ class UserController extends Controller
         return response()->json(['message' => 'Verification code sent.']);
     }
 
-    public function apiVerifyPasswordChangeOtp(Request $request)
+    public function apiVerifyPasswordChangeOtp(Request $request) //Mobile app endpoint to verify the OTP and change the password
     {
         $request->validate([
             'user_id'      => 'required|integer|exists:users,id',

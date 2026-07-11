@@ -47,66 +47,70 @@
     };
 @endphp
 
-<div class="mb-6 flex items-start justify-between gap-4 pt-8">
-    <div>
-        <h1 class="mb-1.5 text-2xl font-extrabold text-slate-900">Incident Monitoring</h1>
-        <p class="text-slate-500">Real-time incident tracking and management</p>
-    </div>
-</div>
+<div class="sticky top-0 z-20 -mx-8 bg-slate-100 px-8 pt-8 pb-5">
 
-<div class="mb-5 rounded-2xl border border-slate-100 bg-white p-5 shadow-lg shadow-slate-200/60">
-    <form method="GET" action="/incidents" class="flex flex-wrap items-center gap-3">
-        <div class="relative min-w-70 flex-3">
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400">
-                <path fill-rule="evenodd" d="M9 3.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11ZM2 9a7 7 0 1 1 12.452 4.391l3.328 3.329a.75.75 0 1 1-1.06 1.06l-3.329-3.328A7 7 0 0 1 2 9Z" clip-rule="evenodd" />
-            </svg>
-            <input
-                type="text"
-                name="search"
-                class="w-full rounded-xl border border-slate-300 py-2.5 pl-11 pr-4 text-sm text-slate-700 shadow-sm transition focus:border-[#6B0013] focus:outline-none focus:ring-4 focus:ring-red-100"
-                placeholder="Search by ID, type, or location..."
-                value="{{ request('search') }}"
-            >
+    <div class="mb-6 flex items-start justify-between gap-4">
+        <div>
+            <h1 class="mb-1.5 text-2xl font-extrabold text-slate-900">Incident Monitoring</h1>
+            <p class="text-slate-500">Real-time incident tracking and management</p>
         </div>
-
-        <select name="status" class="min-w-40 flex-1 rounded-xl border border-slate-300 px-4 py-2.5 text-sm text-slate-700 shadow-sm focus:border-[#6B0013] focus:outline-none focus:ring-4 focus:ring-red-100">
-            <option value="">All Status</option>
-            <option value="pending" {{ request('status') == 'pending' ? 'selected' : '' }}>Pending</option>
-            <option value="reviewing" {{ request('status') == 'reviewing' ? 'selected' : '' }}>Reviewing</option>
-            <option value="resolved" {{ request('status') == 'resolved' ? 'selected' : '' }}>Resolved</option>
-            <option value="dismissed" {{ request('status') == 'dismissed' ? 'selected' : '' }}>Dismissed</option>
-        </select>
-
-        <button type="submit" style="border-radius: 0.5rem;" class="appearance-none rounded-xl bg-[#6B0013] px-6 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#50000f]">
-            Filter
-        </button>
-    </form>
-
-    <div class="mt-4 flex flex-wrap gap-5 text-sm text-slate-700">
-        <span>Total: <strong class="font-extrabold">{{ $totalIncidents }}</strong> incidents</span>
-        <span class="text-red-600">Pending: <strong class="font-extrabold">{{ $pendingCount }}</strong></span>
-        <span class="text-blue-600">Reviewing: <strong class="font-extrabold">{{ $reviewingCount }}</strong></span>
-        <span class="text-emerald-600">Resolved: <strong class="font-extrabold">{{ $resolvedCount }}</strong></span>
     </div>
+
+    <div class="rounded-2xl border border-slate-100 bg-white p-5 shadow-lg shadow-slate-200/60">
+        <form method="GET" action="/incidents" class="flex flex-wrap items-center gap-3">
+            <div class="relative min-w-70 flex-3">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400">
+                    <path fill-rule="evenodd" d="M9 3.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11ZM2 9a7 7 0 1 1 12.452 4.391l3.328 3.329a.75.75 0 1 1-1.06 1.06l-3.329-3.328A7 7 0 0 1 2 9Z" clip-rule="evenodd" />
+                </svg>
+                <input
+                    type="text"
+                    name="search"
+                    class="w-full rounded-xl border border-slate-300 py-2.5 pl-11 pr-4 text-sm text-slate-700 shadow-sm transition focus:border-[#6B0013] focus:outline-none focus:ring-4 focus:ring-red-100"
+                    placeholder="Search by ID, type, or location..."
+                    value="{{ request('search') }}"
+                >
+            </div>
+
+            <select name="status" class="min-w-40 flex-1 rounded-xl border border-slate-300 px-4 py-2.5 text-sm text-slate-700 shadow-sm focus:border-[#6B0013] focus:outline-none focus:ring-4 focus:ring-red-100">
+                <option value="">All Status</option>
+                <option value="pending" {{ request('status') == 'pending' ? 'selected' : '' }}>Pending</option>
+                <option value="reviewing" {{ request('status') == 'reviewing' ? 'selected' : '' }}>Reviewing</option>
+                <option value="resolved" {{ request('status') == 'resolved' ? 'selected' : '' }}>Resolved</option>
+                <option value="dismissed" {{ request('status') == 'dismissed' ? 'selected' : '' }}>Dismissed</option>
+            </select>
+
+            <button type="submit" style="border-radius: 0.5rem;" class="appearance-none rounded-xl bg-[#6B0013] px-6 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#50000f]">
+                Filter
+            </button>
+        </form>
+
+        <div class="mt-4 flex flex-wrap gap-5 text-sm text-slate-700">
+            <span>Total: <strong class="font-extrabold">{{ $totalIncidents }}</strong> incidents</span>
+            <span class="text-red-600">Pending: <strong class="font-extrabold">{{ $pendingCount }}</strong></span>
+            <span class="text-blue-600">Reviewing: <strong class="font-extrabold">{{ $reviewingCount }}</strong></span>
+            <span class="text-emerald-600">Resolved: <strong class="font-extrabold">{{ $resolvedCount }}</strong></span>
+        </div>
+    </div>
+
 </div>
 
 <div class="overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-lg shadow-slate-200/60">
     <div class="overflow-x-auto">
         <table class="w-full text-left text-sm">
-            <thead>
-                <tr class="border-b border-slate-100">
-                    <th class="px-5 py-4 text-xs font-bold uppercase tracking-wide text-slate-500">Report ID</th>
-                    <th class="px-5 py-4 text-xs font-bold uppercase tracking-wide text-slate-500">Type</th>
-                    <th class="px-5 py-4 text-xs font-bold uppercase tracking-wide text-slate-500">Location</th>
-                    <th class="px-5 py-4 text-xs font-bold uppercase tracking-wide text-slate-500">Reporter</th>
-                    <th class="px-5 py-4 text-xs font-bold uppercase tracking-wide text-slate-500">Time</th>
-                    <th class="px-5 py-4 text-xs font-bold uppercase tracking-wide text-slate-500">Status</th>
-                    <th class="px-5 py-4 text-xs font-bold uppercase tracking-wide text-slate-500">Priority</th>
-                    <th class="px-5 py-4 text-xs font-bold uppercase tracking-wide text-slate-500">AI Score</th>
-                    <th class="px-5 py-4 text-xs font-bold uppercase tracking-wide text-slate-500">Actions</th>
+            <thead class="border-b border-slate-100 bg-slate-200 text-xs font-bold uppercase text-slate-500">
+                <tr class="divide-x divide-slate-100">
+                    <th class="px-5 py-3">Report ID</th>
+                    <th class="px-5 py-3">Type</th>
+                    <th class="px-5 py-3">Location</th>
+                    <th class="px-5 py-3">Reporter</th>
+                    <th class="px-5 py-3">Time</th>
+                    <th class="px-5 py-3">Status</th>
+                    <th class="px-5 py-3">Priority</th>
+                    <th class="px-5 py-3">AI Score</th>
+                    <th class="w-px whitespace-nowrap px-5 py-3 text-right">Actions</th>
                 </tr>
             </thead>
-            <tbody>
+            <tbody class="divide-y divide-slate-100">
                 @forelse($filteredIncidents as $incident)
                     @php
                         $locationName = $incident->place_name ?: $incident->manual_location ?: 'GPS location';
@@ -115,7 +119,7 @@
                         $score = $incident->ai_confidence ? number_format($incident->ai_confidence * 100, 1) . '%' : 'N/A';
                         $reportId = 'RQL-' . ($incident->created_at?->format('Y') ?? now()->format('Y')) . '-' . str_pad($incident->id, 4, '0', STR_PAD_LEFT);
                     @endphp
-                    <tr class="border-b border-slate-100 last:border-b-0">
+                    <tr class="divide-x divide-slate-100 hover:bg-slate-50">
                         <td class="px-5 py-4">
                             <a href="{{ route('incidents.show', $incident) }}" class="font-semibold text-blue-600 hover:text-blue-700 hover:underline">{{ $reportId }}</a>
                         </td>
@@ -156,7 +160,7 @@
                             <span class="whitespace-nowrap rounded-full px-3 py-1 text-xs font-bold {{ $priorityPill($priority) }}">{{ $priority }}</span>
                         </td>
                         <td class="px-5 py-4 font-bold text-emerald-600">{{ $score }}</td>
-                        <td class="px-5 py-4">
+                        <td class="whitespace-nowrap px-5 py-4 text-right">
                             <a href="{{ route('incidents.show', $incident) }}" style="border-radius: 0.5rem;" class="appearance-none inline-block rounded-xl bg-[#6B0013] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#50000f]">View</a>
                         </td>
                     </tr>

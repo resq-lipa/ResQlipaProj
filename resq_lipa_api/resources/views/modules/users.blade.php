@@ -236,15 +236,15 @@
 <div id="tableView" class="hidden overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-lg shadow-slate-200/60">
     <div class="overflow-x-auto">
         <table class="w-full text-left text-sm">
-            <thead class="border-b border-slate-100 bg-slate-50 text-xs font-bold uppercase text-slate-500">
-                <tr>
+            <thead class="border-b border-slate-100 bg-slate-200 text-xs font-bold uppercase text-slate-500">
+                <tr class="divide-x divide-slate-100">
                     <th class="px-5 py-3">Name</th>
                     <th class="px-5 py-3">Role</th>
                     <th class="px-5 py-3">Email</th>
                     <th class="px-5 py-3">Phone</th>
                     <th class="px-5 py-3">Barangay</th>
                     <th class="px-5 py-3">Status</th>
-                    <th class="px-5 py-3 text-right">Actions</th>
+                    <th class="w-px whitespace-nowrap px-5 py-3 text-right">Actions</th>
                 </tr>
             </thead>
             <tbody class="divide-y divide-slate-100">
@@ -253,7 +253,7 @@
                         $displayUsername = $user->account_status == 'rejected' ? ($user->original_username ?: $user->username) : $user->username;
                         $displayEmail = $user->account_status == 'rejected' ? ($user->original_email ?: $user->email) : $user->email;
                     @endphp
-                    <tr class="hover:bg-slate-50">
+                    <tr class="divide-x divide-slate-100 hover:bg-slate-50">
                         <td class="px-5 py-3">
                             <div class="flex items-center gap-3">
                                 <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-red-50 text-sm font-black text-[#6B0013]">
@@ -272,7 +272,7 @@
                         <td class="px-5 py-3">
                             <span class="whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-bold {{ $statusPill($user->account_status) }}">{{ ucfirst($user->account_status) }}</span>
                         </td>
-                        <td class="px-5 py-3">
+                        <td class="whitespace-nowrap px-5 py-3">
                             <div class="flex justify-end gap-2">
                                 @if($user->role !== 'resident')
                                     <button type="button" onclick="openModal('editUserModal{{ $user->id }}')" class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-50">

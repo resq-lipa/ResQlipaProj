@@ -62,22 +62,23 @@
 
 </div>
 
+<!-- Residents Table -->
 <div class="overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-lg shadow-slate-200/60">
     <div class="overflow-x-auto">
         <table class="w-full text-left text-sm">
-            <thead class="border-b border-slate-100 bg-slate-50 text-xs font-bold uppercase text-slate-500">
-                <tr>
+            <thead class="border-b border-slate-100 bg-slate-200 text-xs font-bold uppercase text-slate-500">
+                <tr class="divide-x divide-slate-100">
                     <th class="px-5 py-3">Resident</th>
                     <th class="px-5 py-3">Username</th>
                     <th class="px-5 py-3">Contact</th>
                     <th class="px-5 py-3">Barangay</th>
                     <th class="px-5 py-3">Status</th>
-                    <th class="px-5 py-3 text-right">Actions</th>
+                    <th class="w-px whitespace-nowrap px-5 py-3 text-right">Actions</th>
                 </tr>
             </thead>
             <tbody class="divide-y divide-slate-100">
                 @forelse($pendingResidents as $resident)
-                    <tr class="hover:bg-slate-50">
+                    <tr class="divide-x divide-slate-100 hover:bg-slate-50">
                         <td class="px-5 py-4">
                             <div class="flex items-center gap-3">
                                 <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-red-50 font-bold text-[#6B0013]">
@@ -98,12 +99,10 @@
                         <td class="px-5 py-4">
                             <span class="whitespace-nowrap rounded-full px-3 py-1 text-xs font-bold {{ $statusPill($resident->account_status) }}">{{ ucfirst($resident->account_status) }}</span>
                         </td>
-                        <td class="px-5 py-4 text-right">
+                        <td class="whitespace-nowrap px-5 py-4 text-right">
                             @if($resident->account_status === 'pending')
-                                <button type="button" onclick="openModal('verifyResidentModal{{ $resident->id }}')" title="Verify resident" aria-label="Verify {{ $resident->full_name }}" class="ml-auto flex h-10 w-10 items-center justify-center rounded-xl bg-[#6B0013] text-white shadow-sm transition hover:bg-[#50000f]">
-                                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="h-4 w-4">
-                                        <path fill-rule="evenodd" d="M16.704 4.153a.75.75 0 0 1 .143 1.052l-8 10.5a.75.75 0 0 1-1.127.075l-4.5-4.5a.75.75 0 0 1 1.06-1.06l3.894 3.893 7.48-9.82a.75.75 0 0 1 1.05-.143Z" clip-rule="evenodd" />
-                                    </svg>
+                                <button type="button" onclick="openModal('verifyResidentModal{{ $resident->id }}')" class="rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700 transition hover:bg-blue-100">
+                                    Verify
                                 </button>
                             @else
                                 <span class="text-xs text-slate-400">—</span>

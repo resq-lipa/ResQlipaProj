@@ -74,7 +74,10 @@ class UserController extends Controller
 
         $user = User::where('email', $request->email)->first();
 
-        if (! $user) {
+        // Same generic message whether the account doesn't exist, or exists
+        // but isn't an Admin — this avoids revealing account existence/role
+        // to whoever is testing emails against this form.
+        if (! $user || $user->role !== 'admin') {
             return back()->with(
                 'error',
                 'No account was found with that email address.'

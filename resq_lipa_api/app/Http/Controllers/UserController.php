@@ -191,7 +191,7 @@ class UserController extends Controller
 
     public function index(Request $request)
     {
-        $query = User::query();
+        $query = User::query()->where('account_status', '!=', 'rejected');
 
         $includeResidents = $request->boolean('include_residents');
 
@@ -206,7 +206,6 @@ class UserController extends Controller
         }
 
         if ($request->filled('role')) {
-            // Explicit role selection (including "Resident") always overrides the toggle
             $query->where('role', $request->role);
         } elseif (! $includeResidents) {
             $query->where('role', '!=', 'resident');
@@ -221,7 +220,6 @@ class UserController extends Controller
             'active'    => (clone $query)->where('account_status', 'active')->count(),
             'admins'    => (clone $query)->where('role', 'admin')->count(),
             'officials' => (clone $query)->where('role', 'official')->count(),
-            'rejected'  => (clone $query)->where('account_status', 'rejected')->count(),
         ];
 
         $perPage = (int) $request->input('per_page', 10);
@@ -345,6 +343,37 @@ class UserController extends Controller
 
         $user->delete();
         return redirect('/users')->with('success', 'User deleted.');
+    }
+
+    public function verificationIndex(Request $request)
+    {
+        $showVerified = $request->boolean('show_verified');
+
+        $baseQuery = User::where('role', 'resident');
+
+        // Stats always reflect the full resident pool, regardless of toggle state
+        $stats = [
+            'pending'  => (clone $baseQuery)->where('account_status', 'pending')->count(),
+            'approved' => (clone $baseQuery)->where('account_status', 'active')->count(),
+            'rejected' => (clone $baseQuery)->where('account_status', 'rejected')->count(),
+        ];
+
+        $query = clone $baseQuery;
+
+        if ($showVerified) {
+            $query->whereIn('account_status', ['pending', 'active', 'rejected']);
+        } else {
+            $query->where('account_status', 'pending');
+        }
+
+        $perPage = (int) $request->input('per_page', 10);
+        $perPage = in_array($perPage, [5, 10, 25, 50, 100], true) ? $perPage : 10;
+
+        $pendingResidents = $query->orderByDesc('created_at')
+            ->paginate($perPage)
+            ->appends($request->query());
+
+        return view('modules.verification', compact('pendingResidents', 'stats', 'showVerified'));
     }
 
     public function apiLogin(Request $request) //Mobile app login endpoint

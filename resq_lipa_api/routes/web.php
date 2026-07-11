@@ -82,16 +82,8 @@ Route::middleware(['auth.session', 'admin.only'])->group(function () {
     Route::post('/users/{user}/approve', [UserController::class, 'approveUser'])
         ->name('users.approve');
 
-    Route::get('/verification', function () {
-
-        $pendingResidents = User::where('role', 'resident')
-            ->where('account_status', 'pending')
-            ->orderByDesc('created_at')
-            ->get();
-
-        return view('modules.verification', compact('pendingResidents'));
-
-    });
+    Route::get('/verification', [UserController::class, 'verificationIndex'])
+    ->name('verification.index');
 
     Route::get('/verification/document/{user}/{type}', function (User $user, string $type) {
 

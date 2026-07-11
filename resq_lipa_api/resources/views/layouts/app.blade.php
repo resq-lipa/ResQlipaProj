@@ -116,7 +116,7 @@
         <!-- Page Content -->
         <main class="flex-1 overflow-y-auto px-8 pb-8"> <!-- No padding on top on purpose -->
 
-            @if(session('success') && !request()->is('users'))
+            @if(session('success') && !request()->is('users') && !request()->is('verification'))
             <div id="flash-success" class="mb-6 rounded-lg border border-green-200 bg-green-50 px-5 py-4 text-green-700 transition-all duration-500">
                 {{ session('success') }}
             </div>

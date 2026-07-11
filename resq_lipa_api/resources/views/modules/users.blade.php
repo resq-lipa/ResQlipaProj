@@ -67,7 +67,7 @@
                 <option value="active" {{ request('status') == 'active' ? 'selected' : '' }}>Active</option>
                 <option value="inactive" {{ request('status') == 'inactive' ? 'selected' : '' }}>Inactive</option>
                 <option value="suspended" {{ request('status') == 'suspended' ? 'selected' : '' }}>Suspended</option>
-                <option value="rejected" {{ request('status') == 'rejected' ? 'selected' : '' }}>Rejected</option>
+                <!-- <option value="rejected" {{ request('status') == 'rejected' ? 'selected' : '' }}>Rejected</option> -->
             </select>
 
             <label class="flex cursor-pointer select-none items-center gap-2 whitespace-nowrap rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-600">
@@ -92,7 +92,7 @@
             <span class="text-emerald-600">Active: <strong class="font-extrabold">{{ $stats['active'] }}</strong></span>
             <span class="text-violet-600">Admins: <strong class="font-extrabold">{{ $stats['admins'] }}</strong></span>
             <span class="text-blue-600">Officials: <strong class="font-extrabold">{{ $stats['officials'] }}</strong></span>
-            <span class="text-red-600">Rejected: <strong class="font-extrabold">{{ $stats['rejected'] }}</strong></span>
+            {{-- <span class="text-red-600">Rejected: <strong class="font-extrabold">{{ $stats['rejected'] }}</strong></span> --}} <!-- Removed rejected count display -->
 
             <div class="ml-auto flex items-center gap-4">
                 <div class="flex items-center gap-2">

@@ -190,27 +190,45 @@ class UserController extends Controller
     {
         $query = User::query();
 
+        $includeResidents = $request->boolean('include_residents');
+
         if ($request->filled('search')) {
             $query->where(function ($q) use ($request) {
                 $q->where('full_name', 'ILIKE', '%' . $request->search . '%')
-                  ->orWhere('username', 'ILIKE', '%' . $request->search . '%')
-                  ->orWhere('email', 'ILIKE', '%' . $request->search . '%')
-                  ->orWhere('original_username', 'ILIKE', '%' . $request->search . '%')
-                  ->orWhere('original_email', 'ILIKE', '%' . $request->search . '%');
+                ->orWhere('username', 'ILIKE', '%' . $request->search . '%')
+                ->orWhere('email', 'ILIKE', '%' . $request->search . '%')
+                ->orWhere('original_username', 'ILIKE', '%' . $request->search . '%')
+                ->orWhere('original_email', 'ILIKE', '%' . $request->search . '%');
             });
         }
 
         if ($request->filled('role')) {
+            // Explicit role selection (including "Resident") always overrides the toggle
             $query->where('role', $request->role);
+        } elseif (! $includeResidents) {
+            $query->where('role', '!=', 'resident');
         }
 
         if ($request->filled('status')) {
             $query->where('account_status', $request->status);
         }
 
-        $users = $query->orderBy('full_name')->get();
+        $stats = [
+            'total'     => (clone $query)->count(),
+            'active'    => (clone $query)->where('account_status', 'active')->count(),
+            'admins'    => (clone $query)->where('role', 'admin')->count(),
+            'officials' => (clone $query)->where('role', 'official')->count(),
+            'rejected'  => (clone $query)->where('account_status', 'rejected')->count(),
+        ];
 
-        return view('modules.users', compact('users'));
+        $perPage = (int) $request->input('per_page', 10);
+        $perPage = in_array($perPage, [10, 25, 50, 100], true) ? $perPage : 10;
+
+        $users = $query->orderBy('full_name')
+            ->paginate($perPage)
+            ->appends($request->query());
+
+        return view('modules.users', compact('users', 'stats', 'includeResidents'));
     }
 
     public function store(Request $request) //Add new user

@@ -41,6 +41,7 @@
     <!-- Filters -->
     <div class="rounded-2xl border border-slate-100 bg-white p-5 shadow-lg shadow-slate-200/60">
         <form method="GET" action="/users" id="filterForm" class="flex flex-wrap items-center gap-3">
+            <input type="hidden" name="per_page" value="{{ request('per_page', 10) }}">
             <div class="relative min-w-60 flex-2">
                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400">
                     <path fill-rule="evenodd" d="M9 3.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11ZM2 9a7 7 0 1 1 12.452 4.391l3.328 3.329a.75.75 0 1 1-1.06 1.06l-3.329-3.328A7 7 0 0 1 2 9Z" clip-rule="evenodd" />
@@ -69,35 +70,63 @@
                 <option value="rejected" {{ request('status') == 'rejected' ? 'selected' : '' }}>Rejected</option>
             </select>
 
+            <label class="flex cursor-pointer select-none items-center gap-2 whitespace-nowrap rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-600">
+                <input
+                    type="checkbox"
+                    name="include_residents"
+                    value="1"
+                    onchange="document.getElementById('filterForm').submit()"
+                    {{ $includeResidents ? 'checked' : '' }}
+                    class="h-4 w-4 rounded border-slate-300 text-[#6B0013] focus:ring-red-100"
+                >
+                Show Residents
+            </label>
+
             <a href="/users" class="rounded-lg border border-slate-300 px-5 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50 {{ request('role') || request('status') || request('search') ? '' : 'pointer-events-none opacity-40' }}">
                 Clear
             </a>
         </form>
 
         <div class="mt-4 flex flex-wrap items-center gap-5 text-sm text-slate-700">
-            <span>Total: <strong class="font-extrabold">{{ $users->count() }}</strong> users</span>
-            <span class="text-emerald-600">Active: <strong class="font-extrabold">{{ $users->where('account_status', 'active')->count() }}</strong></span>
-            <span class="text-blue-600">Officials: <strong class="font-extrabold">{{ $users->where('role', 'official')->count() }}</strong></span>
-            <span class="text-red-600">Rejected: <strong class="font-extrabold">{{ $users->where('account_status', 'rejected')->count() }}</strong></span>
+            <span>Total: <strong class="font-extrabold">{{ $stats['total'] }}</strong> users</span>
+            <span class="text-emerald-600">Active: <strong class="font-extrabold">{{ $stats['active'] }}</strong></span>
+            <span class="text-violet-600">Admins: <strong class="font-extrabold">{{ $stats['admins'] }}</strong></span>
+            <span class="text-blue-600">Officials: <strong class="font-extrabold">{{ $stats['officials'] }}</strong></span>
+            <span class="text-red-600">Rejected: <strong class="font-extrabold">{{ $stats['rejected'] }}</strong></span>
 
-            <!-- Toggles -->
-            <div class="ml-auto flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-100 p-1">
-                <button type="button" id="cardViewBtn" onclick="switchView('card')" class="view-toggle-btn rounded-md px-3 py-1.5 text-xs font-bold transition">
-                    <span class="inline-flex items-center gap-1.5">
-                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="h-3.5 w-3.5">
-                            <path d="M4 4h5v5H4V4zm7 0h5v5h-5V4zM4 11h5v5H4v-5zm7 0h5v5h-5v-5z" />
-                        </svg>
-                        Cards
-                    </span>
-                </button>
-                <button type="button" id="tableViewBtn" onclick="switchView('table')" class="view-toggle-btn rounded-md px-3 py-1.5 text-xs font-bold transition">
-                    <span class="inline-flex items-center gap-1.5">
-                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="h-3.5 w-3.5">
-                            <path fill-rule="evenodd" d="M2 4.75A.75.75 0 0 1 2.75 4h14.5a.75.75 0 0 1 0 1.5H2.75A.75.75 0 0 1 2 4.75zm0 5A.75.75 0 0 1 2.75 9h14.5a.75.75 0 0 1 0 1.5H2.75A.75.75 0 0 1 2 9.75zm0 5a.75.75 0 0 1 .75-.75h14.5a.75.75 0 0 1 0 1.5H2.75a.75.75 0 0 1-.75-.75z" clip-rule="evenodd" />
-                        </svg>
-                        Table
-                    </span>
-                </button>
+            <div class="ml-auto flex items-center gap-4">
+                <div class="flex items-center gap-2">
+                    <label for="perPageSelect" class="text-xs font-semibold text-slate-500">Show</label>
+                    <select
+                        id="perPageSelect"
+                        onchange="changePerPage(this.value)"
+                        class="rounded-lg border border-slate-300 px-2 py-1.5 text-xs font-semibold text-slate-600 focus:border-[#6B0013] focus:outline-none focus:ring-4 focus:ring-red-100"
+                    >
+                        <option value="10" {{ request('per_page', 10) == 10 ? 'selected' : '' }}>10</option>
+                        <option value="25" {{ request('per_page') == 25 ? 'selected' : '' }}>25</option>
+                        <option value="50" {{ request('per_page') == 50 ? 'selected' : '' }}>50</option>
+                        <option value="100" {{ request('per_page') == 100 ? 'selected' : '' }}>100</option>
+                    </select>
+                </div>
+
+                <div class="flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-100 p-1">
+                    <button type="button" id="cardViewBtn" onclick="switchView('card')" class="view-toggle-btn rounded-md px-3 py-1.5 text-xs font-bold transition">
+                        <span class="inline-flex items-center gap-1.5">
+                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="h-3.5 w-3.5">
+                                <path d="M4 4h5v5H4V4zm7 0h5v5h-5V4zM4 11h5v5H4v-5zm7 0h5v5h-5v-5z" />
+                            </svg>
+                            Cards
+                        </span>
+                    </button>
+                    <button type="button" id="tableViewBtn" onclick="switchView('table')" class="view-toggle-btn rounded-md px-3 py-1.5 text-xs font-bold transition">
+                        <span class="inline-flex items-center gap-1.5">
+                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="h-3.5 w-3.5">
+                                <path fill-rule="evenodd" d="M2 4.75A.75.75 0 0 1 2.75 4h14.5a.75.75 0 0 1 0 1.5H2.75A.75.75 0 0 1 2 4.75zm0 5A.75.75 0 0 1 2.75 9h14.5a.75.75 0 0 1 0 1.5H2.75A.75.75 0 0 1 2 9.75zm0 5a.75.75 0 0 1 .75-.75h14.5a.75.75 0 0 1 0 1.5H2.75a.75.75 0 0 1-.75-.75z" clip-rule="evenodd" />
+                            </svg>
+                            Table
+                        </span>
+                    </button>
+                </div>
             </div>
         </div>
     </div>
@@ -276,6 +305,12 @@
         </table>
     </div>
 </div>
+
+@if($users->hasPages())
+    <div class="mt-6 rounded-2xl border border-slate-100 bg-white p-4 shadow-lg shadow-slate-200/60">
+        {{ $users->links('vendor.pagination.resq-lipa') }}
+    </div>
+@endif
 
 <!-- Add user modal -->
 <div id="userModal" class="modal-backdrop fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/40 p-4 backdrop-blur-sm">
@@ -458,7 +493,7 @@
                         >
                             <option value="admin" {{ $user->role == 'admin' ? 'selected' : '' }}>Admin</option>
                             <option value="official" {{ $user->role == 'official' ? 'selected' : '' }}>Govt. Official</option>
-                            <option value="resident" {{ $user->role == 'resident' ? 'selected' : '' }}>Resident</option>
+                            <!-- <option value="resident" {{ $user->role == 'resident' ? 'selected' : '' }}>Resident</option> -->
                         </select>
                         @if($roleLocked)
                             <input type="hidden" name="role" value="{{ $user->role }}">
@@ -859,6 +894,13 @@
     document.addEventListener('DOMContentLoaded', function () {
         switchView(localStorage.getItem('usersViewPreference') || 'card');
     });
+
+    function changePerPage(value) {
+        const url = new URL(window.location.href);
+        url.searchParams.set('per_page', value);
+        url.searchParams.delete('page'); // reset to first page when page size changes
+        window.location.href = url.toString();
+    }
 
 </script>
 

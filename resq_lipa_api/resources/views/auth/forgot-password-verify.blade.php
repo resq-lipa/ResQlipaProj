@@ -109,7 +109,7 @@
                         <button
                             type="button"
                             onclick="togglePassword('new-password')"
-                            class="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 transition hover:text-gray-600"
+                            class="cursor-pointer absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 transition hover:text-gray-600"
                             tabindex="-1"
                         >
                             <svg id="new-password-icon-eye" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="h-5 w-5">
@@ -138,7 +138,7 @@
                         <button
                             type="button"
                             onclick="togglePassword('confirm-password')"
-                            class="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 transition hover:text-gray-600"
+                            class="cursor-pointer absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 transition hover:text-gray-600"
                             tabindex="-1"
                         >
                             <svg id="confirm-password-icon-eye" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="h-5 w-5">
@@ -157,7 +157,7 @@
                     type="submit"
                     id="reset-btn"
                     style="border-radius: 0.5rem;"
-                    class="group flex w-full appearance-none items-center justify-center gap-2 rounded-xl bg-[#6B0013] py-3.5 font-semibold text-white transition duration-300 hover:-translate-y-0.5 hover:bg-[#50000f] hover:shadow-xl active:scale-[0.98] disabled:opacity-70 disabled:hover:translate-y-0 disabled:hover:shadow-none"
+                    class="group flex w-full cursor-pointer appearance-none items-center justify-center gap-2 rounded-xl bg-[#6B0013] py-3.5 font-semibold text-white transition duration-300 hover:-translate-y-0.5 hover:bg-[#50000f] hover:shadow-xl active:scale-[0.98] disabled:opacity-70 disabled:hover:translate-y-0 disabled:hover:shadow-none"
                 >
                     <svg class="btn-spinner hidden h-4 w-4 animate-spin" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
                         <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>

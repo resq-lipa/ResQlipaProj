@@ -78,7 +78,7 @@
         </nav>
 
         <div class="mt-auto border-t border-white/10 p-6">
-            <button id="logout-open" type="button" class="flex w-full items-center justify-center gap-2 rounded-lg bg-white/10 py-3 font-medium transition hover:bg-white/20">
+            <button id="logout-open" type="button" class="flex w-full cursor-pointer items-center justify-center gap-2 rounded-lg bg-white/10 py-3 font-medium transition hover:bg-white/20">
                 <i data-feather="log-out"></i>
                 <span class="sidebar-text">Logout</span>
             </button>
@@ -92,7 +92,7 @@
         <!-- Topbar -->
         <header class="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-slate-200 bg-white/95 px-8 shadow-sm backdrop-blur-md">
             <div class="flex items-center gap-4">
-                <button id="sidebar-toggle" class="rounded-lg p-2 text-gray-600 transition hover:bg-slate-100">
+                <button id="sidebar-toggle" class="rounded-lg cursor-pointer p-2 text-gray-600 transition hover:bg-slate-100">
                     <i data-feather="menu"></i>
                 </button>
                 <div>
@@ -152,11 +152,11 @@
             <strong>ResQ-Lipa Admin Portal</strong>?
         </p>
         <div class="flex justify-end gap-3">
-            <button id="logout-cancel" class="rounded-lg border border-gray-300 px-5 py-2.5 font-medium transition hover:bg-gray-100">Cancel</button>
+            <button id="logout-cancel" class="rounded-lg border cursor-pointer border-gray-300 px-5 py-2.5 font-medium transition hover:bg-gray-100">Cancel</button>
             <form action="/logout" method="POST" id="logout-form">
                 @csrf
 
-                <button id="logout-confirm" type="submit" class="group flex items-center gap-2 rounded-lg bg-[#6B0013] px-4 py-2.5 font-semibold text-white transition hover:bg-[#50000f]">
+                <button id="logout-confirm" type="submit" class="group flex cursor-pointer items-center gap-2 rounded-lg bg-[#6B0013] px-4 py-2.5 font-semibold text-white transition hover:bg-[#50000f]">
                     <svg class="logout-spinner hidden h-4 w-4 animate-spin" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
                         <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
                         <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>

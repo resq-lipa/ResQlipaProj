@@ -101,7 +101,7 @@
                         </td>
                         <td class="whitespace-nowrap px-5 py-4 text-right">
                             @if($resident->account_status === 'pending')
-                                <button type="button" onclick="openModal('verifyResidentModal{{ $resident->id }}')" class="rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700 transition hover:bg-blue-100">
+                                <button type="button" onclick="openModal('verifyResidentModal{{ $resident->id }}')" class="rounded-lg border cursor-pointer border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700 transition hover:bg-blue-100">
                                     Verify
                                 </button>
                             @else
@@ -128,6 +128,7 @@
     </div>
 @endif
 
+<!-- Verify Resident Modal -->
 @foreach($pendingResidents as $resident)
     @php
         $rejectUrl = route('verification.reject', $resident);
@@ -209,17 +210,17 @@
             </div>
 
             <div class="flex justify-end gap-3 border-t border-slate-100 p-6">
-                <button type="button" style="border-radius: 0.5rem;" onclick="closeModal('verifyResidentModal{{ $resident->id }}')" class="rounded-xl border border-slate-300 px-5 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50">
+                <button type="button" style="border-radius: 0.5rem;" onclick="closeModal('verifyResidentModal{{ $resident->id }}')" class="rounded-xl border cursor-pointer border-slate-300 px-5 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50">
                     Close
                 </button>
 
                 @if($isPending)
                     <button type="button" data-action="{{ $rejectUrl }}" data-title="Reject resident" data-message="Reject this resident registration?" data-method="POST" data-confirm-class="bg-red-600 hover:bg-red-700" data-loading-text="Rejecting..." style="border-radius: 0.5rem;"
-                        onclick="openConfirmModalFromButton(this)" class="rounded-xl border border-red-200 px-5 py-2.5 text-sm font-semibold text-red-600 transition hover:bg-red-50" >
+                        onclick="openConfirmModalFromButton(this)" class="rounded-xl border cursor-pointer border-red-200 px-5 py-2.5 text-sm font-semibold text-red-600 transition hover:bg-red-50" >
                         Reject
                     </button>
                     <button type="button" data-action="{{ $approveUrl }}" data-title="Approve resident" data-message="Approve this resident account?" data-method="POST" data-confirm-class="bg-[#6B0013] hover:bg-[#50000f]" data-loading-text="Approving..." style="border-radius: 0.5rem;"
-                        onclick="openConfirmModalFromButton(this)" class="appearance-none rounded-xl bg-[#6B0013] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#50000f]">
+                        onclick="openConfirmModalFromButton(this)" class="appearance-none rounded-xl cursor-pointer bg-[#6B0013] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#50000f]">
                         Approve
                     </button>
                 @endif
@@ -261,7 +262,7 @@
 </div>
 
 <!-- Shared image lightbox modal -->
-<div id="imageLightboxModal" class="modal-backdrop fixed inset-0 z-[60] hidden items-center justify-center bg-slate-900/80 p-4 backdrop-blur-sm">
+<div id="imageLightboxModal" class="modal-backdrop fixed inset-0 z-60 hidden items-center justify-center bg-slate-900/80 p-4 backdrop-blur-sm">
     <button type="button" onclick="closeModal('imageLightboxModal')" class="absolute right-6 top-6 text-white/80 transition hover:text-white">
         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="h-8 w-8">
             <path d="M6.28 5.22a.75.75 0 0 0-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 1 0 1.06 1.06L10 11.06l3.72 3.72a.75.75 0 1 0 1.06-1.06L11.06 10l3.72-3.72a.75.75 0 0 0-1.06-1.06L10 8.94 6.28 5.22Z" />

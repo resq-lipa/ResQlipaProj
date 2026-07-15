@@ -22,7 +22,7 @@
             <h1 class="mb-1.5 text-2xl font-extrabold text-slate-900">User Accounts</h1>
             <p class="text-slate-500">Manage and monitor User Accounts for ResQ-Lipa</p>
         </div>
-        <button type="button" onclick="openModal('userModal')" style="border-radius: 0.5rem;" class="appearance-none rounded-lg bg-[#6B0013] px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#50000f]">
+        <button type="button" onclick="openModal('userModal')" style="border-radius: 0.5rem;" class="appearance-none rounded-lg cursor-pointer bg-[#6B0013] px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#50000f]">
             Add User
         </button>
     </div>
@@ -71,14 +71,7 @@
             </select>
 
             <label class="flex cursor-pointer select-none items-center gap-2 whitespace-nowrap rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-600">
-                <input
-                    type="checkbox"
-                    name="include_residents"
-                    value="1"
-                    onchange="document.getElementById('filterForm').submit()"
-                    {{ $includeResidents ? 'checked' : '' }}
-                    class="h-4 w-4 rounded border-slate-300 text-[#6B0013] focus:ring-red-100"
-                >
+                <input type="checkbox" name="include_residents" value="1" onchange="document.getElementById('filterForm').submit()" {{ $includeResidents ? 'checked' : '' }} class="h-4 w-4 rounded cursor-pointer border-slate-300 text-[#6B0013] focus:ring-red-100">
                 Show Residents
             </label>
 
@@ -111,7 +104,7 @@
 
                 <div class="flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-100 p-1">
                     <button type="button" id="cardViewBtn" onclick="switchView('card')" class="view-toggle-btn rounded-md px-3 py-1.5 text-xs font-bold transition">
-                        <span class="inline-flex items-center gap-1.5">
+                        <span class="inline-flex cursor-pointer items-center gap-1.5">
                             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="h-3.5 w-3.5">
                                 <path d="M4 4h5v5H4V4zm7 0h5v5h-5V4zM4 11h5v5H4v-5zm7 0h5v5h-5v-5z" />
                             </svg>
@@ -119,7 +112,7 @@
                         </span>
                     </button>
                     <button type="button" id="tableViewBtn" onclick="switchView('table')" class="view-toggle-btn rounded-md px-3 py-1.5 text-xs font-bold transition">
-                        <span class="inline-flex items-center gap-1.5">
+                        <span class="inline-flex cursor-pointer items-center gap-1.5">
                             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="h-3.5 w-3.5">
                                 <path fill-rule="evenodd" d="M2 4.75A.75.75 0 0 1 2.75 4h14.5a.75.75 0 0 1 0 1.5H2.75A.75.75 0 0 1 2 4.75zm0 5A.75.75 0 0 1 2.75 9h14.5a.75.75 0 0 1 0 1.5H2.75A.75.75 0 0 1 2 9.75zm0 5a.75.75 0 0 1 .75-.75h14.5a.75.75 0 0 1 0 1.5H2.75a.75.75 0 0 1-.75-.75z" clip-rule="evenodd" />
                             </svg>
@@ -193,14 +186,14 @@
 
             @if($user->role !== 'resident')
                 <div class="mt-4 grid grid-cols-3 gap-2">
-                    <button type="button" onclick="openModal('editUserModal{{ $user->id }}')" class="rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50">
+                    <button type="button" onclick="openModal('editUserModal{{ $user->id }}')" class="rounded-lg border cursor-pointer border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50">
                         Edit
                     </button>
                     @if($user->id !== session('user_id'))
-                        <button type="button" onclick="openStatusModal('{{ $user->id }}', '{{ $user->account_status }}')" class="rounded-lg border border-blue-200 bg-blue-50 px-4 py-2.5 text-sm font-semibold text-blue-700 transition hover:bg-blue-100">
+                        <button type="button" onclick="openStatusModal('{{ $user->id }}', '{{ $user->account_status }}')" class="rounded-lg border cursor-pointer border-blue-200 bg-blue-50 px-4 py-2.5 text-sm font-semibold text-blue-700 transition hover:bg-blue-100">
                             Status
                         </button>
-                        <button type="button" onclick="openConfirmModal('/users/{{ $user->id }}', 'Delete user', 'Delete this user?', 'DELETE', 'bg-red-600 hover:bg-red-700')"  class="rounded-lg border border-red-200 bg-red-50 px-4 py-2.5 text-sm font-semibold text-red-700 transition hover:bg-red-100">
+                        <button type="button" onclick="openConfirmModal('/users/{{ $user->id }}', 'Delete user', 'Delete this user?', 'DELETE', 'bg-red-600 hover:bg-red-700')"  class="rounded-lg border cursor-pointer border-red-200 bg-red-50 px-4 py-2.5 text-sm font-semibold text-red-700 transition hover:bg-red-100">
                             Delete
                         </button>
                     @endif
@@ -275,22 +268,22 @@
                         <td class="whitespace-nowrap px-5 py-3">
                             <div class="flex justify-end gap-2">
                                 @if($user->role !== 'resident')
-                                    <button type="button" onclick="openModal('editUserModal{{ $user->id }}')" class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-50">
+                                    <button type="button" onclick="openModal('editUserModal{{ $user->id }}')" class="rounded-lg border cursor-pointer border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-50">
                                         Edit
                                     </button>
                                     @if($user->id !== session('user_id'))
-                                        <button type="button" onclick="openStatusModal('{{ $user->id }}', '{{ $user->account_status }}')" class="rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700 transition hover:bg-blue-100">
+                                        <button type="button" onclick="openStatusModal('{{ $user->id }}', '{{ $user->account_status }}')" class="rounded-lg border cursor-pointer border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700 transition hover:bg-blue-100">
                                             Status
                                         </button>
-                                        <button type="button" onclick="openConfirmModal('/users/{{ $user->id }}', 'Delete user', 'Delete this user?', 'DELETE', 'bg-red-600 hover:bg-red-700')" class="rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-700 transition hover:bg-red-100">Delete</button>
+                                        <button type="button" onclick="openConfirmModal('/users/{{ $user->id }}', 'Delete user', 'Delete this user?', 'DELETE', 'bg-red-600 hover:bg-red-700')" class="rounded-lg border cursor-pointer border-red-200 bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-700 transition hover:bg-red-100">Delete</button>
                                     @endif
                                 @else
                                     @if($user->account_status === 'rejected')
-                                        <button type="button" onclick="openConfirmModal('/users/{{ $user->id }}', 'Delete rejected account', 'Permanently delete this rejected registration?', 'DELETE', 'bg-red-600 hover:bg-red-700')" class="rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-700 transition hover:bg-red-100">Delete</button>
+                                        <button type="button" onclick="openConfirmModal('/users/{{ $user->id }}', 'Delete rejected account', 'Permanently delete this rejected registration?', 'DELETE', 'bg-red-600 hover:bg-red-700')" class="rounded-lg border cursor-pointer border-red-200 bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-700 transition hover:bg-red-100">Delete</button>
                                     @elseif($user->account_status === 'pending')
                                         <button type="button" disabled title="Pending residents must be approved or rejected in the Verification module first" class="cursor-not-allowed rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-400">Status</button>
                                     @else
-                                        <button type="button" onclick="openStatusModal('{{ $user->id }}', '{{ $user->account_status }}')" class="rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700 transition hover:bg-blue-100">Status</button>
+                                        <button type="button" onclick="openStatusModal('{{ $user->id }}', '{{ $user->account_status }}')" class="rounded-lg border cursor-pointer border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700 transition hover:bg-blue-100">Status</button>
                                     @endif
                                 @endif
                             </div>
@@ -388,7 +381,7 @@
                     </label>
                     <div class="relative">
                         <input type="password" id="password" name="password" placeholder="Min. 8 characters" required class="w-full rounded-lg border border-slate-300 px-4 py-2.5 pr-11 text-sm text-slate-700 shadow-sm focus:border-[#6B0013] focus:outline-none focus:ring-4 focus:ring-red-100">
-                        <button type="button" onclick="togglePassword(this)" class="absolute inset-y-0 right-0 flex items-center px-3 text-slate-500 hover:text-slate-700">
+                        <button type="button" onclick="togglePassword(this)" class="absolute cursor-pointer inset-y-0 right-0 flex items-center px-3 text-slate-500 hover:text-slate-700">
                             <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 eye-open" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
                                 <circle cx="12" cy="12" r="3"/>
@@ -405,7 +398,7 @@
                     </label>
                     <div class="relative">
                         <input type="password" id="confirmPassword" name="confirm_password" placeholder="Re-enter password" required class="w-full rounded-lg border border-slate-300 px-4 py-2.5 pr-11 text-sm text-slate-700 shadow-sm focus:border-[#6B0013] focus:outline-none focus:ring-4 focus:ring-red-100">
-                        <button type="button" onclick="togglePassword(this)" class="absolute inset-y-0 right-0 flex items-center px-3 text-slate-500 hover:text-slate-700">
+                        <button type="button" onclick="togglePassword(this)" class="absolute cursor-pointer inset-y-0 right-0 flex items-center px-3 text-slate-500 hover:text-slate-700">
                             <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 eye-open" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
                                 <circle cx="12" cy="12" r="3"/>
@@ -418,8 +411,8 @@
                 </div>
             </div>
             <div class="flex justify-end gap-3 border-t border-slate-100 p-6">
-                <button type="button" onclick="closeModal('userModal')" class="rounded-lg border border-slate-300 px-5 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50">Cancel</button>
-                <button id="saveUserBtn" type="submit" data-loading-text="Creating..." style="border-radius: 0.5rem;" class="appearance-none rounded-lg bg-[#6B0013] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#50000f]">Save</button>
+                <button type="button" onclick="closeModal('userModal')" class="rounded-lg border cursor-pointer border-slate-300 px-5 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50">Cancel</button>
+                <button id="saveUserBtn" type="submit" data-loading-text="Creating..." style="border-radius: 0.5rem;" class="appearance-none rounded-lg cursor-pointer bg-[#6B0013] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#50000f]">Save</button>
             </div>
         </form>
     </div>
@@ -508,7 +501,7 @@
                         <label class="mb-2 block text-sm font-semibold text-slate-700">New Password</label>
                         <div class="relative">
                             <input type="password" id="newPassword" name="password" placeholder="Min. 8 characters" class="w-full rounded-lg border border-slate-300 px-4 py-2.5 pr-11 text-sm text-slate-700 shadow-sm focus:border-[#6B0013] focus:outline-none focus:ring-4 focus:ring-red-100">
-                            <button type="button" onclick="togglePassword(this)" class="absolute inset-y-0 right-0 flex items-center px-3 text-slate-500 hover:text-slate-700">
+                            <button type="button" onclick="togglePassword(this)" class="absolute cursor-pointer inset-y-0 right-0 flex items-center px-3 text-slate-500 hover:text-slate-700">
                                 <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 eye-open" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                                     <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
                                     <circle cx="12" cy="12" r="3"/>
@@ -523,7 +516,7 @@
                         <label class="mb-2 block text-sm font-semibold text-slate-700">Confirm New Password</label>
                         <div class="relative">
                             <input type="password" id="confirmPassword" name="confirm_password" placeholder="Repeat new password" class="w-full rounded-lg border border-slate-300 px-4 py-2.5 pr-11 text-sm text-slate-700 shadow-sm focus:border-[#6B0013] focus:outline-none focus:ring-4 focus:ring-red-100">
-                            <button type="button" onclick="togglePassword(this)" class="absolute inset-y-0 right-0 flex items-center px-3 text-slate-500 hover:text-slate-700">
+                            <button type="button" onclick="togglePassword(this)" class="absolute cursor-pointer inset-y-0 right-0 flex items-center px-3 text-slate-500 hover:text-slate-700">
                                 <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 eye-open" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                                     <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
                                     <circle cx="12" cy="12" r="3"/>
@@ -537,8 +530,8 @@
                 </div>
 
                 <div class="flex justify-end gap-3 border-t border-slate-100 p-6">
-                    <button type="button" onclick="closeModal('editUserModal{{ $user->id }}')" class="rounded-lg border border-slate-300 px-5 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50">Cancel</button>
-                    <button type="submit" data-loading-text="Updating..." style="border-radius: 0.5rem;" class="updateUserBtn appearance-none rounded-lg bg-[#6B0013] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#50000f]">Update</button>
+                    <button type="button" onclick="closeModal('editUserModal{{ $user->id }}')" class="rounded-lg border cursor-pointer border-slate-300 px-5 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50">Cancel</button>
+                    <button type="submit" data-loading-text="Updating..." style="border-radius: 0.5rem;" class="updateUserBtn appearance-none rounded-lg cursor-pointer bg-[#6B0013] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#50000f]">Update</button>
                 </div>
             </form>
         </div>
@@ -554,7 +547,7 @@
 
             <div class="mb-4 flex items-center justify-between gap-3">
                 <h2 id="confirmActionTitle" class="text-lg font-black text-slate-900">Confirm action</h2>
-                <button type="button" onclick="closeModal('confirmActionModal')" class="text-slate-400 transition hover:text-slate-600">
+                <button type="button" onclick="closeModal('confirmActionModal')" class="text-slate-400 cursor-pointer transition hover:text-slate-600">
                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="h-5 w-5">
                         <path d="M6.28 5.22a.75.75 0 0 0-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 1 0 1.06 1.06L10 11.06l3.72 3.72a.75.75 0 1 0 1.06-1.06L11.06 10l3.72-3.72a.75.75 0 0 0-1.06-1.06L10 8.94 6.28 5.22Z" />
                     </svg>
@@ -562,9 +555,9 @@
             </div>
             <p id="confirmActionMessage" class="mb-6 text-slate-500">Are you sure?</p>
             <div class="flex justify-end gap-3">
-                <button type="button" onclick="closeModal('confirmActionModal')" class="rounded-lg border border-slate-300 px-5 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50">Cancel</button>
+                <button type="button" onclick="closeModal('confirmActionModal')" class="rounded-lg border cursor-pointer border-slate-300 px-5 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50">Cancel</button>
                 <button type="submit" id="confirmActionSubmit" data-loading-text="Deleting..." class="rounded-lg bg-red-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-red-700">
-                    <span class="inline-flex items-center gap-2">
+                    <span class="inline-flex items-center gap-2 cursor-pointer">
                         <svg class="confirm-spinner hidden h-4 w-4 animate-spin" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
                             <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"> </circle>
                             <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"> </path> 
@@ -586,7 +579,7 @@
 
             <div class="mb-4 flex items-center justify-between gap-3">
                 <h2 class="text-lg font-black text-slate-900">Change Account Status</h2>
-                <button type="button" onclick="closeModal('statusModal')" class="text-slate-400 transition hover:text-slate-600">
+                <button type="button" onclick="closeModal('statusModal')" class="text-slate-400 cursor-pointer transition hover:text-slate-600">
                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="h-5 w-5">
                         <path d="M6.28 5.22a.75.75 0 0 0-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 1 0 1.06 1.06L10 11.06l3.72 3.72a.75.75 0 1 0 1.06-1.06L11.06 10l3.72-3.72a.75.75 0 0 0-1.06-1.06L10 8.94 6.28 5.22Z" />
                     </svg>
@@ -601,59 +594,41 @@
 
             <div class="mb-6 space-y-3">
 
-                <button
-                    type="button"
-                    data-status="active"
-                    class="status-option flex w-full items-start gap-3 rounded-xl border border-slate-200 p-4 text-left transition hover:border-emerald-400">
-
+                <button type="button" data-status="active" class="status-option cursor-pointer flex w-full items-start gap-3 rounded-xl border border-slate-200 p-4 text-left transition hover:border-emerald-400">
                     <div class="mt-0.5 h-3 w-3 rounded-full bg-emerald-500"></div>
-
                     <div>
                         <div class="font-bold text-slate-900">Active</div>
                         <div class="text-sm text-slate-500">
                             User can sign in and access the application.
                         </div>
                     </div>
-
                 </button>
 
-                <button
-                    type="button"
-                    data-status="inactive"
-                    class="status-option flex w-full items-start gap-3 rounded-xl border border-slate-200 p-4 text-left transition hover:border-slate-400">
-
+                <button type="button" data-status="inactive" class="status-option cursor-pointer flex w-full items-start gap-3 rounded-xl border border-slate-200 p-4 text-left transition hover:border-slate-400">
                     <div class="mt-0.5 h-3 w-3 rounded-full bg-slate-400"></div>
-
                     <div>
                         <div class="font-bold text-slate-900">Inactive</div>
                         <div class="text-sm text-slate-500">
                             User cannot sign in until reactivated.
                         </div>
                     </div>
-
                 </button>
 
-                <button
-                    type="button"
-                    data-status="suspended"
-                    class="status-option flex w-full items-start gap-3 rounded-xl border border-slate-200 p-4 text-left transition hover:border-amber-400">
-
+                <button type="button" data-status="suspended" class="status-option cursor-pointer flex w-full items-start gap-3 rounded-xl border border-slate-200 p-4 text-left transition hover:border-amber-400">
                     <div class="mt-0.5 h-3 w-3 rounded-full bg-amber-500"></div>
-
                     <div>
                         <div class="font-bold text-slate-900">Suspended</div>
                         <div class="text-sm text-slate-500">
                             Temporarily blocks the account from signing in.
                         </div>
                     </div>
-
                 </button>
 
             </div>
 
             <div class="flex justify-end gap-3">
-                <button type="button" onclick="closeModal('statusModal')" class="rounded-lg border border-slate-300 px-5 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50">Cancel</button>
-                <button id="statusSubmitBtn" type="submit" data-loading-text="Updating..." class="appearance-none rounded-lg bg-[#6B0013] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#50000f]">
+                <button type="button" onclick="closeModal('statusModal')" class="rounded-lg border cursor-pointer border-slate-300 px-5 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50">Cancel</button>
+                <button id="statusSubmitBtn" type="submit" data-loading-text="Updating..." class="appearance-none rounded-lg cursor-pointer bg-[#6B0013] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#50000f]">
                     <span class="inline-flex items-center gap-2">
                         <svg class="status-spinner hidden h-4 w-4 animate-spin" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
                             <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"> </circle>

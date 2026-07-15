@@ -80,88 +80,104 @@
     <div id="leafletMap" class="absolute inset-0 z-0"></div>
 
     <!-- Floating title + filters (top-left) -->
-    <div class="pointer-events-none absolute left-6 right-6 top-6 z-10 flex items-start justify-between gap-4 lg:right-auto lg:w-105">
+    <div class="pointer-events-none absolute left-6 right-6 top-6 z-10 flex items-start justify-between gap-4 lg:right-auto lg:w-80">
         <div class="pointer-events-auto w-full">
-            <div class="mb-4 rounded-2xl border border-slate-100 bg-white/95 p-5 shadow-lg shadow-slate-200/60 backdrop-blur-md">
-                <h1 class="mb-1 text-xl font-extrabold text-slate-900">Interactive Map</h1>
-                <p class="text-sm text-slate-500">Incident monitoring across Lipa City</p>
+            <div class="mb-4 p-2">
+                <h1 class="mb-1 text-2xl font-extrabold text-slate-900" style="text-shadow: 0 1px 3px rgba(255,255,255,0.8), 0 0px 8px rgba(255,255,255,0.6);">Interactive Map</h1>
+                <p class="text-slate-500" style="text-shadow: 0 1px 3px rgba(255,255,255,0.8), 0 0px 8px rgba(255,255,255,0.6);">Incident monitoring across Lipa City</p>
             </div>
 
             <div class="rounded-2xl border border-slate-100 bg-white/95 p-5 shadow-lg shadow-slate-200/60 backdrop-blur-md">
-                <form method="GET" action="/map" class="flex flex-col gap-3">
-                    <select name="barangay" class="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm text-slate-700 shadow-sm focus:border-[#6B0013] focus:outline-none focus:ring-4 focus:ring-red-100">
-                        <option value="">All Barangays</option>
-                        @foreach($barangayOptions as $barangay)
-                            <option value="{{ $barangay }}" {{ request('barangay') == $barangay ? 'selected' : '' }}>{{ $barangay }}</option>
-                        @endforeach
-                    </select>
+                <button type="button" onclick="toggleFloatingPanel('filtersPanel')" class="mb-3 flex w-full cursor-pointer items-center justify-between text-left">
+                    <span class="text-sm font-extrabold text-slate-700">Filters</span>
+                    <svg id="filtersPanel-chevron" class="h-4 w-4 shrink-0 text-slate-400 transition-transform duration-200" style="transform: rotate(-90deg)" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+                    </svg>
+                </button>
 
-                    <select name="category" class="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm text-slate-700 shadow-sm focus:border-[#6B0013] focus:outline-none focus:ring-4 focus:ring-red-100">
-                        <option value="">All AI Categories</option>
-                        @foreach($categoryOptions as $category)
-                            <option value="{{ $category }}" {{ request('category') == $category ? 'selected' : '' }}>{{ $category }}</option>
-                        @endforeach
-                    </select>
+                <div id="filtersPanel-content" class="hidden">
+                    <form method="GET" action="/map" class="flex flex-col gap-3">
+                        <select name="barangay" class="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm text-slate-700 shadow-sm focus:border-[#6B0013] focus:outline-none focus:ring-4 focus:ring-red-100">
+                            <option value="">All Barangays</option>
+                            @foreach($barangayOptions as $barangay)
+                                <option value="{{ $barangay }}" {{ request('barangay') == $barangay ? 'selected' : '' }}>{{ $barangay }}</option>
+                            @endforeach
+                        </select>
 
-                    <!-- <select name="status" class="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm text-slate-700 shadow-sm focus:border-[#6B0013] focus:outline-none focus:ring-4 focus:ring-red-100">
-                        <option value="">All Status</option>
-                        <option value="pending" {{ request('status') == 'pending' ? 'selected' : '' }}>Pending</option>
-                        <option value="reviewing" {{ request('status') == 'reviewing' ? 'selected' : '' }}>Reviewing</option>
-                        <option value="resolved" {{ request('status') == 'resolved' ? 'selected' : '' }}>Resolved</option>
-                        <option value="dismissed" {{ request('status') == 'dismissed' ? 'selected' : '' }}>Dismissed</option>
-                    </select> -->
+                        <select name="category" class="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm text-slate-700 shadow-sm focus:border-[#6B0013] focus:outline-none focus:ring-4 focus:ring-red-100">
+                            <option value="">All Categories</option>
+                            @foreach($categoryOptions as $category)
+                                <option value="{{ $category }}" {{ request('category') == $category ? 'selected' : '' }}>{{ $category }}</option>
+                            @endforeach
+                        </select>
 
-                    <div class="flex gap-2">
-                        <button type="submit" style="border-radius: 0.5rem;" class="flex-1 appearance-none rounded-xl bg-[#6B0013] px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#50000f]">
-                            Apply
-                        </button>
-                        <a href="/map" class="rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50">
-                            Clear
-                        </a>
+                        <!-- <select name="status" class="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm text-slate-700 shadow-sm focus:border-[#6B0013] focus:outline-none focus:ring-4 focus:ring-red-100">
+                            <option value="">All Status</option>
+                            <option value="pending" {{ request('status') == 'pending' ? 'selected' : '' }}>Pending</option>
+                            <option value="reviewing" {{ request('status') == 'reviewing' ? 'selected' : '' }}>Reviewing</option>
+                            <option value="resolved" {{ request('status') == 'resolved' ? 'selected' : '' }}>Resolved</option>
+                            <option value="dismissed" {{ request('status') == 'dismissed' ? 'selected' : '' }}>Dismissed</option>
+                        </select> -->
+
+                        <div class="flex gap-2">
+                            <button type="submit" style="border-radius: 0.5rem;" class="flex-1 appearance-none rounded-lg cursor-pointer bg-[#6B0013] px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#50000f]">
+                                Apply
+                            </button>
+                            <a href="/map" class="rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50">
+                                Clear
+                            </a>
+                        </div>
+                    </form>
+
+                    <div class="mt-4 flex flex-wrap gap-3 text-xs text-slate-700">
+                        <span>Visible: <strong class="font-extrabold">{{ $filteredIncidents->count() }}</strong></span>
+                        <span class="text-red-600">Fire: <strong class="font-extrabold">{{ $filteredIncidents->filter(fn ($incident) => str_contains(strtolower($incident->ai_category ?: $incident->category), 'fire'))->count() }}</strong></span>
+                        <span class="text-blue-600">Traffic/Accident: <strong class="font-extrabold">{{ $filteredIncidents->filter(fn ($incident) => str_contains(strtolower($incident->ai_category ?: $incident->category), 'traffic') || str_contains(strtolower($incident->ai_category ?: $incident->category), 'accident'))->count() }}</strong></span>
+                        <!-- <span class="text-emerald-600">Resolved: <strong class="font-extrabold">{{ $filteredIncidents->where('status', 'resolved')->count() }}</strong></span> -->
                     </div>
-                </form>
-
-                <div class="mt-4 flex flex-wrap gap-3 text-xs text-slate-700">
-                    <span>Visible: <strong class="font-extrabold">{{ $filteredIncidents->count() }}</strong></span>
-                    <span class="text-red-600">Fire: <strong class="font-extrabold">{{ $filteredIncidents->filter(fn ($incident) => str_contains(strtolower($incident->ai_category ?: $incident->category), 'fire'))->count() }}</strong></span>
-                    <span class="text-blue-600">Traffic/Accident: <strong class="font-extrabold">{{ $filteredIncidents->filter(fn ($incident) => str_contains(strtolower($incident->ai_category ?: $incident->category), 'traffic') || str_contains(strtolower($incident->ai_category ?: $incident->category), 'accident'))->count() }}</strong></span>
-                    <!-- <span class="text-emerald-600">Resolved: <strong class="font-extrabold">{{ $filteredIncidents->where('status', 'resolved')->count() }}</strong></span> -->
                 </div>
             </div>
         </div>
     </div>
 
     <!-- Floating side panel (top-right) -->
-    <div class="pointer-events-none absolute bottom-6 right-6 top-6 z-10 hidden w-80 lg:block">
-        <div class="pointer-events-auto flex h-full flex-col rounded-2xl border border-slate-100 bg-white/95 p-4 shadow-lg shadow-slate-200/60 backdrop-blur-md">
-            <div class="mb-4 flex items-center justify-between gap-3">
-                <h2 class="text-base font-black text-slate-900">Mapped Incidents</h2>
-                <a href="/incidents" class="text-xs font-extrabold text-blue-600 hover:text-blue-700">View List</a>
-            </div>
+    <div id="incidentsPanel-wrapper" class="pointer-events-none absolute right-6 top-6 z-10 hidden w-80 lg:block">
+        <div id="incidentsPanel-card" class="pointer-events-auto flex flex-col rounded-2xl border border-slate-100 bg-white/95 p-4 shadow-lg shadow-slate-200/60 backdrop-blur-md">
+            <button type="button" onclick="toggleFloatingPanel('incidentsPanel')" class="mb-4 flex w-full cursor-pointer items-center justify-between gap-3 text-left">
+                <span class="flex items-center gap-2">
+                    <h2 class="text-base font-black text-slate-900">Mapped Incidents</h2>
+                    <svg id="incidentsPanel-chevron" class="h-4 w-4 shrink-0 text-slate-400 transition-transform duration-200" style="transform: rotate(-90deg)" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+                    </svg>
+                </span>
+                <a href="/incidents" onclick="event.stopPropagation()" class="text-xs font-extrabold text-blue-600 hover:text-blue-700">View List</a>
+            </button>
 
-            <div class="grid gap-3 overflow-y-auto pr-1">
-                @forelse($filteredIncidents as $incident)
-                    @php
-                        $category = $incident->ai_category ?: $incident->category;
-                        $location = $incident->manual_location ?: $incident->place_name ?? 'GPS location';
-                        $reportId = 'RQL-' . ($incident->created_at?->format('Y') ?? now()->format('Y')) . '-' . str_pad($incident->id, 4, '0', STR_PAD_LEFT);
-                        $pinColor = $categoryClass($category);
-                    @endphp
-                    <div class="grid grid-cols-[auto_1fr_auto] items-start gap-3 rounded-xl border border-slate-100 bg-slate-50 p-3.5">
-                        <div class="mt-1 h-3.5 w-3.5 rounded-full {{ $pinColor['bg'] }}"></div>
-                        <div class="min-w-0">
-                            <strong class="mb-1 block truncate text-sm text-slate-900">{{ $reportId }}</strong>
-                            <span class="block truncate text-xs font-extrabold text-slate-500">{{ $category }}</span>
-                            <small class="mt-0.5 block truncate leading-snug text-slate-400">{{ $location }}</small>
+            <div id="incidentsPanel-content" class="hidden flex min-h-0 flex-1 flex-col">
+                <div class="grid gap-3 overflow-y-auto pr-1">
+                    @forelse($filteredIncidents as $incident)
+                        @php
+                            $category = $incident->ai_category ?: $incident->category;
+                            $location = $incident->manual_location ?: $incident->place_name ?? 'GPS location';
+                            $reportId = 'RQL-' . ($incident->created_at?->format('Y') ?? now()->format('Y')) . '-' . str_pad($incident->id, 4, '0', STR_PAD_LEFT);
+                            $pinColor = $categoryClass($category);
+                        @endphp
+                        <div class="grid grid-cols-[auto_1fr_auto] items-start gap-3 rounded-xl border border-slate-100 bg-slate-50 p-3.5">
+                            <div class="mt-1 h-3.5 w-3.5 rounded-full {{ $pinColor['bg'] }}"></div>
+                            <div class="min-w-0">
+                                <strong class="mb-1 block truncate text-sm text-slate-900">{{ $reportId }}</strong>
+                                <span class="block truncate text-xs font-extrabold text-slate-500">{{ $category }}</span>
+                                <small class="mt-0.5 block truncate leading-snug text-slate-400">{{ $location }}</small>
+                            </div>
+                            <!-- <span class="whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-bold {{ $statusPill($incident->status) }}">{{ ucfirst($incident->status) }}</span> -->
                         </div>
-                        <!-- <span class="whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-bold {{ $statusPill($incident->status) }}">{{ ucfirst($incident->status) }}</span> -->
-                    </div>
-                @empty
-                    <div class="rounded-xl bg-slate-50 py-8 text-center">
-                        <h5 class="mb-1 font-extrabold text-slate-700">No mapped incidents</h5>
-                        <p class="text-sm text-slate-500">Try clearing the filters.</p>
-                    </div>
-                @endforelse
+                    @empty
+                        <div class="rounded-xl bg-slate-50 py-8 text-center">
+                            <h5 class="mb-1 font-extrabold text-slate-700">No mapped incidents</h5>
+                            <p class="text-sm text-slate-500">Try clearing the filters.</p>
+                        </div>
+                    @endforelse
+                </div>
             </div>
         </div>
     </div>
@@ -239,6 +255,21 @@
             setTimeout(() => leafletMapInstance.invalidateSize(), 350);
         });
     });
+
+    function toggleFloatingPanel(name) {
+        const content = document.getElementById(name + '-content');
+        if (!content) return;
+
+        const collapsing = !content.classList.contains('hidden');
+        const chevron = document.getElementById(name + '-chevron');
+        const wrapper = document.getElementById(name + '-wrapper');
+        const card = document.getElementById(name + '-card');
+
+        content.classList.toggle('hidden');
+        if (chevron) chevron.style.transform = collapsing ? 'rotate(-90deg)' : 'rotate(0deg)';
+        if (wrapper) wrapper.classList.toggle('bottom-6', !collapsing);
+        if (card) card.classList.toggle('h-full', !collapsing);
+    }
 </script>
 
 @endsection

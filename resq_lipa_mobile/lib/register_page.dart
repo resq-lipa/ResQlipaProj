@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
@@ -157,71 +158,76 @@ class _RegisterPageState extends State<RegisterPage> {
   InputDecoration _fieldDeco({required String hint, required IconData icon}) {
     return InputDecoration(
       hintText: hint,
-      hintStyle: const TextStyle(color: Colors.grey, fontSize: 13),
-      prefixIcon: Icon(icon, color: Colors.grey, size: 20),
+      hintStyle: const TextStyle(color: Color(0xFF94A3B8), fontSize: 14),
+      prefixIcon: Icon(icon, color: const Color(0xFF64748B), size: 21),
       filled: true,
-      fillColor: const Color(0xFFF5F5F5),
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Color(0xFFE0E0E0))),
-      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Color(0xFFE0E0E0))),
-      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Color(0xFFB71C1C), width: 1.5)),
-      contentPadding: const EdgeInsets.symmetric(vertical: 14, horizontal: 14),
+      fillColor: const Color(0xFFF8FAFC),
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(16),
+          borderSide: const BorderSide(color: Color(0xFFE2E8F0))),
+      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16),
+          borderSide: const BorderSide(color: Color(0xFFE2E8F0))),
+      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16),
+          borderSide: const BorderSide(color: Color(0xFFB42336), width: 2)),
+      contentPadding: const EdgeInsets.symmetric(vertical: 17, horizontal: 16),
     );
   }
 
   Widget _label(String text) => Padding(
     padding: const EdgeInsets.only(bottom: 8),
     child: Text(text,
-        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600,
-            color: Color(0xFF333333))),
+        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700,
+            color: Color(0xFF344054))),
   );
 
   Widget _cameraCard(String label, File? file, VoidCallback onTap) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
+    return Semantics(
+      button: true,
+      label: file == null ? label : 'Retake $label',
+      child: SizedBox(
         width: double.infinity,
-        padding: const EdgeInsets.symmetric(vertical: 16),
-        decoration: BoxDecoration(
-          color: file != null ? const Color(0xFFE8F5E9) : const Color(0xFFF5F5F5),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: file != null ? const Color(0xFF388E3C) : const Color(0xFFBDBDBD),
+        child: Material(
+          color: file != null ? const Color(0xFFF0FDF4) : const Color(0xFFF8FAFC),
+          clipBehavior: Clip.antiAlias,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
+            side: BorderSide(
+              color: file != null ? const Color(0xFF22A06B) : const Color(0xFFCBD5E1),
+            ),
           ),
-        ),
-        child: file != null
-            ? Column(
-                children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(8),
-                    child: Image.file(file, height: 100, fit: BoxFit.cover),
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: const [
-                      Icon(Icons.check_circle, color: Color(0xFF388E3C), size: 16),
-                      SizedBox(width: 4),
-                      Text('Tap to retake',
-                          style: TextStyle(fontSize: 12, color: Color(0xFF388E3C))),
+          child: InkWell(
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 16),
+              child: file != null
+                ? Column(
+                    children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(10),
+                        child: Image.file(file, height: 100, fit: BoxFit.cover),
+                      ),
+                      const SizedBox(height: 8),
+                      const Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(Icons.check_circle, color: Color(0xFF388E3C), size: 16),
+                          SizedBox(width: 4),
+                          Text('Tap to retake', style: TextStyle(fontSize: 12, color: Color(0xFF388E3C))),
+                        ],
+                      ),
+                    ],
+                  )
+                : Column(
+                    children: [
+                      const Icon(Icons.camera_alt_outlined, color: Color(0xFF64748B), size: 32),
+                      const SizedBox(height: 6),
+                      Text(label, style: const TextStyle(color: Color(0xFF475569), fontSize: 13, fontWeight: FontWeight.w600)),
+                      const SizedBox(height: 2),
+                      const Text('Camera only', style: TextStyle(color: Color(0xFF64748B), fontSize: 11)),
                     ],
                   ),
-                ],
-              )
-            : Column(
-                children: [
-                  const Icon(Icons.camera_alt_outlined, color: Colors.grey, size: 32),
-                  const SizedBox(height: 6),
-                  Text(label,
-                      style: const TextStyle(color: Colors.grey, fontSize: 13,
-                          fontWeight: FontWeight.w500)),
-                  const SizedBox(height: 2),
-                  const Text('Camera only',
-                      style: TextStyle(color: Colors.grey, fontSize: 11)),
-                ],
-              ),
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -229,61 +235,44 @@ class _RegisterPageState extends State<RegisterPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFB71C1C),
-      body: SafeArea(
+      backgroundColor: const Color(0xFFF7F8FC),
+      body: Stack(
+        children: [
+          const _RegisterHeroBackground(height: 220),
+          SafeArea(
         child: Column(
           children: [
             // Logo
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 20),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Container(
-                    width: 44, height: 44,
-                    decoration: const BoxDecoration(
-                        color: Colors.white24, shape: BoxShape.circle),
-                    child: const Icon(Icons.health_and_safety,
-                        color: Colors.white, size: 26),
-                  ),
-                  const SizedBox(width: 10),
-                  const Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('ResQ-Lipa', style: TextStyle(color: Colors.white,
-                          fontSize: 22, fontWeight: FontWeight.bold)),
-                      Text('Emergency Response',
-                          style: TextStyle(color: Colors.white70, fontSize: 11)),
-                    ],
-                  ),
-                ],
-              ),
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 22),
+              child: _RegisterBrandHeader(),
             ),
 
             // White card
             Expanded(
               child: Container(
                 width: double.infinity,
-                margin: const EdgeInsets.symmetric(horizontal: 24),
+                margin: const EdgeInsets.fromLTRB(20, 0, 20, 0),
                 decoration: BoxDecoration(
                   color: Colors.white,
-                  borderRadius: BorderRadius.circular(24),
-                  boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.15),
-                      blurRadius: 20, offset: const Offset(0, 8))],
+                  borderRadius: BorderRadius.circular(28),
+                  boxShadow: [BoxShadow(color: const Color(0xFF1D2533).withOpacity(0.14),
+                      blurRadius: 30, offset: const Offset(0, 12))],
                 ),
                 child: SingleChildScrollView(
-                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 28),
+                  keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                  padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 30),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Center(child: Text('Create Account',
-                          style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold,
-                              color: Color(0xFF1A2B4A)))),
+                      const Center(child: Text('Create your account',
+                          style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800,
+                              color: Color(0xFF1F2937)))),
                       const SizedBox(height: 4),
-                      const Center(child: Text('Join ResQ-Lipa today',
-                          style: TextStyle(fontSize: 13, color: Color(0xFF5B8DB8)))),
-                      const SizedBox(height: 20),
+                      const Center(child: Text('A few details and we will get you set up.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(fontSize: 14, color: Color(0xFF64748B)))),
+                      const SizedBox(height: 28),
 
                       // Error banner
                       if (_errorMessage != null) ...[
@@ -292,8 +281,8 @@ class _RegisterPageState extends State<RegisterPage> {
                           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                           decoration: BoxDecoration(
                             color: const Color(0xFFFFEBEE),
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: const Color(0xFFEF9A9A)),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: const Color(0xFFFECACA)),
                           ),
                           child: Row(
                             children: [
@@ -341,9 +330,9 @@ class _RegisterPageState extends State<RegisterPage> {
                       _label('Barangay'),
                       Container(
                         decoration: BoxDecoration(
-                          color: const Color(0xFFF5F5F5),
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: const Color(0xFFE0E0E0)),
+                          color: const Color(0xFFF8FAFC),
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: const Color(0xFFE2E8F0)),
                         ),
                         child: DropdownButtonHideUnderline(
                           child: DropdownButton<String>(
@@ -356,7 +345,7 @@ class _RegisterPageState extends State<RegisterPage> {
                             ),
                             icon: const Icon(Icons.keyboard_arrow_down, color: Colors.grey),
                             padding: const EdgeInsets.symmetric(horizontal: 12),
-                            borderRadius: BorderRadius.circular(12),
+                            borderRadius: BorderRadius.circular(16),
                             items: _barangays.map((b) => DropdownMenuItem(
                                 value: b,
                                 child: Text(b, style: const TextStyle(fontSize: 13)))
@@ -403,12 +392,13 @@ class _RegisterPageState extends State<RegisterPage> {
                       const SizedBox(height: 20),
 
                       // Photo section
-                      const Divider(),
-                      const SizedBox(height: 12),
-                      const Text('Identity Verification',
-                          style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold,
-                              color: Color(0xFF1A2B4A))),
-                      const SizedBox(height: 4),
+                      const Divider(height: 36),
+                      const Row(children: [
+                        Icon(Icons.verified_user_outlined, color: Color(0xFFB42336)),
+                        SizedBox(width: 10),
+                        Text('Identity verification', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: Color(0xFF1F2937))),
+                      ]),
+                      const SizedBox(height: 8),
                       const Text(
                         'Photos are required for account verification. Camera only — no gallery uploads.',
                         style: TextStyle(fontSize: 11, color: Color(0xFF5B8DB8)),
@@ -430,17 +420,17 @@ class _RegisterPageState extends State<RegisterPage> {
                       // Submit
                       SizedBox(
                         width: double.infinity,
-                        height: 54,
+                        height: 56,
                         child: ElevatedButton(
                           onPressed: _isLoading ? null : _handleRegister,
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFFB71C1C),
+                            backgroundColor: const Color(0xFFB42336),
                             foregroundColor: Colors.white,
                             disabledBackgroundColor:
                                 const Color(0xFFB71C1C).withOpacity(0.6),
                             shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(14)),
-                            elevation: 3,
+                                borderRadius: BorderRadius.circular(16)),
+                            elevation: 0,
                           ),
                           child: _isLoading
                               ? const Row(
@@ -463,8 +453,8 @@ class _RegisterPageState extends State<RegisterPage> {
                       const SizedBox(height: 16),
 
                       Center(
-                        child: GestureDetector(
-                          onTap: () => Navigator.pop(context),
+                        child: TextButton(
+                          onPressed: () => Navigator.pop(context),
                           child: const Text.rich(TextSpan(
                             text: 'Already have an account? ',
                             style: TextStyle(color: Color(0xFF5B8DB8), fontSize: 13),
@@ -483,14 +473,51 @@ class _RegisterPageState extends State<RegisterPage> {
               ),
             ),
 
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 16),
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 16),
               child: Text('Lipa City Emergency Response System',
-                  style: TextStyle(color: Colors.white.withOpacity(0.7), fontSize: 12)),
+                  style: TextStyle(color: Color(0xFF64748B), fontSize: 12)),
             ),
           ],
         ),
+          ),
+        ],
       ),
     );
   }
+}
+
+class _RegisterHeroBackground extends StatelessWidget {
+  const _RegisterHeroBackground({required this.height});
+  final double height;
+  @override
+  Widget build(BuildContext context) => SizedBox(height: height, width: double.infinity, child: Stack(fit: StackFit.expand, children: [
+    ImageFiltered(
+      imageFilter: ImageFilter.blur(sigmaX: 2.5, sigmaY: 2.5),
+      child: Image.asset(
+        'assets/images/lipa-city.jpg',
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => const ColoredBox(color: Color(0xFF8C1B2C)),
+      ),
+    ),
+    const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xE67F1024), Color(0xD9B42336), Color(0xCC691021)]))),
+  ]));
+}
+
+class _RegisterBrandHeader extends StatelessWidget {
+  const _RegisterBrandHeader();
+  @override
+  Widget build(BuildContext context) => const Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+    _RegisterCitySeal(), SizedBox(width: 12),
+    Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text('ResQ-Lipa', style: TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w800)),
+      Text('Emergency Response', style: TextStyle(color: Color(0xFFEFCAD0), fontSize: 12, fontWeight: FontWeight.w500)),
+    ]),
+  ]);
+}
+
+class _RegisterCitySeal extends StatelessWidget {
+  const _RegisterCitySeal();
+  @override
+  Widget build(BuildContext context) => Container(width: 48, height: 48, padding: const EdgeInsets.all(3), decoration: const BoxDecoration(color: Color(0x33FFFFFF), shape: BoxShape.circle), child: ClipOval(child: Image.asset('assets/images/LC_logo.jpg', fit: BoxFit.contain, errorBuilder: (_, __, ___) => const Icon(Icons.location_city_rounded, color: Colors.white))));
 }

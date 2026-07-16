@@ -41,9 +41,7 @@ class _LoginPageState extends State<LoginPage> with SingleTickerProviderStateMix
   }
 
   String? _validate() {
-    final email = _emailController.text.trim();
-    if (email.isEmpty || _passwordController.text.isEmpty) return 'Please fill in all fields.';
-    if (!RegExp(r'^[^@]+@[^@]+\.[^@]+').hasMatch(email)) return 'Enter a valid email address.';
+    if (_emailController.text.trim().isEmpty || _passwordController.text.isEmpty) return 'Please fill in all fields.';
     if (_passwordController.text.length < 6) return 'Password must be at least 6 characters.';
     return null;
   }
@@ -57,7 +55,7 @@ class _LoginPageState extends State<LoginPage> with SingleTickerProviderStateMix
       final response = await http.post(
         Uri.parse('${AppConfig.baseUrl}/api/login'),
         headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
-        body: jsonEncode({'email': _emailController.text.trim(), 'password': _passwordController.text}),
+        body: jsonEncode({'login': _emailController.text.trim(), 'password': _passwordController.text}),
       ).timeout(const Duration(seconds: 15));
       final body = jsonDecode(response.body) as Map<String, dynamic>;
       if (!mounted) return;
@@ -130,18 +128,17 @@ class _LoginPageState extends State<LoginPage> with SingleTickerProviderStateMix
                             opacity: _fadeAnimation,
                             child: _AuthCard(
                               title: 'Welcome back',
-                              subtitle: 'Sign in to access your emergency services.',
+                              subtitle: 'Sign in to report and stay updated on incidents in your area.',
                               child: AutofillGroup(
                                 child: Column(
                                   children: [
                                     _AuthField(
                                       controller: _emailController,
-                                      label: 'Email address',
-                                      hint: 'name@example.com',
+                                      label: 'Username or Email',
+                                      hint: 'Enter your username or email',
                                       icon: Icons.mail_outline_rounded,
-                                      keyboardType: TextInputType.emailAddress,
                                       textInputAction: TextInputAction.next,
-                                      autofillHints: const [AutofillHints.email],
+                                      autofillHints: const [AutofillHints.username, AutofillHints.email],
                                     ),
                                     const SizedBox(height: 18),
                                     _AuthField(
@@ -189,7 +186,7 @@ class _LoginPageState extends State<LoginPage> with SingleTickerProviderStateMix
                             ),
                           ),
                           const SizedBox(height: 22),
-                          const Text('Lipa City Emergency Response System', style: TextStyle(color: Color(0xFF64748B), fontSize: 12)),
+                          const Text('Lipa City Incident Reporting System', style: TextStyle(color: Color(0xFF64748B), fontSize: 12)),
                         ],
                       ),
                     ),
@@ -278,7 +275,7 @@ class _LoginBrandHeader extends StatelessWidget {
     _LoginCitySeal(), SizedBox(width: 12),
     Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text('ResQ-Lipa', style: TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.w800, letterSpacing: -.5)),
-      Text('Emergency Response', style: TextStyle(color: Color(0xFFEFCAD0), fontSize: 12, fontWeight: FontWeight.w500)),
+      Text('Incident Reporting', style: TextStyle(color: Color(0xFFEFCAD0), fontSize: 12, fontWeight: FontWeight.w500)),
     ]),
   ]);
 }

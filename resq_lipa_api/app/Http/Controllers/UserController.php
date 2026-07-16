@@ -379,14 +379,21 @@ class UserController extends Controller
     public function apiLogin(Request $request) //Mobile app login endpoint
     {
         $request->validate([
-            'email'    => 'required|email',
+            'login'    => 'required|string|max:255',
             'password' => 'required',
         ]);
 
-        $user = User::where('email', $request->email)->first();
+        $login = trim($request->login);
+        $user = User::where('email', $login)
+            ->orWhere('username', $login)
+            ->first();
 
-        if (! $user || ! Hash::check($request->password, $user->password)) {
-            return response()->json(['message' => 'Invalid email or password.'], 401);
+        if (! $user || $user->role === 'admin') {
+            return response()->json(['message' => 'Account not found.'], 401);
+        }
+
+        if (! Hash::check($request->password, $user->password)) {
+            return response()->json(['message' => 'Invalid username/email or password.'], 401);
         }
 
         if ($user->account_status !== 'active') {

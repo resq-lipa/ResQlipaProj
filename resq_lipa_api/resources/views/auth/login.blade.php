@@ -31,7 +31,7 @@
             <p class="mb-3 text-xs font-bold uppercase tracking-widest text-white/70">City Government of Lipa</p>
             <h1 class="mb-6 text-6xl font-black leading-tight">ResQ-Lipa Admin Portal</h1>
             <p class="max-w-xl text-lg leading-8 text-white/75">
-                Monitor emergency reports, verify resident accounts, and coordinate official response from one secure dashboard.
+                Stay informed on emergency and incident reports across the city, all in one secure dashboard.
             </p>
 
             <div class="mt-8 flex items-center gap-3">
@@ -44,17 +44,17 @@
             <div class="rounded-3xl border border-white/20 bg-white/10 p-6 backdrop-blur-xl transition duration-500 hover:-translate-y-2 hover:scale-[1.03] hover:bg-white/15 hover:shadow-2xl">
                 <div class="mb-4 h-1 w-8 rounded-full bg-white/80"></div>
                 <h3 class="mb-2 font-bold">Incident Monitoring</h3>
-                <p class="text-sm leading-6 text-white/70">Track incoming reports and response status.</p>
+                <p class="text-sm leading-6 text-white/70">Track incoming reports as they happen across the city.</p>
             </div>
             <div class="rounded-3xl border border-white/20 bg-white/10 p-6 backdrop-blur-xl transition duration-500 hover:-translate-y-2 hover:scale-[1.03] hover:bg-white/15 hover:shadow-2xl">
                 <div class="mb-4 h-1 w-8 rounded-full bg-white/80"></div>
-                <h3 class="mb-2 font-bold">Resident Verification</h3>
-                <p class="text-sm leading-6 text-white/70">Review submitted identities and documents.</p>
+                <h3 class="mb-2 font-bold">Interactive Map</h3>
+                <p class="text-sm leading-6 text-white/70">Visualize incidents and hotspots citywide.</p>
             </div>
             <div class="rounded-3xl border border-white/20 bg-white/10 p-6 backdrop-blur-xl transition duration-500 hover:-translate-y-2 hover:scale-[1.03] hover:bg-white/15 hover:shadow-2xl">
                 <div class="mb-4 h-1 w-8 rounded-full bg-white/80"></div>
-                <h3 class="mb-2 font-bold">Operations Dashboard</h3>
-                <p class="text-sm leading-6 text-white/70">Support admin and official workflows.</p>
+                <h3 class="mb-2 font-bold">Centralized Dashboard</h3>
+                <p class="text-sm leading-6 text-white/70">A single, organized view for city officials.</p>
             </div>
         </div>
     </section>
@@ -90,7 +90,7 @@
                         name="username"
                         class="w-full rounded-lg border border-gray-300 px-4 py-3 text-gray-700 placeholder-gray-400 shadow-sm transition focus:border-[#6B0013] focus:ring-4 focus:ring-red-100 focus:outline-none"
                         value="{{ old('username') }}"
-                        placeholder="admin@resqlipa.gov.ph"
+                        placeholder="Enter username or email"
                         required
                     >
                 </div>

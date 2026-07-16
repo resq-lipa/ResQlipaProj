@@ -18,24 +18,7 @@
         });
     }
 
-    if (request('status')) {
-        $filteredIncidents = $filteredIncidents->where('status', request('status'));
-    }
-
     $totalIncidents = $filteredIncidents->count();
-    $pendingCount = $filteredIncidents->where('status', 'pending')->count();
-    $reviewingCount = $filteredIncidents->where('status', 'reviewing')->count();
-    $resolvedCount = $filteredIncidents->where('status', 'resolved')->count();
-
-    $statusPill = function ($status) {
-        return match ($status) {
-            'pending' => 'bg-red-100 text-red-700',
-            'reviewing' => 'bg-blue-100 text-blue-700',
-            'resolved' => 'bg-emerald-100 text-emerald-700',
-            'dismissed' => 'bg-slate-200 text-slate-600',
-            default => 'bg-slate-200 text-slate-600',
-        };
-    };
 
     $priorityPill = function ($priority) {
         return match (strtolower($priority)) {
@@ -52,7 +35,7 @@
     <div class="mb-6 flex items-start justify-between gap-4">
         <div>
             <h1 class="mb-1.5 text-2xl font-extrabold text-slate-900">Incident Monitoring</h1>
-            <p class="text-slate-500">Real-time incident tracking and management</p>
+            <p class="text-slate-500">Citywide incident reports monitoring</p>
         </div>
     </div>
 
@@ -71,13 +54,13 @@
                 >
             </div>
 
-            <select name="status" class="min-w-40 flex-1 rounded-xl border border-slate-300 px-4 py-2.5 text-sm text-slate-700 shadow-sm focus:border-[#6B0013] focus:outline-none focus:ring-4 focus:ring-red-100">
+            <!-- <select name="status" class="min-w-40 flex-1 rounded-xl border border-slate-300 px-4 py-2.5 text-sm text-slate-700 shadow-sm focus:border-[#6B0013] focus:outline-none focus:ring-4 focus:ring-red-100">
                 <option value="">All Status</option>
                 <option value="pending" {{ request('status') == 'pending' ? 'selected' : '' }}>Pending</option>
                 <option value="reviewing" {{ request('status') == 'reviewing' ? 'selected' : '' }}>Reviewing</option>
                 <option value="resolved" {{ request('status') == 'resolved' ? 'selected' : '' }}>Resolved</option>
                 <option value="dismissed" {{ request('status') == 'dismissed' ? 'selected' : '' }}>Dismissed</option>
-            </select>
+            </select> -->
 
             <button type="submit" style="border-radius: 0.5rem;" class="appearance-none rounded-xl bg-[#6B0013] px-6 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#50000f]">
                 Filter
@@ -86,9 +69,6 @@
 
         <div class="mt-4 flex flex-wrap gap-5 text-sm text-slate-700">
             <span>Total: <strong class="font-extrabold">{{ $totalIncidents }}</strong> incidents</span>
-            <span class="text-red-600">Pending: <strong class="font-extrabold">{{ $pendingCount }}</strong></span>
-            <span class="text-blue-600">Reviewing: <strong class="font-extrabold">{{ $reviewingCount }}</strong></span>
-            <span class="text-emerald-600">Resolved: <strong class="font-extrabold">{{ $resolvedCount }}</strong></span>
         </div>
     </div>
 
@@ -104,7 +84,7 @@
                     <th class="px-5 py-3">Location</th>
                     <th class="px-5 py-3">Reporter</th>
                     <th class="px-5 py-3">Time</th>
-                    <th class="px-5 py-3">Status</th>
+                    <!-- <th class="px-5 py-3">Status</th> -->
                     <th class="px-5 py-3">Priority</th>
                     <th class="px-5 py-3">AI Score</th>
                     <th class="w-px whitespace-nowrap px-5 py-3 text-right">Actions</th>
@@ -154,9 +134,6 @@
                             </div>
                         </td>
                         <td class="px-5 py-4">
-                            <span class="whitespace-nowrap rounded-full px-3 py-1 text-xs font-bold {{ $statusPill($incident->status) }}">{{ ucfirst($incident->status) }}</span>
-                        </td>
-                        <td class="px-5 py-4">
                             <span class="whitespace-nowrap rounded-full px-3 py-1 text-xs font-bold {{ $priorityPill($priority) }}">{{ $priority }}</span>
                         </td>
                         <td class="px-5 py-4 font-bold text-emerald-600">{{ $score }}</td>
@@ -166,7 +143,7 @@
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="9" class="px-5 py-16 text-center">
+                        <td colspan="8" class="px-5 py-16 text-center">
                             <h5 class="mb-1 font-extrabold text-slate-700">No incident reports yet</h5>
                             <p class="text-slate-500">Incoming mobile app reports will appear here.</p>
                         </td>

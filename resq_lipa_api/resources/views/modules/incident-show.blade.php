@@ -93,43 +93,6 @@
             </section>
 
             <section class="rounded-2xl border border-slate-100 bg-white p-6 shadow-lg shadow-slate-200/60">
-                <h2 class="mb-5 text-lg font-black text-slate-900">Incident Timeline</h2>
-                <div class="grid gap-0">
-                    <div class="relative grid min-h-14.5 grid-cols-[34px_1fr] gap-2.5">
-                        <span class="h-7.5 w-7.5 rounded-full border-[7px] border-emerald-200 bg-emerald-100"></span>
-                        <div>
-                            <strong class="block text-slate-900">Report submitted</strong>
-                            <small class="mt-0.5 block text-slate-400">{{ $incident->created_at?->format('H:i:s') }}</small>
-                        </div>
-                        <div class="absolute left-3.5 top-7 bottom-0 w-0.5 bg-emerald-100"></div>
-                    </div>
-                    <div class="relative grid min-h-14.5 grid-cols-[34px_1fr] gap-2.5">
-                        <span class="h-7.5 w-7.5 rounded-full border-[7px] border-emerald-200 bg-emerald-100"></span>
-                        <div>
-                            <strong class="block text-slate-900">AI classification complete</strong>
-                            <small class="mt-0.5 block text-slate-400">{{ $incident->created_at?->addSeconds(5)?->format('H:i:s') }}</small>
-                        </div>
-                        <div class="absolute left-3.5 top-7 bottom-0 w-0.5 bg-emerald-100"></div>
-                    </div>
-                    <div class="relative grid min-h-14.5 grid-cols-[34px_1fr] gap-2.5">
-                        <span class="h-7.5 w-7.5 rounded-full border-[7px] {{ $incident->status !== 'pending' ? 'border-emerald-200 bg-emerald-100' : 'border-blue-200 bg-blue-100' }}"></span>
-                        <div>
-                            <strong class="block text-slate-900">Status: {{ ucfirst($incident->status) }}</strong>
-                            <small class="mt-0.5 block text-slate-400">{{ $incident->updated_at?->format('H:i:s') }}</small>
-                        </div>
-                        <div class="absolute left-3.5 top-7 bottom-0 w-0.5 bg-emerald-100"></div>
-                    </div>
-                    <div class="relative grid min-h-14.5 grid-cols-[34px_1fr] gap-2.5">
-                        <span class="h-7.5 w-7.5 rounded-full border-[7px] {{ $incident->status === 'resolved' ? 'border-emerald-200 bg-emerald-100' : 'border-slate-200 bg-slate-100' }}"></span>
-                        <div>
-                            <strong class="block text-slate-900">Incident resolved</strong>
-                            <small class="mt-0.5 block text-slate-400">{{ $incident->status === 'resolved' ? $incident->updated_at?->format('H:i:s') : 'Pending' }}</small>
-                        </div>
-                    </div>
-                </div>
-            </section>
-
-            <section class="rounded-2xl border border-slate-100 bg-white p-6 shadow-lg shadow-slate-200/60">
                 <h2 class="mb-4 text-lg font-black text-slate-900">Uploaded Photos</h2>
                 @if(count($photos))
                     <div class="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
@@ -175,10 +138,10 @@
                         <span class="mb-1 block text-xs font-bold uppercase text-slate-400">Category</span>
                         <strong class="block text-slate-900">{{ $incident->category }}</strong>
                     </div>
-                    <div class="border-b border-slate-100 pb-3.5">
+                    <!-- <div class="border-b border-slate-100 pb-3.5">
                         <span class="mb-1 block text-xs font-bold uppercase text-slate-400">Status</span>
                         <strong class="block text-slate-900">{{ ucfirst($incident->status) }}</strong>
-                    </div>
+                    </div> -->
                     <div class="border-b border-slate-100 pb-3.5">
                         <span class="mb-1 block text-xs font-bold uppercase text-slate-400">Priority</span>
                         <strong class="block text-slate-900">{{ $priority }}</strong>

@@ -759,6 +759,7 @@ class _OfficialHomePageState extends State<OfficialHomePage> {
       },
     );
   }
+  
 
   // ─── Bottom Bar ────────────────────────────────────────────────────────────
   Widget _buildBottomBar() {

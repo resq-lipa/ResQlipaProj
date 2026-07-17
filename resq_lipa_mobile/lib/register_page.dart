@@ -27,6 +27,7 @@ class _RegisterPageState extends State<RegisterPage> {
   bool    _isLoading        = false;
   String? _errorMessage;
   String? _selectedBarangay;
+  String? _selectedIdType;
   final Map<String, String> _fieldErrors = {};
 
   File? _selfie;
@@ -49,6 +50,13 @@ class _RegisterPageState extends State<RegisterPage> {
     'San Lucas', 'San Salvador', 'San Sebastian', 'Santo Niño',
     'Santo Toribio', 'Sapac', 'Sico', 'Talisay', 'Tambo',
     'Tangob', 'Tanguay', 'Tibig', 'Tipacan',
+  ];
+
+  final List<String> _validIdTypes = [
+    'PhilSys National ID', 'Passport', "Driver's License", 'UMID',
+    'SSS ID', 'GSIS eCard', 'PhilHealth ID', 'TIN ID', 'Postal ID',
+    'Voter\'s ID / Certificate', 'PRC ID', 'Senior Citizen ID', 'PWD ID',
+    'Barangay ID', 'OFW ID', 'School ID',
   ];
 
   @override
@@ -96,6 +104,7 @@ class _RegisterPageState extends State<RegisterPage> {
         return RegExp(r'^[^@]+@[^@]+\.[^@]+').hasMatch(_emailController.text.trim()) ? null : 'Enter a valid email address.';
       case 'phone': return _phoneController.text.trim().isEmpty ? 'Enter your phone number.' : null;
       case 'barangay': return _selectedBarangay == null ? 'Select your barangay.' : null;
+      case 'idType': return _selectedIdType == null ? 'Select the type of ID you will submit.' : null;
       case 'password':
         if (_passwordController.text.length < 8) return 'Use at least 8 characters.';
         return RegExp(r'[A-Za-z]').hasMatch(_passwordController.text) && RegExp(r'[0-9]').hasMatch(_passwordController.text) ? null : 'Include at least one letter and one number.';
@@ -108,7 +117,7 @@ class _RegisterPageState extends State<RegisterPage> {
   }
 
   Map<String, String> _validateAllFields() {
-    const fields = ['fullName', 'username', 'email', 'phone', 'barangay', 'password', 'confirmPassword', 'selfie', 'idFront', 'idBack'];
+    const fields = ['fullName', 'username', 'email', 'phone', 'barangay', 'password', 'confirmPassword', 'idType', 'selfie', 'idFront', 'idBack'];
     return {for (final field in fields) if (_validateField(field) case final error?) field: error};
   }
 
@@ -143,6 +152,7 @@ class _RegisterPageState extends State<RegisterPage> {
       request.fields['email']             = _emailController.text.trim();
       request.fields['phone_number']      = _phoneController.text.trim();
       request.fields['barangay']          = _selectedBarangay!;
+      request.fields['valid_id_type']     = _selectedIdType!;
       request.fields['password']          = _passwordController.text;
       request.fields['password_confirmation'] = _confirmPwController.text;
 
@@ -173,6 +183,7 @@ class _RegisterPageState extends State<RegisterPage> {
           'email': 'email',
           'phone_number': 'phone',
           'barangay': 'barangay',
+          'valid_id_type': 'idType',
           'password': 'password',
           'password_confirmation': 'confirmPassword',
           'selfie': 'selfie',
@@ -293,6 +304,7 @@ class _RegisterPageState extends State<RegisterPage> {
       _passwordController.text.isNotEmpty ||
       _confirmPwController.text.isNotEmpty ||
       _selectedBarangay != null ||
+      _selectedIdType != null ||
       _selfie != null ||
       _idFront != null ||
       _idBack != null;
@@ -523,6 +535,39 @@ class _RegisterPageState extends State<RegisterPage> {
                         ),
                       ),
                       const SizedBox(height: 20),
+
+                      _label('Valid ID Type'),
+                      Container(
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF8FAFC),
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: _fieldErrors['idType'] != null ? const Color(0xFFB42336) : const Color(0xFFE2E8F0)),
+                        ),
+                        child: DropdownButtonHideUnderline(
+                          child: DropdownButton<String>(
+                            value: _selectedIdType,
+                            isExpanded: true,
+                            hint: const Padding(
+                              padding: EdgeInsets.only(left: 4),
+                              child: Text('Select the ID you will submit', style: TextStyle(color: Colors.grey, fontSize: 13)),
+                            ),
+                            icon: const Icon(Icons.keyboard_arrow_down, color: Colors.grey),
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                            borderRadius: BorderRadius.circular(16),
+                            items: _validIdTypes.map((idType) => DropdownMenuItem(
+                              value: idType,
+                              child: Text(idType, style: const TextStyle(fontSize: 13)),
+                            )).toList(),
+                            onChanged: (value) => setState(() {
+                              _selectedIdType = value;
+                              _fieldErrors.remove('idType');
+                            }),
+                          ),
+                        ),
+                      ),
+                      if (_fieldErrors['idType'] != null) _InlineFieldError(_fieldErrors['idType']!),
+                      const SizedBox(height: 8),
+                      const Text('Use the same ID type for the front and back photos below.', style: TextStyle(fontSize: 11, color: Color(0xFF64748B))),
 
                       // Photo section
                       const Divider(height: 36),

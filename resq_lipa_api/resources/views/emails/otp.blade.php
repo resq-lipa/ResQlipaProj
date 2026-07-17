@@ -13,7 +13,7 @@
         {{ $otp }}
       </span>
     </div>
-    <p style="color:#666;font-size:13px;">This code expires in <strong>10 minutes</strong>.</p>
+    <p style="color:#666;font-size:13px;">This code expires in <strong>5 minutes</strong>.</p>
     <p style="color:#666;font-size:13px;">If you did not request this, ignore this email.</p>
     <hr style="border:none;border-top:1px solid #eee;margin:24px 0;">
     <p style="color:#aaa;font-size:11px;text-align:center;">

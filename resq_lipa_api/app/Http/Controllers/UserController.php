@@ -483,6 +483,7 @@ class UserController extends Controller
             'email'            => 'required|email|unique:users,email',
             'phone_number'     => 'required|string',
             'barangay'         => 'required|string',
+            'valid_id_type'    => 'required|string|max:100',
             'password'         => ['required', 'min:8', 'regex:/[A-Za-z]/', 'regex:/[0-9]/', 'confirmed'],
             'selfie'           => 'required|file|mimes:jpeg,jpg,png|max:10240',
             'valid_id_front'   => 'required|file|mimes:jpeg,jpg,png|max:10240',
@@ -507,7 +508,7 @@ class UserController extends Controller
         $idBackPath  = $request->file('valid_id_back')->store('registrations/id_backs', 'public');
 
         $otp             = str_pad(random_int(0, 999999), 6, '0', STR_PAD_LEFT);
-        $expiresAtCarbon = now()->addMinutes(10);
+        $expiresAtCarbon = now()->addMinutes(5);
 
         // Token doubles as the "user_id" the Flutter app already expects
         // (an int), so the mobile app needs no changes.
@@ -521,6 +522,7 @@ class UserController extends Controller
             'email'               => $request->email,
             'phone_number'        => $phone,
             'barangay'            => $request->barangay,
+            'valid_id_type'       => $request->valid_id_type,
             'password'            => bcrypt($request->password),
             'selfie_path'         => $selfiePath,
             'valid_id_front_path' => $idFrontPath,
@@ -597,6 +599,7 @@ class UserController extends Controller
                 'original_email'      => $pending['email'],
                 'phone_number'        => $pending['phone_number'],
                 'barangay'            => $pending['barangay'],
+                'valid_id_type'       => $pending['valid_id_type'],
                 'password'            => $pending['password'], // already hashed
                 'role'                => 'resident',
                 'account_status'      => 'pending', // still awaits admin approval
@@ -627,7 +630,7 @@ class UserController extends Controller
         }
 
         $otp             = str_pad(random_int(0, 999999), 6, '0', STR_PAD_LEFT);
-        $expiresAtCarbon = now()->addMinutes(10);
+        $expiresAtCarbon = now()->addMinutes(5);
 
         $pending['otp']            = $otp;
         $pending['otp_expires_at'] = $expiresAtCarbon->toDateTimeString();

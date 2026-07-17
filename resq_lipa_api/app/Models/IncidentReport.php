@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class IncidentReport extends Model
 {
@@ -11,8 +12,9 @@ class IncidentReport extends Model
         'reference_number',
         'category', 'description', 'location_mode',
         'latitude', 'longitude', 'manual_location',
+        'place_name', 'barangay', 'assigned_barangay',
         'reporter_name', 'reporter_contact',
-        'photos', 'status',
+        'photos', 'status', 'priority',
         'ai_category', 'ai_confidence', 'is_flagged_false',
     ];
 
@@ -23,6 +25,11 @@ class IncidentReport extends Model
         'ai_confidence'    => 'float',
         'is_flagged_false' => 'boolean',
     ];
+
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
 
     protected static function boot()
     {

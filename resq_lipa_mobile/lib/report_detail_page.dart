@@ -1,10 +1,17 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
 import '../services/incident_report_service.dart';
 
 class ReportDetailPage extends StatelessWidget {
   final Map<String, dynamic> report;
+  final bool showMapAction;
 
-  const ReportDetailPage({super.key, required this.report});
+  const ReportDetailPage({
+    super.key,
+    required this.report,
+    this.showMapAction = false,
+  });
 
   // ── Backend field names can vary — read the first matching key ────────────
   String _field(List<String> keys, [String fallback = '—']) {
@@ -110,6 +117,30 @@ class ReportDetailPage extends StatelessWidget {
     );
   }
 
+  void _openMap(BuildContext context) {
+    final lat = _latitude;
+    final lng = _longitude;
+
+    if (lat == null || lng == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Map coordinates are not available for this report.')),
+      );
+      return;
+    }
+
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ReportLocationMapPage(
+          title: _code,
+          locationText: _locationText,
+          latitude: lat,
+          longitude: lng,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -139,7 +170,7 @@ class ReportDetailPage extends StatelessWidget {
             const SizedBox(height: 16),
             _buildDescriptionCard(),
             const SizedBox(height: 16),
-            _buildLocationCard(),
+            _buildLocationCard(context),
             const SizedBox(height: 16),
             if (_photoUrls.isNotEmpty) ...[
               _buildPhotosCard(context),
@@ -224,7 +255,7 @@ class ReportDetailPage extends StatelessWidget {
     );
   }
 
-  Widget _buildLocationCard() {
+  Widget _buildLocationCard(BuildContext context) {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(16),
@@ -247,6 +278,24 @@ class ReportDetailPage extends StatelessWidget {
             const SizedBox(height: 6),
             Text('${_latitude!.toStringAsFixed(5)}, ${_longitude!.toStringAsFixed(5)}',
                 style: const TextStyle(fontSize: 11, color: Colors.grey)),
+          ],
+          if (showMapAction) ...[
+            const SizedBox(height: 14),
+            SizedBox(
+              width: double.infinity,
+              height: 46,
+              child: ElevatedButton.icon(
+                onPressed: () => _openMap(context),
+                icon: const Icon(Icons.map_outlined, size: 18),
+                label: const Text('Open Map', style: TextStyle(fontWeight: FontWeight.bold)),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF1976D2),
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  elevation: 0,
+                ),
+              ),
+            ),
           ],
         ],
       ),
@@ -334,6 +383,95 @@ class ReportDetailPage extends StatelessWidget {
               const SizedBox(width: 8),
               Text(_reporterContact, style: const TextStyle(fontSize: 13, color: Color(0xFF444444))),
             ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class ReportLocationMapPage extends StatelessWidget {
+  final String title;
+  final String locationText;
+  final double latitude;
+  final double longitude;
+
+  const ReportLocationMapPage({
+    super.key,
+    required this.title,
+    required this.locationText,
+    required this.latitude,
+    required this.longitude,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final point = LatLng(latitude, longitude);
+
+    return Scaffold(
+      appBar: AppBar(
+        backgroundColor: const Color(0xFFB71C1C),
+        foregroundColor: Colors.white,
+        title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+      ),
+      body: Stack(
+        children: [
+          FlutterMap(
+            options: MapOptions(
+              initialCenter: point,
+              initialZoom: 17,
+            ),
+            children: [
+              TileLayer(
+                urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                userAgentPackageName: 'com.example.resq_lipa_mobile',
+              ),
+              MarkerLayer(
+                markers: [
+                  Marker(
+                    point: point,
+                    width: 52,
+                    height: 52,
+                    child: const Icon(Icons.location_pin, color: Color(0xFFB71C1C), size: 52),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          Positioned(
+            left: 16,
+            right: 16,
+            bottom: 20,
+            child: Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(14),
+                boxShadow: [
+                  BoxShadow(color: Colors.black.withOpacity(0.14), blurRadius: 12, offset: const Offset(0, 4)),
+                ],
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Icon(Icons.location_on, color: Color(0xFFB71C1C), size: 22),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(locationText,
+                            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Color(0xFF1A2B4A))),
+                        const SizedBox(height: 3),
+                        Text('${latitude.toStringAsFixed(5)}, ${longitude.toStringAsFixed(5)}',
+                            style: const TextStyle(fontSize: 11, color: Colors.grey)),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
         ],
       ),

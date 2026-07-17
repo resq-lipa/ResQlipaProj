@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'profile_page.dart';
+import 'report_detail_page.dart';
+import '../services/incident_report_service.dart';
 
 class OfficialHomePage extends StatefulWidget {
   const OfficialHomePage({super.key, this.currentUserId = 0, this.currentUserName = '', this.currentUserUsername = '', this.currentUserEmail = '', this.currentUserPhone = '', this.currentUserBarangay = '', this.currentAccountStatus = '', this.currentProfilePhotoUrl});
@@ -18,100 +20,36 @@ class _OfficialHomePageState extends State<OfficialHomePage> {
   bool _isLoadingIncidents = false;
   late String? _profilePhotoUrl;
 
-  String _selectedStatus = 'All Status';
-  String _selectedPriority = 'All Priority';
+  String _selectedIncidentType = 'All Types';
 
-  final List<String> _statusOptions = [
-    'All Status',
-    'Pending',
-    'Responding',
-    'Resolved',
-    'Active',
-  ];
-
-  final List<String> _priorityOptions = [
-    'All Priority',
-    'High',
-    'Medium',
-    'Low',
-  ];
-
-  // Dummy incidents — replace with API response
-  List<Map<String, dynamic>> _allIncidents = [
-    {
-      'type': 'Fire',
-      'code': 'RQL-2026-0547',
-      'barangay': 'Balete',
-      'reporter': 'Juan Dela Cruz',
-      'time': '10 mins ago',
-      'status': 'Responding',
-      'priority': 'High',
-    },
-    {
-      'type': 'Accident',
-      'code': 'RQL-2026-0546',
-      'barangay': 'Balete',
-      'reporter': 'Maria Santos',
-      'time': '25 mins ago',
-      'status': 'Pending',
-      'priority': 'Medium',
-    },
-    {
-      'type': 'Medical',
-      'code': 'RQL-2026-0545',
-      'barangay': 'Balete',
-      'reporter': 'Pedro Reyes',
-      'time': '45 mins ago',
-      'status': 'Responding',
-      'priority': 'High',
-    },
-    {
-      'type': 'Traffic',
-      'code': 'RQL-2026-0544',
-      'barangay': 'Balete',
-      'reporter': 'Ana Garcia',
-      'time': '1 hour ago',
-      'status': 'Pending',
-      'priority': 'Low',
-    },
-    {
-      'type': 'Crime',
-      'code': 'RQL-2026-0543',
-      'barangay': 'Balete',
-      'reporter': 'Carlos Mendoza',
-      'time': '2 hours ago',
-      'status': 'Resolved',
-      'priority': 'High',
-    },
-    {
-      'type': 'Fire',
-      'code': 'RQL-2026-0542',
-      'barangay': 'Balete',
-      'reporter': 'Luis Torres',
-      'time': '3 hours ago',
-      'status': 'Active',
-      'priority': 'High',
-    },
-  ];
+  // Populated from the API via _fetchIncidents() — routed to this official's barangay.
+  List<Map<String, dynamic>> _allIncidents = [];
 
   List<Map<String, dynamic>> get _filteredIncidents {
     return _allIncidents.where((incident) {
-      final statusMatch = _selectedStatus == 'All Status' ||
-          incident['status'] == _selectedStatus;
-      final priorityMatch = _selectedPriority == 'All Priority' ||
-          incident['priority'] == _selectedPriority;
-      return statusMatch && priorityMatch;
+      return _selectedIncidentType == 'All Types' ||
+          incident['type'] == _selectedIncidentType;
     }).toList();
   }
 
-  // --- Fetch from API (wire up later) ---
+  List<String> get _incidentTypeOptions {
+    final types = _allIncidents
+        .map((incident) => incident['type']?.toString() ?? '')
+        .where((type) => type.trim().isNotEmpty)
+        .toSet()
+        .toList()
+      ..sort();
+    return ['All Types', ...types];
+  }
+
+  // --- Fetch from API ---
   Future<void> _fetchIncidents() async {
     setState(() => _isLoadingIncidents = true);
     try {
-      // TODO: Replace with actual API call
-      // final incidents = await ApiService.getBarangayIncidents();
-      // setState(() => _allIncidents = incidents);
-      await Future.delayed(const Duration(milliseconds: 600));
+      final reports = await IncidentReportService.fetchBarangayIncidents(
+        officialBarangay: widget.currentUserBarangay,
+      );
+      setState(() => _allIncidents = reports.map(_mapReportToCard).toList());
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -123,15 +61,48 @@ class _OfficialHomePageState extends State<OfficialHomePage> {
     }
   }
 
-  // --- Update incident status (wire up later) ---
-  Future<void> _handleUpdate(Map<String, dynamic> incident) async {
-    // TODO: Show update dialog and call ApiService.updateIncidentStatus()
-    showModalBottomSheet(
-      context: context,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+  // Normalizes a raw API report into the shape the card/detail UI expects.
+  Map<String, dynamic> _mapReportToCard(Map<String, dynamic> r) {
+    String field(List<String> keys, [String fallback = '—']) {
+      for (final k in keys) {
+        final v = r[k];
+        if (v != null && v.toString().trim().isNotEmpty) return v.toString();
+      }
+      return fallback;
+    }
+
+    String timeAgo() {
+      final raw = field(['created_at', 'submitted_at', 'datetime'], '');
+      final dt = DateTime.tryParse(raw)?.toLocal();
+      if (dt == null) return '';
+      final diff = DateTime.now().difference(dt);
+      if (diff.inMinutes < 1) return 'Just now';
+      if (diff.inMinutes < 60) return '${diff.inMinutes} mins ago';
+      if (diff.inHours < 24) return '${diff.inHours} hour${diff.inHours == 1 ? '' : 's'} ago';
+      return '${diff.inDays} day${diff.inDays == 1 ? '' : 's'} ago';
+    }
+
+    return {
+      'id': field(['id']),
+      'type': field(['category', 'type'], 'Incident'),
+      'code': field(['reference_number', 'report_code', 'code', 'id']),
+      'barangay': field(['assigned_barangay', 'barangay', 'manual_location'], widget.currentUserBarangay),
+      'reporter': field(['reporter_name'], 'Anonymous'),
+      'time': timeAgo(),
+      'report': r,
+    };
+  }
+
+  void _openReportDetails(Map<String, dynamic> incident) {
+    final report = incident['report'];
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ReportDetailPage(
+          report: report is Map<String, dynamic> ? report : incident,
+          showMapAction: true,
+        ),
       ),
-      builder: (context) => _buildUpdateSheet(incident),
     );
   }
 
@@ -154,36 +125,6 @@ class _OfficialHomePageState extends State<OfficialHomePage> {
       ])),
     ));
     return shouldExit ?? false;
-  }
-
-  // --- Status color ---
-  Color _statusColor(String status) {
-    switch (status) {
-      case 'Responding':
-        return const Color(0xFF1976D2);
-      case 'Pending':
-        return const Color(0xFFF9A825);
-      case 'Resolved':
-        return const Color(0xFF388E3C);
-      case 'Active':
-        return const Color(0xFFE64A19);
-      default:
-        return Colors.grey;
-    }
-  }
-
-  // --- Priority color ---
-  Color _priorityColor(String priority) {
-    switch (priority) {
-      case 'High':
-        return const Color(0xFFB71C1C);
-      case 'Medium':
-        return const Color(0xFFF9A825);
-      case 'Low':
-        return const Color(0xFF388E3C);
-      default:
-        return Colors.grey;
-    }
   }
 
   @override
@@ -265,6 +206,7 @@ class _OfficialHomePageState extends State<OfficialHomePage> {
                 barangay: widget.currentUserBarangay,
                 accountStatus: widget.currentAccountStatus,
                 profilePhotoUrl: _profilePhotoUrl,
+                roleLabel: _accountType, // "Barangay Official"
                 onPhotoUpdated: (url) => setState(() => _profilePhotoUrl = url),
               )));
             },
@@ -357,13 +299,15 @@ class _OfficialHomePageState extends State<OfficialHomePage> {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('Filter Incidents',
+                  const Text('Filter Incident Type',
                       style: TextStyle(
                           fontWeight: FontWeight.bold,
                           fontSize: 14,
                           color: Color(0xFF1A2B4A))),
                   Text(
-                    'Barangay Balete',
+                    widget.currentUserBarangay.isEmpty
+                        ? 'Assigned barangay'
+                        : widget.currentUserBarangay,
                     style: TextStyle(fontSize: 12, color: Colors.grey[600]),
                   ),
                 ],
@@ -372,40 +316,17 @@ class _OfficialHomePageState extends State<OfficialHomePage> {
             ],
           ),
           const SizedBox(height: 12),
-          Row(
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text('Status',
-                        style: TextStyle(fontSize: 12, color: Colors.grey)),
-                    const SizedBox(height: 4),
-                    _filterDropdown(
-                      value: _selectedStatus,
-                      items: _statusOptions,
-                      onChanged: (val) =>
-                          setState(() => _selectedStatus = val!),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text('Priority',
-                        style: TextStyle(fontSize: 12, color: Colors.grey)),
-                    const SizedBox(height: 4),
-                    _filterDropdown(
-                      value: _selectedPriority,
-                      items: _priorityOptions,
-                      onChanged: (val) =>
-                          setState(() => _selectedPriority = val!),
-                    ),
-                  ],
-                ),
+              const Text('Incident Type',
+                  style: TextStyle(fontSize: 12, color: Colors.grey)),
+              const SizedBox(height: 4),
+              _filterDropdown(
+                value: _selectedIncidentType,
+                items: _incidentTypeOptions,
+                onChanged: (val) =>
+                    setState(() => _selectedIncidentType = val!),
               ),
             ],
           ),
@@ -522,7 +443,7 @@ class _OfficialHomePageState extends State<OfficialHomePage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Row 1: type + priority + status
+          // Row 1: incident type
           Row(
             children: [
               Expanded(
@@ -532,9 +453,6 @@ class _OfficialHomePageState extends State<OfficialHomePage> {
                         fontSize: 15,
                         color: Color(0xFF1A2B4A))),
               ),
-              _badge(incident['priority'], _priorityColor(incident['priority'])),
-              const SizedBox(width: 6),
-              _badge(incident['status'], _statusColor(incident['status'])),
             ],
           ),
           const SizedBox(height: 6),
@@ -563,9 +481,9 @@ class _OfficialHomePageState extends State<OfficialHomePage> {
               SizedBox(
                 height: 32,
                 child: ElevatedButton.icon(
-                  onPressed: () => _handleUpdate(incident),
-                  icon: const Icon(Icons.edit, size: 13),
-                  label: const Text('Update',
+                  onPressed: () => _openReportDetails(incident),
+                  icon: const Icon(Icons.visibility_outlined, size: 13),
+                  label: const Text('View',
                       style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFF1976D2),
@@ -583,185 +501,6 @@ class _OfficialHomePageState extends State<OfficialHomePage> {
       ),
     );
   }
-
-  Widget _badge(String label, Color color) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: color.withOpacity(0.12),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: color.withOpacity(0.4)),
-      ),
-      child: Text(label,
-          style: TextStyle(
-              fontSize: 10,
-              fontWeight: FontWeight.w600,
-              color: color)),
-    );
-  }
-
-  // ─── Update Bottom Sheet ───────────────────────────────────────────────────
-  Widget _buildUpdateSheet(Map<String, dynamic> incident) {
-    String selectedStatus = incident['status'];
-    String selectedPriority = incident['priority'];
-    bool isUpdating = false;
-
-    return StatefulBuilder(
-      builder: (context, setSheetState) {
-        return Padding(
-          padding: EdgeInsets.only(
-            left: 20,
-            right: 20,
-            top: 20,
-            bottom: MediaQuery.of(context).viewInsets.bottom + 20,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text('Update ${incident['code']}',
-                      style: const TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 16,
-                          color: Color(0xFF1A2B4A))),
-                  IconButton(
-                    icon: const Icon(Icons.close),
-                    onPressed: () => Navigator.pop(context),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 4),
-              Text(incident['type'],
-                  style: const TextStyle(color: Colors.grey, fontSize: 13)),
-              const SizedBox(height: 16),
-              const Text('Status',
-                  style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: Color(0xFF333333))),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                children: ['Pending', 'Responding', 'Active', 'Resolved']
-                    .map((s) => ChoiceChip(
-                          label: Text(s),
-                          selected: selectedStatus == s,
-                          selectedColor:
-                              _statusColor(s).withOpacity(0.2),
-                          labelStyle: TextStyle(
-                            color: selectedStatus == s
-                                ? _statusColor(s)
-                                : Colors.grey,
-                            fontWeight: FontWeight.w600,
-                            fontSize: 12,
-                          ),
-                          onSelected: (_) =>
-                              setSheetState(() => selectedStatus = s),
-                        ))
-                    .toList(),
-              ),
-              const SizedBox(height: 16),
-              const Text('Priority',
-                  style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: Color(0xFF333333))),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                children: ['Low', 'Medium', 'High']
-                    .map((p) => ChoiceChip(
-                          label: Text(p),
-                          selected: selectedPriority == p,
-                          selectedColor:
-                              _priorityColor(p).withOpacity(0.2),
-                          labelStyle: TextStyle(
-                            color: selectedPriority == p
-                                ? _priorityColor(p)
-                                : Colors.grey,
-                            fontWeight: FontWeight.w600,
-                            fontSize: 12,
-                          ),
-                          onSelected: (_) =>
-                              setSheetState(() => selectedPriority = p),
-                        ))
-                    .toList(),
-              ),
-              const SizedBox(height: 20),
-              SizedBox(
-                width: double.infinity,
-                height: 48,
-                child: ElevatedButton(
-                  onPressed: isUpdating
-                      ? null
-                      : () async {
-                          setSheetState(() => isUpdating = true);
-                          try {
-                            // TODO: Call ApiService.updateIncident(
-                            //   code: incident['code'],
-                            //   status: selectedStatus,
-                            //   priority: selectedPriority,
-                            // );
-                            await Future.delayed(
-                                const Duration(milliseconds: 600));
-
-                            // Update local state
-                            setState(() {
-                              final idx = _allIncidents.indexWhere(
-                                  (i) => i['code'] == incident['code']);
-                              if (idx != -1) {
-                                _allIncidents[idx]['status'] = selectedStatus;
-                                _allIncidents[idx]['priority'] = selectedPriority;
-                              }
-                            });
-
-                            if (context.mounted) {
-                              Navigator.pop(context);
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text('Incident updated successfully!'),
-                                  backgroundColor: Color(0xFF388E3C),
-                                ),
-                              );
-                            }
-                          } catch (e) {
-                            if (context.mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(content: Text('Update failed: $e')),
-                              );
-                            }
-                          } finally {
-                            setSheetState(() => isUpdating = false);
-                          }
-                        },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFFB71C1C),
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12)),
-                  ),
-                  child: isUpdating
-                      ? const SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(
-                              color: Colors.white, strokeWidth: 2.5),
-                        )
-                      : const Text('Save Changes',
-                          style: TextStyle(
-                              fontWeight: FontWeight.bold, fontSize: 15)),
-                ),
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-  
 
   // ─── Bottom Bar ────────────────────────────────────────────────────────────
   Widget _buildBottomBar() {

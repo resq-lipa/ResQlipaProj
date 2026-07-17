@@ -3,13 +3,9 @@ import 'package:http/http.dart' as http;
 import 'dart:convert';
 import '../config.dart';
 
-
 class IncidentReportService {
   static String get _baseUrl => '${AppConfig.baseUrl}/api';
 
-  /// Submits a new incident report tied to [userId] so the backend can
-  /// later filter "my reports" queries down to just this user's own
-  /// submissions instead of everyone's.
   static Future<Map<String, dynamic>> submitReport({
     required int userId,
     required String category,
@@ -18,6 +14,7 @@ class IncidentReportService {
     double? latitude,
     double? longitude,
     String? manualLocation,
+    String? barangay,
     String? reporterName,
     String? reporterContact,
     List<File> photos = const [],
@@ -37,6 +34,9 @@ class IncidentReportService {
     if (locationMode == 'Manual' && manualLocation != null) {
       request.fields['manual_location'] = manualLocation;
     }
+    if (barangay != null && barangay.isNotEmpty) {
+      request.fields['barangay'] = barangay;
+    }
     if (reporterName != null && reporterName.isNotEmpty) {
       request.fields['reporter_name'] = reporterName;
     }
@@ -50,9 +50,7 @@ class IncidentReportService {
       );
     }
 
-    final streamedResponse = await request.send().timeout(
-      const Duration(seconds: 30),
-    );
+    final streamedResponse = await request.send().timeout(const Duration(seconds: 30));
     final response = await http.Response.fromStream(streamedResponse);
     final body = jsonDecode(response.body) as Map<String, dynamic>;
 
@@ -63,7 +61,6 @@ class IncidentReportService {
     }
   }
 
-  // ── NEW: fetch a single report's full details (in case list is a summary) ─
   static Future<Map<String, dynamic>> getReportDetail(String id) async {
     final uri = Uri.parse('$_baseUrl/incident-reports/$id');
     final response = await http.get(uri).timeout(const Duration(seconds: 20));
@@ -84,17 +81,10 @@ class IncidentReportService {
       return pathOrUrl;
     }
     final cleanPath = pathOrUrl.startsWith('/') ? pathOrUrl.substring(1) : pathOrUrl;
-
     return '${AppConfig.baseUrl}/storage/$cleanPath';
   }
 
-  /// Fetches only the reports belonging to [userId]. The `user_id` filter
-  /// must be enforced server-side (see IncidentReportController::index) —
-  /// this call is useless for privacy on its own if the backend ignores
-  /// the parameter and returns everything.
-  static Future<List<Map<String, dynamic>>> fetchMyReports({
-    required int userId,
-  }) async {
+  static Future<List<Map<String, dynamic>>> fetchMyReports({required int userId}) async {
     final uri = Uri.parse('$_baseUrl/incident-reports')
         .replace(queryParameters: {'user_id': userId.toString()});
 
@@ -107,14 +97,60 @@ class IncidentReportService {
     }
 
     final decoded = jsonDecode(response.body);
-
-    // Some APIs wrap the list in {"data": [...]}, others return the array
-    // directly — handle both so this doesn't break depending on how your
-    // controller responds.
     final List rawList = decoded is Map<String, dynamic>
         ? (decoded['data'] as List? ?? [])
         : (decoded as List);
 
     return rawList.cast<Map<String, dynamic>>();
+  }
+
+  // NEW: reports routed to this official's barangay
+  static Future<List<Map<String, dynamic>>> fetchBarangayIncidents({
+    required String officialBarangay,
+  }) async {
+    final uri = Uri.parse('$_baseUrl/incident-reports').replace(queryParameters: {
+      'official_barangay': officialBarangay,
+    });
+
+    final response = await http
+        .get(uri, headers: {'Accept': 'application/json'})
+        .timeout(const Duration(seconds: 20));
+
+    if (response.statusCode != 200) {
+      throw Exception('Failed to load barangay incidents (${response.statusCode})');
+    }
+
+    final decoded = jsonDecode(response.body);
+    final List rawList = decoded is Map<String, dynamic>
+        ? (decoded['data'] as List? ?? [])
+        : (decoded as List);
+
+    return rawList.cast<Map<String, dynamic>>();
+  }
+
+  // NEW: persist a status/priority update from the official's update sheet
+  static Future<Map<String, dynamic>> updateReportStatus({
+    required String reportId,
+    required String status,
+    String? priority,
+  }) async {
+    final uri = Uri.parse('$_baseUrl/incident-reports/$reportId/status');
+
+    final response = await http.patch(
+      uri,
+      headers: {'Accept': 'application/json'},
+      body: {
+        'status': status.toLowerCase(),
+        if (priority != null) 'priority': priority,
+      },
+    ).timeout(const Duration(seconds: 20));
+
+    final body = jsonDecode(response.body) as Map<String, dynamic>;
+
+    if (response.statusCode == 200) {
+      return body;
+    } else {
+      throw Exception(body['message'] ?? 'Update failed (${response.statusCode})');
+    }
   }
 }

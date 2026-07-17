@@ -15,6 +15,10 @@ class ProfilePage extends StatefulWidget {
   final String barangay;
   final String accountStatus;
   final String? profilePhotoUrl;
+  // Label shown under the name on the profile card, e.g. "Resident Account"
+  // or "Barangay Official". Defaults to "Resident Account" so existing
+  // callers (HomePage) don't need to change anything.
+  final String roleLabel;
   // Called immediately after a successful photo upload so the parent
   // (HomePage) can keep its own copy in sync — otherwise navigating back
   // and re-opening this page hands it the old, stale URL again.
@@ -30,6 +34,7 @@ class ProfilePage extends StatefulWidget {
     required this.barangay,
     required this.accountStatus,
     this.profilePhotoUrl,
+    this.roleLabel = 'Resident Account',
     this.onPhotoUpdated,
   });
 
@@ -256,9 +261,9 @@ class _ProfilePageState extends State<ProfilePage> {
                       overflow: TextOverflow.ellipsis,
                     ),
                     const SizedBox(height: 4),
-                    const Text(
-                      'Resident Account',
-                      style: TextStyle(color: Colors.white70, fontSize: 13),
+                    Text(
+                      widget.roleLabel,
+                      style: const TextStyle(color: Colors.white70, fontSize: 13),
                     ),
                   ],
                 ),

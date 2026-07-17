@@ -13,6 +13,7 @@ Route::prefix('incident-reports')->group(function () {
     Route::post('/',    [IncidentReportController::class, 'store']);
     Route::get('/',     [IncidentReportController::class, 'index']);
     Route::get('/{id}', [IncidentReportController::class, 'show']);
+    Route::patch('/{id}/status', [IncidentReportController::class, 'updateStatus']);
 });
 Route::post('/register/init',       [UserController::class, 'apiRegisterInit']);
 Route::post('/register/verify-otp', [UserController::class, 'apiVerifyOtp']);

@@ -74,12 +74,21 @@ class _LoginPageState extends State<LoginPage> with SingleTickerProviderStateMix
   void _showErrorDialog(String message) {
     showDialog<void>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        icon: const Icon(Icons.error_outline_rounded, color: Color(0xFFB42336)),
-        title: const Text('Unable to sign in'),
-        content: Text(message),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('OK'))],
+      builder: (dialogContext) => Dialog(
+        insetPadding: const EdgeInsets.symmetric(horizontal: 28),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 24, 24, 20),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Container(width: 56, height: 56, decoration: const BoxDecoration(color: Color(0xFFFFE9EC), shape: BoxShape.circle), child: const Icon(Icons.error_outline_rounded, color: Color(0xFFB42336), size: 30)),
+            const SizedBox(height: 18),
+            const Text('Unable to sign in', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: Color(0xFF1F2937))),
+            const SizedBox(height: 8),
+            Text(message, textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFF64748B), height: 1.4)),
+            const SizedBox(height: 24),
+            SizedBox(width: double.infinity, height: 48, child: FilledButton(onPressed: () => Navigator.pop(dialogContext), style: FilledButton.styleFrom(backgroundColor: const Color(0xFFB42336), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))), child: const Text('Try again', style: TextStyle(fontWeight: FontWeight.w700)))),
+          ]),
+        ),
       ),
     );
   }
@@ -128,7 +137,7 @@ class _LoginPageState extends State<LoginPage> with SingleTickerProviderStateMix
                             opacity: _fadeAnimation,
                             child: _AuthCard(
                               title: 'Welcome back',
-                              subtitle: 'Sign in to report and stay updated on incidents in your area.',
+                              subtitle: 'Sign in to your account.',
                               child: AutofillGroup(
                                 child: Column(
                                   children: [
@@ -186,6 +195,7 @@ class _LoginPageState extends State<LoginPage> with SingleTickerProviderStateMix
                             ),
                           ),
                           const SizedBox(height: 22),
+                          const Text('Version 1.0.0', style: TextStyle(color: Color(0xFF64748B), fontSize: 12)),
                           const Text('Lipa City Incident Reporting System', style: TextStyle(color: Color(0xFF64748B), fontSize: 12)),
                         ],
                       ),
@@ -209,7 +219,7 @@ class _AuthCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.all(28),
-    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(28), boxShadow: [BoxShadow(color: const Color(0xFF1D2533).withOpacity(.14), blurRadius: 30, offset: const Offset(0, 12))]),
+    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(28), boxShadow: [BoxShadow(color: const Color(0xFF1D2533).withValues(alpha: .14), blurRadius: 30, offset: const Offset(0, 12))]),
     child: Column(children: [
       Text(title, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: Color(0xFF1F2937))),
       const SizedBox(height: 6),
@@ -221,7 +231,7 @@ class _AuthCard extends StatelessWidget {
 }
 
 class _AuthField extends StatelessWidget {
-  const _AuthField({required this.controller, required this.label, required this.hint, required this.icon, this.keyboardType, this.textInputAction, this.autofillHints, this.obscureText = false, this.suffix, this.onSubmitted});
+  const _AuthField({required this.controller, required this.label, required this.hint, required this.icon, this.textInputAction, this.autofillHints, this.obscureText = false, this.suffix, this.onSubmitted}) : keyboardType = null;
   final TextEditingController controller;
   final String label, hint;
   final IconData icon;

@@ -452,7 +452,7 @@ class UserController extends Controller
             'email'        => 'required|email|unique:users,email',
             'phone_number' => 'required|string',
             'barangay'     => 'required|string',
-            'password'     => 'required|min:8|confirmed',
+            'password'     => ['required', 'min:8', 'regex:/[A-Za-z]/', 'regex:/[0-9]/', 'confirmed'],
         ]);
 
         $user = User::create([
@@ -483,7 +483,7 @@ class UserController extends Controller
             'email'            => 'required|email|unique:users,email',
             'phone_number'     => 'required|string',
             'barangay'         => 'required|string',
-            'password'         => 'required|min:8|confirmed',
+            'password'         => ['required', 'min:8', 'regex:/[A-Za-z]/', 'regex:/[0-9]/', 'confirmed'],
             'selfie'           => 'required|file|mimes:jpeg,jpg,png|max:10240',
             'valid_id_front'   => 'required|file|mimes:jpeg,jpg,png|max:10240',
             'valid_id_back'    => 'required|file|mimes:jpeg,jpg,png|max:10240',

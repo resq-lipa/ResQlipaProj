@@ -27,6 +27,7 @@ class _RegisterPageState extends State<RegisterPage> {
   bool    _isLoading        = false;
   String? _errorMessage;
   String? _selectedBarangay;
+  final Map<String, String> _fieldErrors = {};
 
   File? _selfie;
   File? _idFront;
@@ -35,17 +36,19 @@ class _RegisterPageState extends State<RegisterPage> {
   final ImagePicker _picker = ImagePicker();
 
   final List<String> _barangays = [
-    'Bagong Pook','Balintawak','Banaybanay','Barangay I (Poblacion)',
-    'Barangay II (Poblacion)','Barangay III (Poblacion)','Barangay IV (Poblacion)',
-    'Bolbok','Bukal','Bulacnin','Calamias','Cumba','Dagatan','Halang',
-    'Inosluban','Kayumanggi','Lipa City Proper','Lodlod','Lumbang','Mabini',
-    'Malagonlong','Marawoy','Mataas na Lupa','Munting Pulo','Pagolingin Bata',
-    'Pagolingin Malaki','Pangao','Pinagkawitan','Pinagtongulan','Plaridel',
-    'Poblacion Barangay 5','Poblacion Barangay 6','Poblacion Barangay 7',
-    'Poblacion Barangay 8','Pusil','Quezon','Sampaguita','San Benito',
-    'San Carlos','San Celestino','San Francisco','San Guillermo','San Jose',
-    'San Lucas','San Salvador','San Sebastian','Santo Niño','Santo Toribio',
-    'Sapac','Sico','Talisay','Tambo','Tangob','Tanguay','Tibig','Tipacan',
+    'Bagong Pook', 'Balintawak', 'Banaybanay', 'Barangay 1 (Poblacion)',
+    'Barangay 2 (Poblacion)', 'Barangay 3 (Poblacion)', 'Barangay 4 (Poblacion)',
+    'Barangay 5 (Poblacion)', 'Barangay 6 (Poblacion)', 'Barangay 7 (Poblacion)',
+    'Barangay 8 (Poblacion)', 'Bolbok', 'Bukal', 'Bulacnin', 'Calamias',
+    'Cumba', 'Dagatan', 'Halang', 'Inosluban', 'Kayumanggi',
+    'Lipa City Proper', 'Lodlod', 'Lumbang', 'Mabini', 'Malagonlong',
+    'Marawoy', 'Mataas na Lupa', 'Munting Pulo', 'Pagolingin Bata',
+    'Pagolingin Malaki', 'Pangao', 'Pinagkawitan', 'Pinagtongulan', 'Plaridel',
+    'Pusil', 'Quezon', 'Sampaguita', 'San Benito', 'San Carlos',
+    'San Celestino', 'San Francisco', 'San Guillermo', 'San Jose',
+    'San Lucas', 'San Salvador', 'San Sebastian', 'Santo Niño',
+    'Santo Toribio', 'Sapac', 'Sico', 'Talisay', 'Tambo',
+    'Tangob', 'Tanguay', 'Tibig', 'Tipacan',
   ];
 
   @override
@@ -70,43 +73,62 @@ class _RegisterPageState extends State<RegisterPage> {
 
   Future<void> _captureSelfie() async {
     final file = await _takePhoto();
-    if (file != null) setState(() => _selfie = file);
+    if (file != null) setState(() { _selfie = file; _fieldErrors.remove('selfie'); });
   }
 
   Future<void> _captureIdFront() async {
     final file = await _takePhoto();
-    if (file != null) setState(() => _idFront = file);
+    if (file != null) setState(() { _idFront = file; _fieldErrors.remove('idFront'); });
   }
 
   Future<void> _captureIdBack() async {
     final file = await _takePhoto();
-    if (file != null) setState(() => _idBack = file);
+    if (file != null) setState(() { _idBack = file; _fieldErrors.remove('idBack'); });
   }
 
   // ── Validation ────────────────────────────────────────────────────────
-  String? _validate() {
-    if (_fullNameController.text.trim().isEmpty) return 'Full name is required.';
-    if (_usernameController.text.trim().isEmpty) return 'Username is required.';
-    if (_emailController.text.trim().isEmpty)    return 'Email is required.';
-    if (!RegExp(r'^[^@]+@[^@]+\.[^@]+').hasMatch(_emailController.text.trim()))
-      return 'Enter a valid email.';
-    if (_phoneController.text.trim().isEmpty)    return 'Phone number is required.';
-    if (_selectedBarangay == null)               return 'Please select your barangay.';
-    if (_passwordController.text.length < 8)     return 'Password must be at least 8 characters.';
-    if (_passwordController.text != _confirmPwController.text)
-      return 'Passwords do not match.';
-    if (_selfie == null)  return 'Please take a selfie photo.';
-    if (_idFront == null) return 'Please take a photo of the front of your valid ID.';
-    if (_idBack == null)  return 'Please take a photo of the back of your valid ID.';
+  String? _validateField(String field) {
+    switch (field) {
+      case 'fullName': return _fullNameController.text.trim().isEmpty ? 'Enter your full name.' : null;
+      case 'username': return _usernameController.text.trim().isEmpty ? 'Choose a username.' : null;
+      case 'email':
+        if (_emailController.text.trim().isEmpty) return 'Enter your email address.';
+        return RegExp(r'^[^@]+@[^@]+\.[^@]+').hasMatch(_emailController.text.trim()) ? null : 'Enter a valid email address.';
+      case 'phone': return _phoneController.text.trim().isEmpty ? 'Enter your phone number.' : null;
+      case 'barangay': return _selectedBarangay == null ? 'Select your barangay.' : null;
+      case 'password':
+        if (_passwordController.text.length < 8) return 'Use at least 8 characters.';
+        return RegExp(r'[A-Za-z]').hasMatch(_passwordController.text) && RegExp(r'[0-9]').hasMatch(_passwordController.text) ? null : 'Include at least one letter and one number.';
+      case 'confirmPassword': return _passwordController.text == _confirmPwController.text ? null : 'Passwords do not match.';
+      case 'selfie': return _selfie == null ? 'Take a selfie photo.' : null;
+      case 'idFront': return _idFront == null ? 'Take a photo of the front of your valid ID.' : null;
+      case 'idBack': return _idBack == null ? 'Take a photo of the back of your valid ID.' : null;
+    }
     return null;
+  }
+
+  Map<String, String> _validateAllFields() {
+    const fields = ['fullName', 'username', 'email', 'phone', 'barangay', 'password', 'confirmPassword', 'selfie', 'idFront', 'idBack'];
+    return {for (final field in fields) if (_validateField(field) case final error?) field: error};
+  }
+
+  void _refreshFieldError(String field) {
+    if (!_fieldErrors.containsKey(field)) return;
+    final error = _validateField(field);
+    setState(() {
+      if (error == null) _fieldErrors.remove(field); else _fieldErrors[field] = error;
+    });
   }
 
   // ── Submit ────────────────────────────────────────────────────────────
   Future<void> _handleRegister() async {
     FocusScope.of(context).unfocus();
-    final error = _validate();
-    if (error != null) {
-      setState(() => _errorMessage = error);
+    final fieldErrors = _validateAllFields();
+    if (fieldErrors.isNotEmpty) {
+      setState(() {
+        _fieldErrors..clear()..addAll(fieldErrors);
+        _errorMessage = null;
+      });
       return;
     }
 
@@ -144,6 +166,31 @@ class _RegisterPageState extends State<RegisterPage> {
             ),
           ),
         );
+      } else if (response.statusCode == 422 && body['errors'] is Map) {
+        const fieldNames = {
+          'full_name': 'fullName',
+          'username': 'username',
+          'email': 'email',
+          'phone_number': 'phone',
+          'barangay': 'barangay',
+          'password': 'password',
+          'password_confirmation': 'confirmPassword',
+          'selfie': 'selfie',
+          'valid_id_front': 'idFront',
+          'valid_id_back': 'idBack',
+        };
+        final errors = <String, String>{};
+        for (final entry in (body['errors'] as Map).entries) {
+          final field = fieldNames[entry.key.toString()];
+          final messages = entry.value;
+          if (field != null && messages is List && messages.isNotEmpty) {
+            errors[field] = messages.first.toString();
+          }
+        }
+        setState(() {
+          _fieldErrors..clear()..addAll(errors);
+          _errorMessage = errors.isEmpty ? body['message']?.toString() ?? 'Registration failed.' : null;
+        });
       } else {
         setState(() => _errorMessage = body['message']?.toString() ?? 'Registration failed.');
       }
@@ -155,7 +202,7 @@ class _RegisterPageState extends State<RegisterPage> {
   }
 
   // ── UI helpers ────────────────────────────────────────────────────────
-  InputDecoration _fieldDeco({required String hint, required IconData icon}) {
+  InputDecoration _fieldDeco({required String hint, required IconData icon, String? errorText}) {
     return InputDecoration(
       hintText: hint,
       hintStyle: const TextStyle(color: Color(0xFF94A3B8), fontSize: 14),
@@ -167,6 +214,12 @@ class _RegisterPageState extends State<RegisterPage> {
       enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16),
           borderSide: const BorderSide(color: Color(0xFFE2E8F0))),
       focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16),
+          borderSide: const BorderSide(color: Color(0xFFB42336), width: 2)),
+      errorText: errorText,
+      errorStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
+      errorBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16),
+          borderSide: const BorderSide(color: Color(0xFFB42336))),
+      focusedErrorBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16),
           borderSide: const BorderSide(color: Color(0xFFB42336), width: 2)),
       contentPadding: const EdgeInsets.symmetric(vertical: 17, horizontal: 16),
     );
@@ -232,9 +285,66 @@ class _RegisterPageState extends State<RegisterPage> {
     );
   }
 
+  bool get _hasDraft =>
+      _fullNameController.text.trim().isNotEmpty ||
+      _usernameController.text.trim().isNotEmpty ||
+      _emailController.text.trim().isNotEmpty ||
+      _phoneController.text.trim().isNotEmpty ||
+      _passwordController.text.isNotEmpty ||
+      _confirmPwController.text.isNotEmpty ||
+      _selectedBarangay != null ||
+      _selfie != null ||
+      _idFront != null ||
+      _idBack != null;
+
+  Future<bool> _confirmLeaveRegistration() async {
+    if (!_hasDraft) return true;
+    final shouldLeave = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => Dialog(
+        insetPadding: const EdgeInsets.symmetric(horizontal: 28),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 24, 24, 20),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Container(
+              width: 56,
+              height: 56,
+              decoration: const BoxDecoration(color: Color(0xFFFFF4E5), shape: BoxShape.circle),
+              child: const Icon(Icons.warning_amber_rounded, color: Color(0xFFD97706), size: 30),
+            ),
+            const SizedBox(height: 18),
+            const Text('Leave registration?', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: Color(0xFF1F2937))),
+            const SizedBox(height: 8),
+            const Text('Your unfinished registration details will be discarded.', textAlign: TextAlign.center, style: TextStyle(color: Color(0xFF64748B), height: 1.4)),
+            const SizedBox(height: 24),
+            SizedBox(
+              width: double.infinity,
+              height: 48,
+              child: FilledButton(
+                onPressed: () => Navigator.pop(dialogContext, true),
+                style: FilledButton.styleFrom(backgroundColor: const Color(0xFFB42336), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
+                child: const Text('Discard and leave', style: TextStyle(fontWeight: FontWeight.w700)),
+              ),
+            ),
+            const SizedBox(height: 8),
+            TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Continue registration')),
+          ]),
+        ),
+      ),
+    );
+    return shouldLeave ?? false;
+  }
+
+  Future<void> _attemptBack() async {
+    if (await _confirmLeaveRegistration() && mounted) Navigator.pop(context);
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return WillPopScope(
+      onWillPop: _confirmLeaveRegistration,
+      child: Scaffold(
       backgroundColor: const Color(0xFFF7F8FC),
       body: Stack(
         children: [
@@ -301,27 +411,31 @@ class _RegisterPageState extends State<RegisterPage> {
                       _label('Full Name'),
                       TextField(controller: _fullNameController,
                           decoration: _fieldDeco(hint: 'Juan Dela Cruz',
-                              icon: Icons.person_outline)),
+                              icon: Icons.person_outline, errorText: _fieldErrors['fullName']),
+                          onChanged: (_) => _refreshFieldError('fullName')),
                       const SizedBox(height: 14),
 
                       _label('Username'),
                       TextField(controller: _usernameController,
                           decoration: _fieldDeco(hint: 'juandelacruz',
-                              icon: Icons.alternate_email)),
+                              icon: Icons.alternate_email, errorText: _fieldErrors['username']),
+                          onChanged: (_) => _refreshFieldError('username')),
                       const SizedBox(height: 14),
 
                       _label('Email'),
                       TextField(controller: _emailController,
                           keyboardType: TextInputType.emailAddress,
                           decoration: _fieldDeco(hint: 'your.email@example.com',
-                              icon: Icons.email_outlined)),
+                              icon: Icons.email_outlined, errorText: _fieldErrors['email']),
+                          onChanged: (_) => _refreshFieldError('email')),
                       const SizedBox(height: 14),
 
                       _label('Phone Number'),
                       TextField(controller: _phoneController,
                           keyboardType: TextInputType.phone,
                           decoration: _fieldDeco(hint: '09XX XXX XXXX',
-                              icon: Icons.phone_outlined)),
+                              icon: Icons.phone_outlined, errorText: _fieldErrors['phone']),
+                          onChanged: (_) => _refreshFieldError('phone')),
                       const SizedBox(height: 4),
                       const Text('Accepts: 09XXXXXXXXX, 9XXXXXXXXX, +639XXXXXXXXX',
                           style: TextStyle(fontSize: 11, color: Color(0xFF5B8DB8))),
@@ -332,7 +446,7 @@ class _RegisterPageState extends State<RegisterPage> {
                         decoration: BoxDecoration(
                           color: const Color(0xFFF8FAFC),
                           borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: const Color(0xFFE2E8F0)),
+                          border: Border.all(color: _fieldErrors['barangay'] != null ? const Color(0xFFB42336) : const Color(0xFFE2E8F0)),
                         ),
                         child: DropdownButtonHideUnderline(
                           child: DropdownButton<String>(
@@ -350,18 +464,30 @@ class _RegisterPageState extends State<RegisterPage> {
                                 value: b,
                                 child: Text(b, style: const TextStyle(fontSize: 13)))
                             ).toList(),
-                            onChanged: (v) => setState(() => _selectedBarangay = v),
+                            onChanged: (v) => setState(() {
+                              _selectedBarangay = v;
+                              _fieldErrors.remove('barangay');
+                            }),
                           ),
                         ),
                       ),
+                      if (_fieldErrors['barangay'] != null)
+                        Padding(
+                          padding: const EdgeInsets.only(left: 12, top: 6),
+                          child: Text(_fieldErrors['barangay']!, style: const TextStyle(color: Color(0xFFB42336), fontSize: 12, fontWeight: FontWeight.w500)),
+                        ),
                       const SizedBox(height: 14),
 
                       _label('Password'),
                       TextField(
                         controller: _passwordController,
+                        onChanged: (_) {
+                          _refreshFieldError('password');
+                          _refreshFieldError('confirmPassword');
+                        },
                         obscureText: _obscurePw,
                         decoration: _fieldDeco(hint: '••••••••',
-                            icon: Icons.lock_outline).copyWith(
+                            icon: Icons.lock_outline, errorText: _fieldErrors['password']).copyWith(
                           suffixIcon: IconButton(
                             icon: Icon(_obscurePw
                                 ? Icons.visibility_off_outlined
@@ -371,14 +497,21 @@ class _RegisterPageState extends State<RegisterPage> {
                           ),
                         ),
                       ),
+                      const SizedBox(height: 6),
+                      const Padding(
+                        padding: EdgeInsets.only(left: 4),
+                        child: Text('Use at least 8 characters, including letters and numbers.',
+                            style: TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+                      ),
                       const SizedBox(height: 14),
 
                       _label('Confirm Password'),
                       TextField(
                         controller: _confirmPwController,
+                        onChanged: (_) => _refreshFieldError('confirmPassword'),
                         obscureText: _obscureConfirmPw,
                         decoration: _fieldDeco(hint: '••••••••',
-                            icon: Icons.lock_outline).copyWith(
+                            icon: Icons.lock_outline, errorText: _fieldErrors['confirmPassword']).copyWith(
                           suffixIcon: IconButton(
                             icon: Icon(_obscureConfirmPw
                                 ? Icons.visibility_off_outlined
@@ -400,21 +533,24 @@ class _RegisterPageState extends State<RegisterPage> {
                       ]),
                       const SizedBox(height: 8),
                       const Text(
-                        'Photos are required for account verification. Camera only — no gallery uploads.',
+                        'Photos are required for account verification.',
                         style: TextStyle(fontSize: 11, color: Color(0xFF5B8DB8)),
                       ),
                       const SizedBox(height: 16),
 
                       _label('Selfie Photo'),
                       _cameraCard('Take a selfie', _selfie, _captureSelfie),
+                      if (_fieldErrors['selfie'] != null) _InlineFieldError(_fieldErrors['selfie']!),
                       const SizedBox(height: 14),
 
                       _label('Valid ID — Front'),
                       _cameraCard('Take photo of ID front', _idFront, _captureIdFront),
+                      if (_fieldErrors['idFront'] != null) _InlineFieldError(_fieldErrors['idFront']!),
                       const SizedBox(height: 14),
 
                       _label('Valid ID — Back'),
                       _cameraCard('Take photo of ID back', _idBack, _captureIdBack),
+                      if (_fieldErrors['idBack'] != null) _InlineFieldError(_fieldErrors['idBack']!),
                       const SizedBox(height: 28),
 
                       // Submit
@@ -454,7 +590,7 @@ class _RegisterPageState extends State<RegisterPage> {
 
                       Center(
                         child: TextButton(
-                          onPressed: () => Navigator.pop(context),
+                          onPressed: _attemptBack,
                           child: const Text.rich(TextSpan(
                             text: 'Already have an account? ',
                             style: TextStyle(color: Color(0xFF5B8DB8), fontSize: 13),
@@ -475,13 +611,14 @@ class _RegisterPageState extends State<RegisterPage> {
 
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 16),
-              child: Text('Lipa City Emergency Response System',
+              child: Text('Lipa City Incident Reporting System',
                   style: TextStyle(color: Color(0xFF64748B), fontSize: 12)),
             ),
           ],
         ),
           ),
         ],
+      ),
       ),
     );
   }
@@ -511,7 +648,7 @@ class _RegisterBrandHeader extends StatelessWidget {
     _RegisterCitySeal(), SizedBox(width: 12),
     Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text('ResQ-Lipa', style: TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w800)),
-      Text('Emergency Response', style: TextStyle(color: Color(0xFFEFCAD0), fontSize: 12, fontWeight: FontWeight.w500)),
+      Text('Incident Reporting', style: TextStyle(color: Color(0xFFEFCAD0), fontSize: 12, fontWeight: FontWeight.w500)),
     ]),
   ]);
 }
@@ -520,4 +657,19 @@ class _RegisterCitySeal extends StatelessWidget {
   const _RegisterCitySeal();
   @override
   Widget build(BuildContext context) => Container(width: 48, height: 48, padding: const EdgeInsets.all(3), decoration: const BoxDecoration(color: Color(0x33FFFFFF), shape: BoxShape.circle), child: ClipOval(child: Image.asset('assets/images/LC_logo.jpg', fit: BoxFit.contain, errorBuilder: (_, __, ___) => const Icon(Icons.location_city_rounded, color: Colors.white))));
+}
+
+class _InlineFieldError extends StatelessWidget {
+  const _InlineFieldError(this.message);
+  final String message;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(left: 12, top: 6),
+    child: Row(children: [
+      const Icon(Icons.error_outline_rounded, size: 15, color: Color(0xFFB42336)),
+      const SizedBox(width: 6),
+      Expanded(child: Text(message, style: const TextStyle(color: Color(0xFFB42336), fontSize: 12, fontWeight: FontWeight.w500))),
+    ]),
+  );
 }

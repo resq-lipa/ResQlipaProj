@@ -127,7 +127,7 @@ class _OtpPageState extends State<OtpPage> {
                       const SizedBox(height: 30),
                       _OtpCard(child: _verified ? _buildSuccessView() : _buildOtpView()),
                       const SizedBox(height: 22),
-                      const Text('Lipa City Emergency Response System', style: TextStyle(color: Color(0xFF64748B), fontSize: 12)),
+                      const Text('Lipa City Incident Reporting System', style: TextStyle(color: Color(0xFF64748B), fontSize: 12)),
                     ]),
                   ),
                 ),
@@ -271,7 +271,7 @@ class _OtpBrandHeader extends StatelessWidget {
     _OtpCitySeal(), SizedBox(width: 12),
     Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text('ResQ-Lipa', style: TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.w800, letterSpacing: -.5)),
-      Text('Emergency Response', style: TextStyle(color: Color(0xFFEFCAD0), fontSize: 12, fontWeight: FontWeight.w500)),
+      Text('Incident Reporting', style: TextStyle(color: Color(0xFFEFCAD0), fontSize: 12, fontWeight: FontWeight.w500)),
     ]),
   ]);
 }

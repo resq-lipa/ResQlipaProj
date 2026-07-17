@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'login_page.dart';
 import '../services/user_service.dart';
+import 'services/session_service.dart';
 
 class ProfilePage extends StatefulWidget {
   final int userId;
@@ -709,8 +710,11 @@ class _ProfilePageState extends State<ProfilePage> {
             ),
           ),
           ElevatedButton(
-            onPressed: () {
+            onPressed: () async {
+              await SessionService.clear();
+              if (!ctx.mounted) return;
               Navigator.pop(ctx); // close dialog
+              if (!context.mounted) return;
               // Clear all routes and go back to LoginPage
               Navigator.pushAndRemoveUntil(
                 context,

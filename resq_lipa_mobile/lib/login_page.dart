@@ -9,6 +9,7 @@ import 'forgot_password_page.dart';
 import 'home_page.dart';
 import 'official_home_page.dart';
 import 'register_page.dart';
+import 'services/session_service.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
@@ -62,6 +63,12 @@ class _LoginPageState extends State<LoginPage> with SingleTickerProviderStateMix
       final body = jsonDecode(response.body) as Map<String, dynamic>;
       if (!mounted) return;
       if (response.statusCode == 200) {
+        if (_rememberMe) {
+          await SessionService.save(body['user'] as Map<String, dynamic>);
+        } else {
+          await SessionService.clear();
+        }
+        if (!mounted) return;
         _routeByRole(body['user'] as Map<String, dynamic>);
       } else {
         _showErrorDialog(body['message']?.toString() ?? 'Login failed.');
@@ -97,7 +104,16 @@ class _LoginPageState extends State<LoginPage> with SingleTickerProviderStateMix
 
   void _routeByRole(Map<String, dynamic> user) {
     final destination = switch (user['role'] as String? ?? 'resident') {
-      'official' => const OfficialHomePage(),
+      'official' => OfficialHomePage(
+          currentUserId: user['id'] as int? ?? 0,
+          currentUserName: user['full_name'] as String? ?? '',
+          currentUserUsername: user['username'] as String? ?? '',
+          currentUserEmail: user['email'] as String? ?? '',
+          currentUserPhone: user['phone_number'] as String? ?? '',
+          currentUserBarangay: user['barangay'] as String? ?? '',
+          currentAccountStatus: user['account_status'] as String? ?? '',
+          currentProfilePhotoUrl: user['profile_photo_url'] as String?,
+        ),
       _ => HomePage(
           currentUserId: user['id'] as int? ?? 0,
           currentUserName: user['full_name'] as String? ?? '',

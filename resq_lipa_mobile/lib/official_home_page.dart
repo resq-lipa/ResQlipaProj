@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
+import 'profile_page.dart';
 
 class OfficialHomePage extends StatefulWidget {
-  const OfficialHomePage({super.key});
+  const OfficialHomePage({super.key, this.currentUserId = 0, this.currentUserName = '', this.currentUserUsername = '', this.currentUserEmail = '', this.currentUserPhone = '', this.currentUserBarangay = '', this.currentAccountStatus = '', this.currentProfilePhotoUrl});
+  final int currentUserId;
+  final String currentUserName, currentUserUsername, currentUserEmail, currentUserPhone, currentUserBarangay, currentAccountStatus;
+  final String? currentProfilePhotoUrl;
 
   @override
   State<OfficialHomePage> createState() => _OfficialHomePageState();
@@ -12,6 +16,7 @@ class _OfficialHomePageState extends State<OfficialHomePage> {
   String _currentLocation = 'Barangay Balete, Lipa City';
   String _accountType = 'Barangay Official';
   bool _isLoadingIncidents = false;
+  late String? _profilePhotoUrl;
 
   String _selectedStatus = 'All Status';
   String _selectedPriority = 'All Priority';
@@ -133,7 +138,22 @@ class _OfficialHomePageState extends State<OfficialHomePage> {
   @override
   void initState() {
     super.initState();
+    _profilePhotoUrl = widget.currentProfilePhotoUrl;
     _fetchIncidents();
+  }
+
+  Future<bool> _confirmExit() async {
+    final shouldExit = await showDialog<bool>(context: context, builder: (dialogContext) => Dialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 28), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+      child: Padding(padding: const EdgeInsets.fromLTRB(24, 24, 24, 20), child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Container(width: 56, height: 56, decoration: const BoxDecoration(color: Color(0xFFFFE9EC), shape: BoxShape.circle), child: const Icon(Icons.exit_to_app_rounded, color: Color(0xFFB42336), size: 30)),
+        const SizedBox(height: 18), const Text('Exit ResQ-Lipa?', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: Color(0xFF1F2937))), const SizedBox(height: 8),
+        const Text('Are you sure you want to exit the app?', textAlign: TextAlign.center, style: TextStyle(color: Color(0xFF64748B), height: 1.4)), const SizedBox(height: 24),
+        SizedBox(width: double.infinity, height: 48, child: FilledButton(onPressed: () => Navigator.pop(dialogContext, true), style: FilledButton.styleFrom(backgroundColor: const Color(0xFFB42336), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))), child: const Text('Exit app', style: TextStyle(fontWeight: FontWeight.w700)))),
+        const SizedBox(height: 8), TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Stay on home page')),
+      ])),
+    ));
+    return shouldExit ?? false;
   }
 
   // --- Status color ---
@@ -168,7 +188,9 @@ class _OfficialHomePageState extends State<OfficialHomePage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return WillPopScope(
+      onWillPop: _confirmExit,
+      child: Scaffold(
       backgroundColor: const Color(0xFFF2F2F2),
       body: SafeArea(
         child: Column(
@@ -193,6 +215,7 @@ class _OfficialHomePageState extends State<OfficialHomePage> {
             _buildBottomBar(),
           ],
         ),
+      ),
       ),
     );
   }
@@ -231,7 +254,17 @@ class _OfficialHomePageState extends State<OfficialHomePage> {
           ),
           IconButton(
             onPressed: () {
-              // TODO: Navigator.push to ProfilePage
+              Navigator.push(context, MaterialPageRoute(builder: (_) => ProfilePage(
+                userId: widget.currentUserId,
+                fullName: widget.currentUserName,
+                username: widget.currentUserUsername,
+                email: widget.currentUserEmail,
+                phoneNumber: widget.currentUserPhone,
+                barangay: widget.currentUserBarangay,
+                accountStatus: widget.currentAccountStatus,
+                profilePhotoUrl: _profilePhotoUrl,
+                onPhotoUpdated: (url) => setState(() => _profilePhotoUrl = url),
+              )));
             },
             icon: const Icon(Icons.person_outline, color: Colors.white, size: 26),
           ),

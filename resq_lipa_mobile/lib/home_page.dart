@@ -224,9 +224,36 @@ class _HomePageState extends State<HomePage> {
     _initLocation();
   }
 
+  Future<bool> _confirmExit() async {
+    final shouldExit = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => Dialog(
+        insetPadding: const EdgeInsets.symmetric(horizontal: 28),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 24, 24, 20),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Container(width: 56, height: 56, decoration: const BoxDecoration(color: Color(0xFFFFE9EC), shape: BoxShape.circle), child: const Icon(Icons.exit_to_app_rounded, color: Color(0xFFB42336), size: 30)),
+            const SizedBox(height: 18),
+            const Text('Exit ResQ-Lipa?', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: Color(0xFF1F2937))),
+            const SizedBox(height: 8),
+            const Text('Are you sure you want to exit the app?', textAlign: TextAlign.center, style: TextStyle(color: Color(0xFF64748B), height: 1.4)),
+            const SizedBox(height: 24),
+            SizedBox(width: double.infinity, height: 48, child: FilledButton(onPressed: () => Navigator.pop(dialogContext, true), style: FilledButton.styleFrom(backgroundColor: const Color(0xFFB42336), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))), child: const Text('Exit app', style: TextStyle(fontWeight: FontWeight.w700)))),
+            const SizedBox(height: 8),
+            TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Stay on home page')),
+          ]),
+        ),
+      ),
+    );
+    return shouldExit ?? false;
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return WillPopScope(
+      onWillPop: _confirmExit,
+      child: Scaffold(
       backgroundColor: const Color(0xFFF2F2F2),
       body: SafeArea(
         child: Column(
@@ -253,6 +280,7 @@ class _HomePageState extends State<HomePage> {
             _buildBottomBar(),
           ],
         ),
+      ),
       ),
     );
   }
@@ -564,7 +592,9 @@ class _HomePageState extends State<HomePage> {
             spacing: 8,
             runSpacing: 16,
             children: _categories.map((cat) {
-              final itemWidth = (MediaQuery.of(context).size.width - 32 - 32 - 16) / 3;
+              final itemWidth = ((MediaQuery.of(context).size.width - 80) / 3)
+                  .clamp(1.0, double.infinity)
+                  .toDouble();
               return SizedBox(
                 width: itemWidth,
                 child: InkWell(

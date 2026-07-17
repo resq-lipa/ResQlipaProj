@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
 import 'config.dart';
+import 'forgot_password_page.dart';
 import 'home_page.dart';
 import 'official_home_page.dart';
 import 'register_page.dart';
@@ -178,7 +179,7 @@ class _LoginPageState extends State<LoginPage> with SingleTickerProviderStateMix
                                         const Text('Remember me', style: TextStyle(color: Color(0xFF475569), fontSize: 13)),
                                         const Spacer(),
                                         TextButton(
-                                          onPressed: () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Password recovery will be available soon.'))),
+                                          onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ForgotPasswordPage())),
                                           child: const Text('Forgot password?', style: TextStyle(color: Color(0xFFB42336), fontWeight: FontWeight.w700)),
                                         ),
                                       ],

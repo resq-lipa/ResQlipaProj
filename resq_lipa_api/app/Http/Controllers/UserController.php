@@ -420,6 +420,62 @@ class UserController extends Controller
         ]);
     }
 
+    public function apiSendForgotPasswordOtp(Request $request)
+    {
+        $request->validate(['login' => 'required|string|max:255']);
+
+        $login = trim($request->login);
+        $user = User::where('email', $login)->orWhere('username', $login)->first();
+
+        if (! $user || $user->role === 'admin' || $user->account_status !== 'active') {
+            return response()->json(['message' => 'Account not found.'], 404);
+        }
+
+        $otp = str_pad(random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+        $expiresAt = now()->addMinutes(5);
+        Cache::put("mobile_password_reset:{$user->id}", [
+            'otp' => $otp,
+            'otp_expires_at' => $expiresAt->toDateTimeString(),
+        ], $expiresAt);
+
+        try {
+            Mail::to($user->email)->send(new OtpMail($otp, $user->full_name));
+        } catch (Throwable $e) {
+            Log::error('Mobile password reset email failed.', ['user_id' => $user->id, 'error' => $e->getMessage()]);
+            Cache::forget("mobile_password_reset:{$user->id}");
+            return response()->json(['message' => 'Unable to send the verification code. Please try again.'], 500);
+        }
+
+        return response()->json(['message' => 'Verification code sent.', 'user_id' => $user->id]);
+    }
+
+    public function apiResetForgotPassword(Request $request)
+    {
+        $request->validate([
+            'user_id' => 'required|integer|exists:users,id',
+            'otp' => 'required|string|size:6',
+            'password' => ['required', 'string', 'min:8', 'confirmed', 'regex:/^(?=.*[A-Za-z])(?=.*\d).+$/'],
+        ], [
+            'password.regex' => 'Password must include both letters and numbers.',
+        ]);
+
+        $user = User::find($request->user_id);
+        $pending = Cache::get("mobile_password_reset:{$user->id}");
+
+        if (! $pending || now()->isAfter($pending['otp_expires_at'])) {
+            Cache::forget("mobile_password_reset:{$user->id}");
+            return response()->json(['message' => 'Verification code expired. Please request a new one.'], 422);
+        }
+        if ($user->role === 'admin' || $user->account_status !== 'active' || $pending['otp'] !== $request->otp) {
+            return response()->json(['message' => 'Invalid verification code.'], 422);
+        }
+
+        $user->update(['password' => Hash::make($request->password)]);
+        Cache::forget("mobile_password_reset:{$user->id}");
+
+        return response()->json(['message' => 'Password reset successfully.']);
+    }
+
     public function apiUpdateProfilePhoto(Request $request) //Mobile app endpoint to update the user's profile photo
     {
         $request->validate([

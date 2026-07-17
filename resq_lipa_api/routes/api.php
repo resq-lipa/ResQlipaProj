@@ -6,6 +6,8 @@ use App\Http\Controllers\Api\IncidentReportController;
 
 Route::post('/login',    [UserController::class, 'apiLogin']);
 Route::post('/register', [UserController::class, 'apiRegister']);
+Route::post('/forgot-password/send-otp', [UserController::class, 'apiSendForgotPasswordOtp']);
+Route::post('/forgot-password/reset',    [UserController::class, 'apiResetForgotPassword']);
 
 Route::prefix('incident-reports')->group(function () {
     Route::post('/',    [IncidentReportController::class, 'store']);

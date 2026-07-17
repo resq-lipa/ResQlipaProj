@@ -47,7 +47,7 @@
 
             <div class="mb-8">
                 <h2 class="mb-2 text-3xl font-black tracking-tight text-gray-900">Forgot your password?</h2>
-                <p class="text-gray-500">Enter the email tied to your admin or official account.</p>
+                <p class="text-gray-500">Enter the email tied to your admin account.</p>
             </div>
 
             @if(session('success'))

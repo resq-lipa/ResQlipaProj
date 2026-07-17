@@ -223,11 +223,13 @@ class _OfficialHomePageState extends State<OfficialHomePage> {
   // ─── Header ────────────────────────────────────────────────────────────────
   Widget _buildHeader() {
     return Container(
-      color: const Color(0xFFB71C1C),
+      decoration: const BoxDecoration(gradient: LinearGradient(colors: [Color(0xFF7F1024), Color(0xFFB42336)])),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       child: Row(
         children: [
-          const Icon(Icons.health_and_safety, color: Colors.white, size: 28),
+          Container(width: 40, height: 40, padding: const EdgeInsets.all(2), decoration: const BoxDecoration(color: Color(0x33FFFFFF), shape: BoxShape.circle), child: ClipOval(child: Image.asset('assets/images/LC_logo.jpg', fit: BoxFit.cover))),
+          const SizedBox(width: 8),
+          const Text('ResQ-Lipa', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800)),
           const Spacer(),
           IconButton(
             onPressed: () {

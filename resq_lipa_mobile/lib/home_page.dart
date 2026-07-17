@@ -267,8 +267,6 @@ class _HomePageState extends State<HomePage> {
                   children: [
                     _buildInfoCards(),
                     const SizedBox(height: 16),
-                    _buildQuickActions(),
-                    const SizedBox(height: 20),
                     _buildEmergencyCategories(),
                     const SizedBox(height: 20),
                     _buildMyReports(),
@@ -288,21 +286,13 @@ class _HomePageState extends State<HomePage> {
   // ─── Header ────────────────────────────────────────────────────────────────
   Widget _buildHeader() {
     return Container(
-      color: const Color(0xFFB71C1C),
+      decoration: const BoxDecoration(gradient: LinearGradient(colors: [Color(0xFF7F1024), Color(0xFFB42336)])),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       child: Row(
         children: [
-          const Icon(Icons.health_and_safety, color: Colors.white, size: 28),
+          Container(width: 40, height: 40, padding: const EdgeInsets.all(2), decoration: const BoxDecoration(color: Color(0x33FFFFFF), shape: BoxShape.circle), child: ClipOval(child: Image.asset('assets/images/LC_logo.jpg', fit: BoxFit.cover))),
           const SizedBox(width: 8),
-          const Text(
-            'Res-Q Lipa',
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
-              letterSpacing: 0.3,
-            ),
-          ),
+          const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('ResQ-Lipa', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800)), Text('Resident portal', style: TextStyle(color: Color(0xFFEFCAD0), fontSize: 11))]),
           const Spacer(),
          
           IconButton(
@@ -825,13 +815,24 @@ class _HomePageState extends State<HomePage> {
   // ─── Bottom Bar — now holds the Report Emergency button ───────────────────
   Widget _buildBottomBar() {
     return Container(
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(top: BorderSide(color: Color(0xFFE0E0E0))),
-      ),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      child: _buildReportEmergencyButton(),
+      height: 78,
+      decoration: const BoxDecoration(color: Colors.white, border: Border(top: BorderSide(color: Color(0xFFE2E8F0)))),
+      child: Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+        IconButton(tooltip: 'My Reports', icon: const Icon(Icons.description_outlined, color: Color(0xFF64748B)), onPressed: _openMyReports),
+        Transform.translate(offset: const Offset(0, -20), child: Material(color: const Color(0xFFB42336), elevation: 6, shape: const CircleBorder(), child: IconButton(tooltip: 'Report Emergency', iconSize: 30, padding: const EdgeInsets.all(18), icon: const Icon(Icons.add_alert_rounded, color: Colors.white), onPressed: _openEmergencyReport))),
+        IconButton(tooltip: 'Hotlines', icon: const Icon(Icons.phone_in_talk_outlined, color: Color(0xFF64748B)), onPressed: () {}),
+      ]),
     );
+  }
+
+  Future<void> _openMyReports() async {
+    await Navigator.push(context, MaterialPageRoute(builder: (_) => MyReportsPage(userId: widget.currentUserId)));
+    if (mounted) _fetchReports();
+  }
+
+  Future<void> _openEmergencyReport() async {
+    await Navigator.push(context, MaterialPageRoute(builder: (_) => ReportIncidentPage(currentUserId: widget.currentUserId, currentUserName: widget.currentUserName, currentUserPhone: widget.currentUserPhone, currentLatitude: _currentPosition?.latitude, currentLongitude: _currentPosition?.longitude)));
+    if (mounted) _fetchReports();
   }
 
   Widget _bottomBarItem({

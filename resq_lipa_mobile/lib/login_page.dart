@@ -23,6 +23,7 @@ class _LoginPageState extends State<LoginPage> with SingleTickerProviderStateMix
   late final Animation<double> _fadeAnimation;
   bool _obscurePassword = true;
   bool _isLoading = false;
+  bool _rememberMe = false;
 
   @override
   void initState() {
@@ -165,7 +166,24 @@ class _LoginPageState extends State<LoginPage> with SingleTickerProviderStateMix
                                         icon: Icon(_obscurePassword ? Icons.visibility_off_outlined : Icons.visibility_outlined),
                                       ),
                                     ),
-                                    const SizedBox(height: 30),
+                                    const SizedBox(height: 8),
+                                    Row(
+                                      children: [
+                                        Checkbox(
+                                          value: _rememberMe,
+                                          activeColor: const Color(0xFFB42336),
+                                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
+                                          onChanged: _isLoading ? null : (value) => setState(() => _rememberMe = value ?? false),
+                                        ),
+                                        const Text('Remember me', style: TextStyle(color: Color(0xFF475569), fontSize: 13)),
+                                        const Spacer(),
+                                        TextButton(
+                                          onPressed: () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Password recovery will be available soon.'))),
+                                          child: const Text('Forgot password?', style: TextStyle(color: Color(0xFFB42336), fontWeight: FontWeight.w700)),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 18),
                                     SizedBox(
                                       width: double.infinity,
                                       height: 56,

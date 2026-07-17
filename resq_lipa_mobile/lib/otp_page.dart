@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:ui';
 
@@ -24,11 +25,34 @@ class _OtpPageState extends State<OtpPage> {
   bool _isResending = false;
   bool _verified = false;
   String? _errorMessage;
+  Timer? _countdownTimer;
+  int _secondsRemaining = 5 * 60;
 
   String get _otp => _controllers.map((controller) => controller.text).join();
+  bool get _isExpired => _secondsRemaining == 0;
+  String get _remainingTime => '${(_secondsRemaining ~/ 60).toString().padLeft(2, '0')}:${(_secondsRemaining % 60).toString().padLeft(2, '0')}';
+
+  @override
+  void initState() {
+    super.initState();
+    _startCountdown();
+  }
+
+  void _startCountdown() {
+    _countdownTimer?.cancel();
+    _secondsRemaining = 5 * 60;
+    _countdownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted || _secondsRemaining == 0) {
+        timer.cancel();
+        return;
+      }
+      setState(() => _secondsRemaining--);
+    });
+  }
 
   @override
   void dispose() {
+    _countdownTimer?.cancel();
     for (final controller in _controllers) {
       controller.dispose();
     }
@@ -39,6 +63,10 @@ class _OtpPageState extends State<OtpPage> {
   }
 
   Future<void> _verifyOtp() async {
+    if (_isExpired) {
+      setState(() => _errorMessage = 'This code has expired. Please resend a code.');
+      return;
+    }
     if (_otp.length != 6) {
       setState(() => _errorMessage = 'Please enter all six digits.');
       return;
@@ -57,6 +85,7 @@ class _OtpPageState extends State<OtpPage> {
       final body = jsonDecode(response.body) as Map<String, dynamic>;
       if (!mounted) return;
       if (response.statusCode == 200) {
+        _countdownTimer?.cancel();
         setState(() => _verified = true);
       } else {
         setState(() => _errorMessage = body['message']?.toString() ?? 'Invalid verification code.');
@@ -74,16 +103,25 @@ class _OtpPageState extends State<OtpPage> {
       _errorMessage = null;
     });
     try {
-      await http.post(
+      final response = await http.post(
         Uri.parse('${AppConfig.baseUrl}/api/register/resend-otp'),
         headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
         body: jsonEncode({'user_id': widget.userId}),
       ).timeout(const Duration(seconds: 15));
-      if (mounted) {
+      if (!mounted) return;
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        for (final controller in _controllers) {
+          controller.clear();
+        }
+        _focusNodes.first.requestFocus();
+        _startCountdown();
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
           content: Text('A new verification code was sent to your email.'),
           backgroundColor: Color(0xFF16805B),
         ));
+      } else {
+        final body = jsonDecode(response.body) as Map<String, dynamic>;
+        setState(() => _errorMessage = body['message']?.toString() ?? 'Could not resend the code. Try again.');
       }
     } catch (_) {
       if (mounted) setState(() => _errorMessage = 'Could not resend the code. Try again.');
@@ -152,7 +190,21 @@ class _OtpPageState extends State<OtpPage> {
         const Text('Enter the six-digit code we sent to', textAlign: TextAlign.center, style: TextStyle(color: Color(0xFF64748B), fontSize: 14)),
         const SizedBox(height: 4),
         Text(widget.email, textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFF344054), fontSize: 14, fontWeight: FontWeight.w700)),
-        const SizedBox(height: 28),
+        const SizedBox(height: 20),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          decoration: BoxDecoration(
+            color: _isExpired ? const Color(0xFFFFF1F2) : const Color(0xFFF8FAFC),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: _isExpired ? const Color(0xFFFECACA) : const Color(0xFFE2E8F0)),
+          ),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(_isExpired ? Icons.timer_off_outlined : Icons.timer_outlined, size: 18, color: _isExpired ? const Color(0xFFB42336) : const Color(0xFF64748B)),
+            const SizedBox(width: 8),
+            Text(_isExpired ? 'Code expired — resend a new code.' : 'Code expires in $_remainingTime', style: TextStyle(color: _isExpired ? const Color(0xFFB42336) : const Color(0xFF475569), fontSize: 13, fontWeight: FontWeight.w700)),
+          ]),
+        ),
+        const SizedBox(height: 22),
         if (_errorMessage != null) ...[_ErrorBanner(message: _errorMessage!), const SizedBox(height: 20)],
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -162,7 +214,8 @@ class _OtpPageState extends State<OtpPage> {
             child: TextField(
               controller: _controllers[index],
               focusNode: _focusNodes[index],
-              autofocus: index == 0,
+              autofocus: index == 0 && !_isExpired,
+              enabled: !_isExpired,
               textAlign: TextAlign.center,
               keyboardType: TextInputType.number,
               textInputAction: index == 5 ? TextInputAction.done : TextInputAction.next,
@@ -180,7 +233,7 @@ class _OtpPageState extends State<OtpPage> {
           width: double.infinity,
           height: 56,
           child: FilledButton(
-            onPressed: _isVerifying ? null : _verifyOtp,
+            onPressed: _isVerifying || _isExpired ? null : _verifyOtp,
             style: FilledButton.styleFrom(backgroundColor: const Color(0xFFB42336), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
             child: _isVerifying
                 ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2.5))

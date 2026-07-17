@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
@@ -778,14 +779,65 @@ class _ChangePasswordSheetState extends State<_ChangePasswordSheet> {
   bool _isVerifying = false;
   bool _obscureNew = true;
   bool _obscureConfirm = true;
+  bool _passwordChanged = false;
   String? _errorText;
+  Timer? _otpTimer;
+  int _otpSecondsRemaining = 0;
+
+  bool get _hasDraft =>
+      _newPasswordController.text.isNotEmpty ||
+      _confirmPasswordController.text.isNotEmpty ||
+      _otpController.text.isNotEmpty ||
+      _otpSent;
+  bool get _otpExpired => _otpSent && _otpSecondsRemaining == 0;
+  String get _otpTimeRemaining =>
+      '${(_otpSecondsRemaining ~/ 60).toString().padLeft(2, '0')}:${(_otpSecondsRemaining % 60).toString().padLeft(2, '0')}';
 
   @override
   void dispose() {
+    _otpTimer?.cancel();
     _newPasswordController.dispose();
     _confirmPasswordController.dispose();
     _otpController.dispose();
     super.dispose();
+  }
+
+  void _startOtpTimer() {
+    _otpTimer?.cancel();
+    _otpSecondsRemaining = 5 * 60;
+    _otpTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted || _otpSecondsRemaining == 0) {
+        timer.cancel();
+        return;
+      }
+      setState(() => _otpSecondsRemaining--);
+    });
+  }
+
+  Future<bool> _confirmCancel() async {
+    if (_passwordChanged || !_hasDraft) return true;
+    final shouldLeave = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => Dialog(
+        insetPadding: const EdgeInsets.symmetric(horizontal: 28),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 24, 24, 20),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Container(width: 56, height: 56, decoration: const BoxDecoration(color: Color(0xFFFFF4E5), shape: BoxShape.circle), child: const Icon(Icons.warning_amber_rounded, color: Color(0xFFD97706), size: 30)),
+            const SizedBox(height: 18),
+            const Text('Cancel password change?', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: Color(0xFF1F2937))),
+            const SizedBox(height: 8),
+            const Text('Your new password and verification code will be discarded.', textAlign: TextAlign.center, style: TextStyle(color: Color(0xFF64748B), height: 1.4)),
+            const SizedBox(height: 24),
+            SizedBox(width: double.infinity, height: 48, child: FilledButton(onPressed: () => Navigator.pop(dialogContext, true), style: FilledButton.styleFrom(backgroundColor: const Color(0xFFB42336), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))), child: const Text('Discard changes', style: TextStyle(fontWeight: FontWeight.w700)))),
+            const SizedBox(height: 8),
+            TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Continue changing password')),
+          ]),
+        ),
+      ),
+    );
+    return shouldLeave ?? false;
   }
 
   Future<void> _sendOtp() async {
@@ -800,7 +852,11 @@ class _ChangePasswordSheetState extends State<_ChangePasswordSheet> {
     try {
       await UserService.sendPasswordChangeOtp(userId: widget.userId);
       if (!mounted) return;
-      setState(() => _otpSent = true);
+      setState(() {
+        _otpSent = true;
+        _otpSecondsRemaining = 5 * 60;
+      });
+      _startOtpTimer();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('A verification code was sent to ${widget.email}.'),
@@ -816,6 +872,10 @@ class _ChangePasswordSheetState extends State<_ChangePasswordSheet> {
   }
 
   Future<void> _verifyAndChangePassword() async {
+    if (_otpExpired) {
+      setState(() => _errorText = 'This code has expired. Please resend a new code.');
+      return;
+    }
     if (_otpController.text.trim().isEmpty) {
       setState(() => _errorText = 'Please enter the code sent to your email.');
       return;
@@ -836,6 +896,8 @@ class _ChangePasswordSheetState extends State<_ChangePasswordSheet> {
         newPassword: _newPasswordController.text,
       );
       if (!mounted) return;
+      _passwordChanged = true;
+      _otpTimer?.cancel();
       Navigator.pop(context);
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -853,7 +915,9 @@ class _ChangePasswordSheetState extends State<_ChangePasswordSheet> {
 
   @override
   Widget build(BuildContext context) {
-    return SafeArea(
+    return WillPopScope(
+      onWillPop: _confirmCancel,
+      child: SafeArea(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
         child: Form(
@@ -909,6 +973,9 @@ class _ChangePasswordSheetState extends State<_ChangePasswordSheet> {
                   if (value == null || value.length < 8) {
                     return 'Password must be at least 8 characters.';
                   }
+                  if (!RegExp(r'[A-Za-z]').hasMatch(value) || !RegExp(r'[0-9]').hasMatch(value)) {
+                    return 'Password must include at least one letter and one number.';
+                  }
                   return null;
                 },
               ),
@@ -937,9 +1004,25 @@ class _ChangePasswordSheetState extends State<_ChangePasswordSheet> {
 
               if (_otpSent) ...[
                 const SizedBox(height: 14),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: _otpExpired ? const Color(0xFFFFF1F2) : const Color(0xFFF8FAFC),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: _otpExpired ? const Color(0xFFFECACA) : const Color(0xFFE2E8F0)),
+                  ),
+                  child: Row(children: [
+                    Icon(_otpExpired ? Icons.timer_off_outlined : Icons.timer_outlined, color: _otpExpired ? const Color(0xFFB42336) : const Color(0xFF64748B), size: 18),
+                    const SizedBox(width: 8),
+                    Text(_otpExpired ? 'Code expired — resend a new code.' : 'Code expires in $_otpTimeRemaining', style: TextStyle(color: _otpExpired ? const Color(0xFFB42336) : const Color(0xFF475569), fontWeight: FontWeight.w700, fontSize: 13)),
+                  ]),
+                ),
+                const SizedBox(height: 12),
                 TextFormField(
                   controller: _otpController,
                   keyboardType: TextInputType.number,
+                  enabled: !_otpExpired,
                   maxLength: 6,
                   decoration: InputDecoration(
                     labelText: 'Verification Code',
@@ -962,7 +1045,7 @@ class _ChangePasswordSheetState extends State<_ChangePasswordSheet> {
               SizedBox(
                 width: double.infinity,
                 child: ElevatedButton(
-                  onPressed: _isSendingOtp || _isVerifying
+                  onPressed: _isSendingOtp || _isVerifying || _otpExpired
                       ? null
                       : (_otpSent ? _verifyAndChangePassword : _sendOtp),
                   style: ElevatedButton.styleFrom(
@@ -1001,6 +1084,7 @@ class _ChangePasswordSheetState extends State<_ChangePasswordSheet> {
             ],
           ),
         ),
+      ),
       ),
     );
   }

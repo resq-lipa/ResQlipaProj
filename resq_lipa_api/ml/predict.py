@@ -16,4 +16,4 @@ confidence = float(max(probabilities))
 print(json.dumps({
     'category': prediction,
     'confidence': round(confidence, 4),
-}))
+}))#

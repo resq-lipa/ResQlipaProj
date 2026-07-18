@@ -1,3 +1,4 @@
 {
-    "snyk.advanced.autoSelectOrganization": true
+    "snyk.advanced.autoSelectOrganization": true,
+    "cmake.sourceDirectory": "C:/xampp/htdocs/ResQlipaProj/resq_lipa_mobile/linux"
 }

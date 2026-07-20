@@ -60,4 +60,9 @@ class IncidentReport extends Model
 
         return $prefix . str_pad($nextSequence, 4, '0', STR_PAD_LEFT);
     }
+
+    public function notifications(): \Illuminate\Database\Eloquent\Relations\HasMany
+{
+    return $this->hasMany(\App\Models\Notification::class, 'report_id');
+}
 }

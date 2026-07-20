@@ -255,7 +255,14 @@ class ReportDetailPage extends StatelessWidget {
     );
   }
 
+  // ── Location card: always shows an embedded OSM preview when the report
+  // has coordinates, plus a button to open the full-screen map. This no
+  // longer depends on `showMapAction` — if coordinates exist, the map shows.
   Widget _buildLocationCard(BuildContext context) {
+    final lat = _latitude;
+    final lng = _longitude;
+    final hasCoords = lat != null && lng != null;
+
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(16),
@@ -274,26 +281,93 @@ class ReportDetailPage extends StatelessWidget {
               Expanded(child: Text(_locationText, style: const TextStyle(fontSize: 13, color: Color(0xFF444444)))),
             ],
           ),
-          if (_latitude != null && _longitude != null) ...[
+          if (hasCoords) ...[
             const SizedBox(height: 6),
-            Text('${_latitude!.toStringAsFixed(5)}, ${_longitude!.toStringAsFixed(5)}',
+            Text('${lat.toStringAsFixed(5)}, ${lng.toStringAsFixed(5)}',
                 style: const TextStyle(fontSize: 11, color: Colors.grey)),
-          ],
-          if (showMapAction) ...[
             const SizedBox(height: 14),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: SizedBox(
+                height: 180,
+                child: Stack(
+                  children: [
+                    GestureDetector(
+                      // tapping the preview also opens the full-screen map
+                      onTap: () => _openMap(context),
+                      child: AbsorbPointer(
+                        // preview map is a static-feeling snapshot; use the
+                        // full-screen page for actual pan/zoom interaction
+                        absorbing: false,
+                        child: FlutterMap(
+                          options: MapOptions(
+                            initialCenter: LatLng(lat, lng),
+                            initialZoom: 16,
+                          ),
+                          children: [
+                            TileLayer(
+                              urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                              userAgentPackageName: 'com.example.resq_lipa_mobile',
+                            ),
+                            MarkerLayer(
+                              markers: [
+                                Marker(
+                                  point: LatLng(lat, lng),
+                                  width: 40,
+                                  height: 40,
+                                  child: const Icon(Icons.location_pin, color: Color(0xFFB71C1C), size: 40),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    Positioned(
+                      right: 8,
+                      bottom: 8,
+                      child: Material(
+                        color: Colors.white,
+                        shape: const CircleBorder(),
+                        elevation: 2,
+                        child: IconButton(
+                          icon: const Icon(Icons.fullscreen, color: Color(0xFF1976D2)),
+                          tooltip: 'Open full map',
+                          onPressed: () => _openMap(context),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
             SizedBox(
               width: double.infinity,
-              height: 46,
-              child: ElevatedButton.icon(
+              height: 44,
+              child: OutlinedButton.icon(
                 onPressed: () => _openMap(context),
                 icon: const Icon(Icons.map_outlined, size: 18),
-                label: const Text('Open Map', style: TextStyle(fontWeight: FontWeight.bold)),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF1976D2),
-                  foregroundColor: Colors.white,
+                label: const Text('View Full Map', style: TextStyle(fontWeight: FontWeight.bold)),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: const Color(0xFF1976D2),
+                  side: const BorderSide(color: Color(0xFF1976D2)),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                  elevation: 0,
                 ),
+              ),
+            ),
+          ] else ...[
+            const SizedBox(height: 12),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(vertical: 22),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF5F5F5),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: const Center(
+                child: Text('No GPS coordinates available for this report.',
+                    style: TextStyle(fontSize: 12, color: Colors.grey)),
               ),
             ),
           ],

@@ -1,7 +1,12 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'profile_page.dart';
 import 'report_detail_page.dart';
+import 'notifications_page.dart';
+import 'live_map_page.dart';
 import '../services/incident_report_service.dart';
+import '../services/notification_service.dart';
+import '../widgets/notification_popup.dart';
 
 class OfficialHomePage extends StatefulWidget {
   const OfficialHomePage({super.key, this.currentUserId = 0, this.currentUserName = '', this.currentUserUsername = '', this.currentUserEmail = '', this.currentUserPhone = '', this.currentUserBarangay = '', this.currentAccountStatus = '', this.currentProfilePhotoUrl});
@@ -24,6 +29,12 @@ class _OfficialHomePageState extends State<OfficialHomePage> {
 
   // Populated from the API via _fetchIncidents() — routed to this official's barangay.
   List<Map<String, dynamic>> _allIncidents = [];
+
+  // --- Notifications state ---
+  int _unreadCount = 0;
+  Set<int> _knownNotificationIds = {};
+  Timer? _pollTimer;
+  bool _isFirstNotificationLoad = true;
 
   List<Map<String, dynamic>> get _filteredIncidents {
     return _allIncidents.where((incident) {
@@ -106,11 +117,129 @@ class _OfficialHomePageState extends State<OfficialHomePage> {
     );
   }
 
+  // ─── Live Map ───────────────────────────────────────────────────────────
+  // Shows every incident currently loaded for this official's barangay
+  // (unfiltered by the type dropdown — the map is meant to give the full
+  // picture) as pins on an OpenStreetMap view.
+  void _openLiveMap() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => LiveMapPage(
+          barangay: widget.currentUserBarangay,
+          incidents: _allIncidents,
+        ),
+      ),
+    );
+  }
+
+  // ─── Notifications ──────────────────────────────────────────────────────
+  void _startNotificationPolling() {
+    _pollNotifications(); // fire immediately so the badge isn't stale on open
+    _pollTimer = Timer.periodic(const Duration(seconds: 5), (_) {
+      _pollNotifications();
+    });
+  }
+
+  // Fetches the full report for a notification and pushes ReportDetailPage.
+  // Notifications only carry a report_id, but ReportDetailPage needs the
+  // full report map (category, description, coordinates, photos, etc.), so
+  // this hits the same endpoint OfficialHomePage/NotificationsPage use.
+  Future<void> _openReportFromNotification(Map<String, dynamic> notification) async {
+    final reportId = notification['report_id'];
+    if (reportId == null) return;
+
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const Center(child: CircularProgressIndicator(color: Color(0xFFB71C1C))),
+    );
+
+    Map<String, dynamic>? report;
+    try {
+      report = await IncidentReportService.getReportDetail(reportId.toString());
+    } catch (e) {
+      debugPrint('Failed to fetch report $reportId: $e');
+    }
+
+    if (!mounted) return;
+    Navigator.pop(context); // close loading dialog
+
+    if (report == null || report.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not load report details.')),
+      );
+      return;
+    }
+
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ReportDetailPage(
+          report: report!,
+          showMapAction: true,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _pollNotifications() async {
+    try {
+      final data = await NotificationService.fetchNotifications(widget.currentUserBarangay);
+      final notifications =
+          List<Map<String, dynamic>>.from(data['notifications']);
+      final unreadCount = data['unread_count'] as int;
+
+      if (!_isFirstNotificationLoad) {
+        // Anything with an id we haven't seen before is genuinely new —
+        // this is what prevents duplicate popups across poll cycles.
+        final newOnes = notifications.where((n) =>
+            n['is_read'] != true && !_knownNotificationIds.contains(n['id']));
+
+        for (final n in newOnes) {
+          if (!mounted) return;
+          showNotificationPopup(
+            context: context,
+            notification: n,
+            onViewReport: () => _openReportFromNotification(n),
+          );
+        }
+      }
+
+      if (!mounted) return;
+      setState(() {
+        _unreadCount = unreadCount;
+        _knownNotificationIds = notifications.map<int>((n) => n['id'] as int).toSet();
+        _isFirstNotificationLoad = false;
+      });
+    } catch (_) {
+      // Silent failure — polling just tries again in 5s. Surfacing a
+      // SnackBar every 5s on a flaky connection would be worse than
+      // a stale badge.
+    }
+  }
+
+  void _openNotificationsPage() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => NotificationsPage(barangay: widget.currentUserBarangay)),
+    );
+    // Refresh the badge in case notifications were read on that screen.
+    _pollNotifications();
+  }
+
   @override
   void initState() {
     super.initState();
     _profilePhotoUrl = widget.currentProfilePhotoUrl;
     _fetchIncidents();
+    _startNotificationPolling();
+  }
+
+  @override
+  void dispose() {
+    _pollTimer?.cancel();
+    super.dispose();
   }
 
   Future<bool> _confirmExit() async {
@@ -173,25 +302,35 @@ class _OfficialHomePageState extends State<OfficialHomePage> {
           const Text('ResQ-Lipa', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800)),
           const Spacer(),
           IconButton(
-            onPressed: () {
-              // TODO: Navigator.push to NotificationsPage
-            },
+            onPressed: _openNotificationsPage,
             icon: Stack(
               clipBehavior: Clip.none,
               children: [
                 const Icon(Icons.notifications_outlined, color: Colors.white, size: 26),
-                Positioned(
-                  top: -2,
-                  right: -2,
-                  child: Container(
-                    width: 10,
-                    height: 10,
-                    decoration: const BoxDecoration(
-                      color: Colors.orange,
-                      shape: BoxShape.circle,
+                if (_unreadCount > 0)
+                  Positioned(
+                    top: -4,
+                    right: -6,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                      constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
+                      decoration: const BoxDecoration(
+                        color: Colors.orange,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Center(
+                        child: Text(
+                          _unreadCount > 99 ? '99+' : '$_unreadCount',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 9,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
                     ),
                   ),
-                ),
               ],
             ),
           ),
@@ -386,9 +525,7 @@ class _OfficialHomePageState extends State<OfficialHomePage> {
                     fontWeight: FontWeight.bold,
                     color: Color(0xFF1A2B4A))),
             GestureDetector(
-              onTap: () {
-                // TODO: Navigator.push to LiveMapPage
-              },
+              onTap: _openLiveMap,
               child: const Text('View Map',
                   style: TextStyle(
                       fontSize: 13,
@@ -517,9 +654,7 @@ class _OfficialHomePageState extends State<OfficialHomePage> {
             icon: Icons.map_outlined,
             label: 'Live Map',
             sublabel: 'Track incidents',
-            onTap: () {
-              // TODO: Navigator.push to LiveMapPage
-            },
+            onTap: _openLiveMap,
           ),
           _bottomBarItem(
             icon: Icons.phone_outlined,

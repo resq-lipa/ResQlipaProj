@@ -3,6 +3,7 @@
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\Api\IncidentReportController;
+use App\Http\Controllers\Api\NotificationController;
 
 Route::post('/login',    [UserController::class, 'apiLogin']);
 Route::post('/register', [UserController::class, 'apiRegister']);
@@ -21,3 +22,8 @@ Route::post('/register/resend-otp', [UserController::class, 'apiResendOtp']);
 Route::post('/profile/password/send-otp',   [UserController::class, 'apiSendPasswordChangeOtp']);
 Route::post('/profile/password/verify-otp', [UserController::class, 'apiVerifyPasswordChangeOtp']);
 Route::post('/profile/photo', [UserController::class, 'apiUpdateProfilePhoto']);
+
+Route::get('/notifications', [NotificationController::class, 'index']);
+Route::post('/notifications/{id}/read', [NotificationController::class, 'markAsRead']);
+Route::post('/notifications/read-all', [NotificationController::class, 'markAllAsRead']);
+Route::get('/notifications/unread-count', [NotificationController::class, 'unreadCount']);

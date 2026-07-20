@@ -27,13 +27,25 @@ class IncidentReportService {
     request.fields['description']   = description;
     request.fields['location_mode'] = locationMode;
 
-    if (locationMode == 'GPS' && latitude != null && longitude != null) {
+    // Send coordinates whenever we have them — GPS mode and the map-picker
+    // (Manual mode) both produce real lat/lng, so this must NOT be gated on
+    // locationMode. Previously this only fired for 'GPS', so every Manual
+    // (map-picker) submission silently dropped its coordinates and the
+    // backend wrote NULL for latitude/longitude even though a pin was
+    // dropped on the map.
+    if (latitude != null && longitude != null) {
       request.fields['latitude']  = latitude.toString();
       request.fields['longitude'] = longitude.toString();
     }
-    if (locationMode == 'Manual' && manualLocation != null) {
+
+    // manual_location (the human-readable place name / reverse-geocoded
+    // address) is independent of which mode supplied it — GPS also has a
+    // reverse-geocoded name (_gpsPlaceName) that's worth keeping if the
+    // caller passes it in. Just guard against empty strings.
+    if (manualLocation != null && manualLocation.isNotEmpty) {
       request.fields['manual_location'] = manualLocation;
     }
+
     if (barangay != null && barangay.isNotEmpty) {
       request.fields['barangay'] = barangay;
     }

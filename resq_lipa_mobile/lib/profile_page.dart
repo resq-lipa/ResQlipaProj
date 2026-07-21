@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'login_page.dart';
 import '../services/user_service.dart';
 import 'services/session_service.dart';
@@ -23,6 +25,10 @@ class ProfilePage extends StatefulWidget {
   // (HomePage) can keep its own copy in sync — otherwise navigating back
   // and re-opening this page hands it the old, stale URL again.
   final ValueChanged<String>? onPhotoUpdated;
+  // When true, the page auto-scrolls down to the Emergency Hotlines
+  // section right after it opens — used when the caller (e.g. the
+  // HomePage bottom bar's Hotlines button) wants to land directly there.
+  final bool scrollToHotlines;
 
   const ProfilePage({
     super.key,
@@ -36,6 +42,7 @@ class ProfilePage extends StatefulWidget {
     this.profilePhotoUrl,
     this.roleLabel = 'Resident Account',
     this.onPhotoUpdated,
+    this.scrollToHotlines = false,
   });
 
   @override
@@ -48,6 +55,8 @@ class _ProfilePageState extends State<ProfilePage> {
   bool _isUploadingPhoto = false;
 
   final ImagePicker _picker = ImagePicker();
+  // Anchor used to scroll the Hotlines section into view on request.
+  final GlobalKey _hotlinesKey = GlobalKey();
 
   // ─── Hotlines data ────────────────────────────────────────────────────────
   final List<Map<String, String>> _hotlines = const [
@@ -62,6 +71,23 @@ class _ProfilePageState extends State<ProfilePage> {
   void initState() {
     super.initState();
     _profilePhotoUrl = widget.profilePhotoUrl;
+    if (widget.scrollToHotlines) {
+      // Wait for the first frame so the Hotlines section actually has a
+      // render box to scroll to — calling this in initState directly
+      // would run before layout happens.
+      WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToHotlines());
+    }
+  }
+
+  void _scrollToHotlines() {
+    final ctx = _hotlinesKey.currentContext;
+    if (ctx == null) return;
+    Scrollable.ensureVisible(
+      ctx,
+      duration: const Duration(milliseconds: 400),
+      curve: Curves.easeInOut,
+      alignment: 0.1, // leaves a little breathing room above the section
+    );
   }
 
   // ── Pick + upload profile photo ─────────────────────────────────────────
@@ -85,8 +111,26 @@ class _ProfilePageState extends State<ProfilePage> {
         photo: file,
       );
       if (!mounted) return;
+
+      // Cache-bust in case the backend reuses the same filename/URL on
+      // every re-upload — otherwise NetworkImage's cache key (the URL)
+      // can serve the old cached bytes instead of the fresh photo.
+      final displayUrl =
+          '$newUrl${newUrl.contains('?') ? '&' : '?'}v=${DateTime.now().millisecondsSinceEpoch}';
+
+      // Preload before swapping off the local preview so there's no gap
+      // where neither image is ready to paint (which is what shows as
+      // a blank avatar for a split second).
+      try {
+        await precacheImage(NetworkImage(displayUrl), context);
+      } catch (_) {
+        // If precache itself fails, fall through — the Image.network
+        // widget below has its own errorBuilder as a second safety net.
+      }
+      if (!mounted) return;
+
       setState(() {
-        _profilePhotoUrl = newUrl;
+        _profilePhotoUrl = displayUrl;
         _localPreviewFile = null;
       });
       // Push the new URL up to HomePage right away so it survives even if
@@ -145,6 +189,75 @@ class _ProfilePageState extends State<ProfilePage> {
     );
   }
 
+  // ── About ResQ-Lipa ──────────────────────────────────────────────────────
+  void _showAboutSheet() {
+    showModalBottomSheet<void>(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  margin: const EdgeInsets.only(bottom: 16),
+                  decoration: BoxDecoration(
+                    color: Colors.grey.shade300,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                ),
+              ),
+              Row(
+                children: const [
+                  Icon(Icons.info_outline, color: Color(0xFF7B1FA2)),
+                  SizedBox(width: 8),
+                  Text('About ResQ-Lipa',
+                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                ],
+              ),
+              const SizedBox(height: 16),
+              const Text(
+                'ResQ-Lipa is the official incident-reporting platform for '
+                'the City Government of Lipa, connecting residents directly '
+                'with barangay and city officials for faster, more organized '
+                'emergency and non-emergency reporting.',
+                style: TextStyle(fontSize: 13, color: Color(0xFF475569), height: 1.5),
+              ),
+              const SizedBox(height: 16),
+              Row(
+                children: const [
+                  Icon(Icons.numbers, size: 16, color: Colors.grey),
+                  SizedBox(width: 6),
+                  Text('Version 1.0.0', style: TextStyle(fontSize: 12, color: Colors.grey)),
+                ],
+              ),
+              const SizedBox(height: 20),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: const Color(0xFFB71C1C),
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  ),
+                  child: const Text('Close', style: TextStyle(fontWeight: FontWeight.bold)),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   // ── Change password (email OTP verified) ────────────────────────────────
   void _showChangePasswordSheet() {
     showModalBottomSheet(
@@ -165,29 +278,39 @@ class _ProfilePageState extends State<ProfilePage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFFF2F2F2),
-      body: SafeArea(
-        child: Column(
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      // Matches the header's gradient so the status bar reads as an
+      // extension of it rather than a plain system default.
+      value: const SystemUiOverlayStyle(
+        statusBarColor: Colors.transparent, // let the header gradient show through instead
+        statusBarIconBrightness: Brightness.light, // Android: white icons/clock
+        statusBarBrightness: Brightness.dark,      // iOS: white icons/clock
+      ),
+      child: Scaffold(
+        backgroundColor: const Color(0xFFF2F2F2),
+        body: Column(
           children: [
             _buildHeader(context),
             Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _buildProfileCard(),
-                    const SizedBox(height: 16),
-                    _buildPersonalInfo(),
-                    const SizedBox(height: 16),
-                    _buildSettingsCard(context),
-                    const SizedBox(height: 16),
-                    _buildHotlines(),
-                    const SizedBox(height: 16),
-                    _buildSignOut(context),
-                    const SizedBox(height: 20),
-                  ],
+              child: SafeArea(
+                top: false, // header already accounts for the status bar itself
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _buildProfileCard(),
+                      const SizedBox(height: 16),
+                      _buildPersonalInfo(),
+                      const SizedBox(height: 16),
+                      _buildSettingsCard(context),
+                      const SizedBox(height: 16),
+                      _buildHotlines(),
+                      const SizedBox(height: 16),
+                      _buildSignOut(context),
+                      const SizedBox(height: 20),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -200,8 +323,19 @@ class _ProfilePageState extends State<ProfilePage> {
   // ─── Header ───────────────────────────────────────────────────────────────
   Widget _buildHeader(BuildContext context) {
     return Container(
-      color: const Color(0xFFB71C1C),
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          colors: [Color(0xFF7F1024), Color(0xFFB42336)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+      ),
+      padding: EdgeInsets.fromLTRB(
+        4,
+        MediaQuery.of(context).padding.top + 4,
+        4,
+        4,
+      ),
       child: Row(
         children: [
           IconButton(
@@ -317,16 +451,24 @@ class _ProfilePageState extends State<ProfilePage> {
           Container(
             width: 64,
             height: 64,
-            decoration: BoxDecoration(
-              color: Colors.white.withOpacity(0.25),
+            decoration: const BoxDecoration(
+              color: Colors.white24,
               shape: BoxShape.circle,
-              image: _avatarImage() != null
-                  ? DecorationImage(image: _avatarImage()!, fit: BoxFit.cover)
-                  : null,
             ),
+            clipBehavior: Clip.antiAlias,
             child: _avatarImage() == null
                 ? const Icon(Icons.person, color: Colors.white, size: 36)
-                : null,
+                : Image(
+                    image: _avatarImage()!,
+                    fit: BoxFit.cover,
+                    width: 64,
+                    height: 64,
+                    // If the network image genuinely fails to load (bad
+                    // URL, server hiccup, offline), fall back to the
+                    // person icon instead of silently rendering nothing.
+                    errorBuilder: (context, error, stackTrace) =>
+                        const Icon(Icons.person, color: Colors.white, size: 36),
+                  ),
           ),
           if (_isUploadingPhoto)
             Container(
@@ -546,7 +688,7 @@ class _ProfilePageState extends State<ProfilePage> {
             icon: Icons.info_outline,
             color: const Color(0xFF7B1FA2),
             label: 'About ResQ-Lipa',
-            onTap: () {},
+            onTap: _showAboutSheet,
           ),
         ],
       ),
@@ -596,6 +738,7 @@ class _ProfilePageState extends State<ProfilePage> {
   // ─── Emergency Hotlines ───────────────────────────────────────────────────
   Widget _buildHotlines() {
     return Container(
+      key: _hotlinesKey,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: Colors.white,
@@ -615,6 +758,33 @@ class _ProfilePageState extends State<ProfilePage> {
           const SizedBox(height: 12),
           ..._hotlines.map((h) => _hotlineRow(h)),
         ],
+      ),
+    );
+  }
+
+  // Opens the device dialer with the number pre-filled — we don't place
+  // the call ourselves, the user still has to confirm and tap dial there.
+  Future<void> _callHotline(String number) async {
+    final uri = Uri(scheme: 'tel', path: number.replaceAll(RegExp(r'[^0-9+]'), ''));
+    final launched = await launchUrl(uri);
+    if (!launched && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Could not open the dialer for $number.'),
+          backgroundColor: const Color(0xFFB71C1C),
+        ),
+      );
+    }
+  }
+
+  Future<void> _copyHotlineNumber(String number) async {
+    await Clipboard.setData(ClipboardData(text: number));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('$number copied to clipboard.'),
+        backgroundColor: const Color(0xFF388E3C),
+        duration: const Duration(seconds: 2),
       ),
     );
   }
@@ -650,19 +820,33 @@ class _ProfilePageState extends State<ProfilePage> {
               ],
             ),
           ),
-          Row(
-            children: [
-              Text(
-                hotline['number']!,
-                style: const TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFFB71C1C),
-                ),
+          InkWell(
+            onTap: () => _callHotline(hotline['number']!),
+            borderRadius: BorderRadius.circular(8),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+              child: Row(
+                children: [
+                  Text(
+                    hotline['number']!,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xFFB71C1C),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  const Icon(Icons.phone, color: Color(0xFFB71C1C), size: 18),
+                ],
               ),
-              const SizedBox(width: 6),
-              const Icon(Icons.phone, color: Color(0xFFB71C1C), size: 18),
-            ],
+            ),
+          ),
+          IconButton(
+            onPressed: () => _copyHotlineNumber(hotline['number']!),
+            tooltip: 'Copy number',
+            icon: const Icon(Icons.copy_outlined, color: Color(0xFFB71C1C), size: 18),
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
           ),
         ],
       ),

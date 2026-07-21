@@ -74,7 +74,7 @@ class IncidentReportController extends Controller
     {
         $validated = $request->validate([
             'user_id'          => 'required|integer|exists:users,id',
-            'category'         => 'required|string',
+            'category'         => 'nullable|string',
             'description'      => 'required|string|min:5',
             'location_mode'    => 'required|in:GPS,Manual',
             'latitude'         => 'nullable|numeric',
@@ -107,9 +107,15 @@ class IncidentReportController extends Controller
             }
         }
 
+        // Trust the AI's classification whenever it's confident. When it
+        // isn't, prefer whatever the user actually picked — but if they
+        // skipped category selection entirely, fall back to the AI's best
+        // guess anyway rather than showing a generic placeholder.
+        $userCategory = $validated['category'] ?? null;
+
         $finalCategory = ($result['confidence'] >= 0.6 && $result['category'] !== 'False Report')
             ? $result['category']
-            : $validated['category'];
+            : ($userCategory ?: $result['category']);
 
         $routing = new BarangayRoutingService();
 

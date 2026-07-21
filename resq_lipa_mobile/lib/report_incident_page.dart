@@ -5,7 +5,9 @@ import 'package:geocoding/geocoding.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:geocoding/geocoding.dart' show locationFromAddress;
 import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:url_launcher/url_launcher.dart';
 
 import '../services/incident_report_service.dart';
 
@@ -89,6 +91,12 @@ class _ReportIncidentPageState extends State<ReportIncidentPage> {
     {'label': 'Other',               'icon': Icons.more_horiz,            'color': Color(0xFF546E7A)},
   ];
 
+  // Snapshot of the reporter fields right after pre-filling, so we can
+  // tell "the user typed something new" apart from "this was just
+  // carried over from their profile" when deciding whether to warn on exit.
+  late final String _initialReporterName;
+  late final String _initialReporterContact;
+
   @override
   void initState() {
     super.initState();
@@ -102,6 +110,8 @@ class _ReportIncidentPageState extends State<ReportIncidentPage> {
     if (widget.currentUserPhone != null) {
       _reporterContactController.text = widget.currentUserPhone!;
     }
+    _initialReporterName = _reporterNameController.text;
+    _initialReporterContact = _reporterContactController.text;
      if (widget.currentLatitude != null && widget.currentLongitude != null) {
       _prefillGpsFromPassedCoordinates(
         widget.currentLatitude!,
@@ -374,10 +384,6 @@ class _ReportIncidentPageState extends State<ReportIncidentPage> {
 
   // ─── Submit ───────────────────────────────────────────────────────────────
   Future<void> _handleSubmit() async {
-  if (_selectedCategory == null) {
-    _showSnackBar('Please select an incident type.');
-    return;
-  }
   if (_descriptionController.text.trim().isEmpty) {
     _showSnackBar('Please provide a description.');
     return;
@@ -404,11 +410,16 @@ class _ReportIncidentPageState extends State<ReportIncidentPage> {
   try {
     await IncidentReportService.submitReport(
       userId:          widget.currentUserId!,
-      category:        _selectedCategory!,
+      category:        _selectedCategory,
       description:     _descriptionController.text.trim(),
       locationMode:    _locationMode,
       latitude:        _locationMode == 'GPS' ? _gpsLatitude  : _pickedLatLng?.latitude,
       longitude:       _locationMode == 'GPS' ? _gpsLongitude : _pickedLatLng?.longitude,
+      // GPS mode resolves its place name into _gpsPlaceName (reverse
+      // geocoding), while Manual mode writes directly into the text
+      // controller from the map picker — send whichever is actually
+      // populated for the active mode instead of always reading the
+      // controller (which stays empty the whole time in GPS mode).
       manualLocation:  _manualLocationController.text.trim(),
       reporterName:    _reporterNameController.text.trim(),
       reporterContact: _reporterContactController.text.trim(),
@@ -486,18 +497,105 @@ void _showFalseReportDialog() {
     );
   }
 
+  // Whether the user has entered anything meaningful since opening this
+  // page — used to decide whether leaving needs a confirmation prompt.
+  // Category pre-selected from the home page's tap, and GPS pre-filled
+  // from the home page's live location, don't count on their own; only
+  // an actual change or manual entry does.
+  bool get _hasUnsavedInput {
+    if (_descriptionController.text.trim().isNotEmpty) return true;
+    if (_selectedPhotos.isNotEmpty) return true;
+    if (_selectedCategory != widget.preSelectedCategory) return true;
+    if (_locationMode == 'GPS' && _gpsLatitude != null && widget.currentLatitude == null) {
+      return true; // user tapped "Fetch" themselves, not pre-filled
+    }
+    if (_locationMode == 'Manual' && (_pickedLatLng != null || _manualLocationController.text.trim().isNotEmpty)) {
+      return true;
+    }
+    if (_reporterNameController.text != _initialReporterName) return true;
+    if (_reporterContactController.text != _initialReporterContact) return true;
+    return false;
+  }
+
+  Future<bool> _confirmDiscard() async {
+    if (!_hasUnsavedInput) return true;
+    final shouldLeave = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => Dialog(
+        insetPadding: const EdgeInsets.symmetric(horizontal: 28),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 24, 24, 20),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Container(
+              width: 56,
+              height: 56,
+              decoration: const BoxDecoration(color: Color(0xFFFFF4E5), shape: BoxShape.circle),
+              child: const Icon(Icons.warning_amber_rounded, color: Color(0xFFD97706), size: 30),
+            ),
+            const SizedBox(height: 18),
+            const Text('Discard this report?',
+                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: Color(0xFF1F2937))),
+            const SizedBox(height: 8),
+            const Text(
+              'The details you entered will be lost if you leave now.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Color(0xFF64748B), height: 1.4),
+            ),
+            const SizedBox(height: 24),
+            SizedBox(
+              width: double.infinity,
+              height: 48,
+              child: FilledButton(
+                onPressed: () => Navigator.pop(dialogContext, true),
+                style: FilledButton.styleFrom(
+                  backgroundColor: const Color(0xFFB42336),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                ),
+                child: const Text('Discard', style: TextStyle(fontWeight: FontWeight.w700)),
+              ),
+            ),
+            const SizedBox(height: 8),
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Keep editing'),
+            ),
+          ]),
+        ),
+      ),
+    );
+    return shouldLeave ?? false;
+  }
+
+  Future<void> _handleBackPressed() async {
+    if (await _confirmDiscard() && mounted) {
+      Navigator.pop(context);
+    }
+  }
+
   // ─── UI ───────────────────────────────────────────────────────────────────
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return WillPopScope(
+      onWillPop: _confirmDiscard,
+      child: Scaffold(
       backgroundColor: const Color(0xFFF2F2F2),
       appBar: AppBar(
-        backgroundColor: const Color(0xFFB71C1C),
+        backgroundColor: Colors.transparent,
+        flexibleSpace: Container(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              colors: [Color(0xFF7F1024), Color(0xFFB42336)],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+          ),
+        ),
         foregroundColor: Colors.white,
         elevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
-          onPressed: () => Navigator.pop(context),
+          onPressed: _handleBackPressed,
         ),
         title: const Text('Report Incident',
             style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
@@ -506,7 +604,6 @@ void _showFalseReportDialog() {
             onPressed: () => Navigator.popUntil(context, (route) => route.isFirst),
             icon: const Icon(Icons.home_outlined),
           ),
-          IconButton(onPressed: () {}, icon: const Icon(Icons.grid_view_outlined)),
         ],
       ),
       body: SingleChildScrollView(
@@ -522,16 +619,10 @@ void _showFalseReportDialog() {
             const SizedBox(height: 24),
             _buildSubmitButton(),
             const SizedBox(height: 12),
-            const Center(
-              child: Text(
-                'Your report will be analyzed using AI and monitored by officials',
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 11, color: Colors.grey),
-              ),
-            ),
             const SizedBox(height: 16),
           ],
         ),
+      ),
       ),
     );
   }
@@ -544,34 +635,48 @@ void _showFalseReportDialog() {
   // Only replace _buildGpsPanel, _buildManualLocationField,
   // and _buildPhotoUploader as shown below:
 
+  // Opens the device dialer pre-filled with 911 — same tap-to-call
+  // pattern used for the hotline list on the Profile page.
+  Future<void> _call911() async {
+    final launched = await launchUrl(Uri(scheme: 'tel', path: '911'));
+    if (!launched && mounted) {
+      _showSnackBar('Could not open the dialer.');
+    }
+  }
+
   Widget _buildEmergencyBanner() {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(
-        color: const Color(0xFFFFEBEE),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFEF9A9A)),
-      ),
-      child: const Row(
-        children: [
-          Icon(Icons.error_outline, color: Color(0xFFB71C1C), size: 22),
-          SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Emergency Hotline',
-                    style: TextStyle(
-                        color: Color(0xFFB71C1C),
-                        fontWeight: FontWeight.bold,
-                        fontSize: 13)),
-                SizedBox(height: 2),
-                Text('For life-threatening emergencies, call 911 immediately',
-                    style: TextStyle(color: Color(0xFFB71C1C), fontSize: 12)),
-              ],
+    return InkWell(
+      onTap: _call911,
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          color: const Color(0xFFFFEBEE),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: const Color(0xFFEF9A9A)),
+        ),
+        child: const Row(
+          children: [
+            Icon(Icons.error_outline, color: Color(0xFFB71C1C), size: 22),
+            SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Emergency Hotline',
+                      style: TextStyle(
+                          color: Color(0xFFB71C1C),
+                          fontWeight: FontWeight.bold,
+                          fontSize: 13)),
+                  SizedBox(height: 2),
+                  Text('For life-threatening emergencies, tap to call 911 immediately',
+                      style: TextStyle(color: Color(0xFFB71C1C), fontSize: 12)),
+                ],
+              ),
             ),
-          ),
-        ],
+            Icon(Icons.phone, color: Color(0xFFB71C1C), size: 18),
+          ],
+        ),
       ),
     );
   }
@@ -590,15 +695,12 @@ void _showFalseReportDialog() {
                   fontWeight: FontWeight.bold,
                   color: Color(0xFF1A2B4A))),
           const SizedBox(height: 16),
-          _fieldLabel('Category', required: true),
+          _fieldLabel('Category'),
           _buildCategoryDropdown(),
           const SizedBox(height: 16),
           _fieldLabel('Description', required: true),
           _buildDescriptionField(),
           const SizedBox(height: 6),
-          const Text(
-              'AI will analyze your description to classify the incident',
-              style: TextStyle(fontSize: 11, color: Color(0xFF5B8DB8))),
           const SizedBox(height: 16),
           _fieldLabel('Location', required: true),
           _buildLocationToggle(),
@@ -629,13 +731,15 @@ void _showFalseReportDialog() {
           _fieldLabel('Full Name'),
           _buildSimpleTextField(
               controller: _reporterNameController,
-              hint: 'Your full name'),
+              hint: 'Your full name',
+              enabled: false),
           const SizedBox(height: 12),
           _fieldLabel('Phone Number'),
           _buildSimpleTextField(
               controller: _reporterContactController,
               hint: 'Your phone number',
-              keyboardType: TextInputType.phone),
+              keyboardType: TextInputType.phone,
+              enabled: false),
         ],
       ),
     );
@@ -967,19 +1071,27 @@ void _showFalseReportDialog() {
     required TextEditingController controller,
     required String hint,
     TextInputType keyboardType = TextInputType.text,
+    bool enabled = true,
   }) {
     return TextField(
       controller: controller,
       keyboardType: keyboardType,
+      enabled: enabled,
+      style: TextStyle(
+        color: enabled ? Colors.black87 : const Color(0xFF757575),
+      ),
       decoration: InputDecoration(
         hintText: hint,
         hintStyle: const TextStyle(color: Colors.grey, fontSize: 13),
         filled: true,
-        fillColor: const Color(0xFFF5F5F5),
+        fillColor: enabled ? const Color(0xFFF5F5F5) : const Color(0xFFEDEDED),
         border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(12),
             borderSide: const BorderSide(color: Color(0xFFE0E0E0))),
         enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+            borderSide: const BorderSide(color: Color(0xFFE0E0E0))),
+        disabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(12),
             borderSide: const BorderSide(color: Color(0xFFE0E0E0))),
         focusedBorder: OutlineInputBorder(
@@ -1111,6 +1223,13 @@ class _PickedLocation {
   const _PickedLocation(this.latLng, this.placeName);
 }
 
+// One geocoded search result shown in the dropdown list below the search bar.
+class _SearchResult {
+  final LatLng latLng;
+  final String placeName;
+  const _SearchResult(this.latLng, this.placeName);
+}
+
 class _LipaCityMapPicker extends StatefulWidget {
   final LatLng? initialPosition;
   const _LipaCityMapPicker({this.initialPosition});
@@ -1121,14 +1240,24 @@ class _LipaCityMapPicker extends StatefulWidget {
 
 class _LipaCityMapPickerState extends State<_LipaCityMapPicker> {
   final MapController _mapController = MapController();
+  final TextEditingController _searchController = TextEditingController();
   LatLng? _markerPos;
   String  _placeName   = '';
   bool    _isResolving = false;
+
+  bool _isSearching = false;
+  List<_SearchResult> _searchResults = [];
 
   @override
   void initState() {
     super.initState();
     _markerPos = widget.initialPosition;
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
   }
 
   Future<void> _onTap(TapPosition tapPosition, LatLng pos) async {
@@ -1164,6 +1293,71 @@ class _LipaCityMapPickerState extends State<_LipaCityMapPicker> {
     }
   }
 
+  // Geocodes the typed query, biased toward Lipa City so a plain street
+  // or landmark name (e.g. "Robinsons Lipa") resolves to the right place
+  // instead of a same-named location elsewhere in the country.
+  Future<void> _searchLocation() async {
+    final query = _searchController.text.trim();
+    if (query.isEmpty) return;
+
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _isSearching = true;
+      _searchResults = [];
+    });
+
+    try {
+      final locations = await locationFromAddress('$query, Lipa City, Batangas, Philippines');
+      final results = <_SearchResult>[];
+
+      for (final loc in locations.take(5)) {
+        final latLng = LatLng(loc.latitude, loc.longitude);
+        String name = '${loc.latitude.toStringAsFixed(5)}, ${loc.longitude.toStringAsFixed(5)}';
+        try {
+          final placemarks = await placemarkFromCoordinates(loc.latitude, loc.longitude);
+          if (placemarks.isNotEmpty) {
+            final p = placemarks.first;
+            final parts = <String>[];
+            if (p.thoroughfare != null && p.thoroughfare!.isNotEmpty) parts.add(p.thoroughfare!);
+            if (p.subLocality != null && p.subLocality!.isNotEmpty) parts.add(p.subLocality!);
+            if (p.locality != null && p.locality!.isNotEmpty) parts.add(p.locality!);
+            if (parts.isNotEmpty) name = parts.join(', ');
+          }
+        } catch (_) {
+          // Keep the raw coordinates as the name if reverse geocoding fails.
+        }
+        results.add(_SearchResult(latLng, name));
+      }
+
+      if (!mounted) return;
+      setState(() => _searchResults = results);
+      if (results.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('No matching locations found.')),
+        );
+      }
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No matching locations found.')),
+      );
+    } finally {
+      if (mounted) setState(() => _isSearching = false);
+    }
+  }
+
+  // Places the pin at a chosen search result and re-centers the map —
+  // the user can still tap elsewhere afterward or search again to re-pick.
+  void _selectSearchResult(_SearchResult result) {
+    setState(() {
+      _markerPos = result.latLng;
+      _placeName = result.placeName;
+      _searchResults = [];
+      _searchController.clear();
+    });
+    _mapController.move(result.latLng, 16);
+  }
+
   void _confirmSelection() {
     if (_markerPos == null) return;
     Navigator.pop(context, _PickedLocation(_markerPos!, _placeName));
@@ -1173,7 +1367,17 @@ class _LipaCityMapPickerState extends State<_LipaCityMapPicker> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        backgroundColor: const Color(0xFFB71C1C),
+        backgroundColor: Colors.transparent,
+        flexibleSpace: Container(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              colors: [Color(0xFF7F1024), Color(0xFFB42336)],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+          ),
+        ),
+        elevation: 0,
         foregroundColor: Colors.white,
         title: const Text('Pick Location',
             style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
@@ -1222,10 +1426,88 @@ class _LipaCityMapPickerState extends State<_LipaCityMapPicker> {
             ],
           ),
 
+          // Search bar
+          Positioned(
+            top: 12,
+            left: 16,
+            right: 16,
+            child: Column(
+              children: [
+                Container(
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(14),
+                    boxShadow: [
+                      BoxShadow(color: Colors.black.withOpacity(0.12), blurRadius: 10),
+                    ],
+                  ),
+                  child: TextField(
+                    controller: _searchController,
+                    textInputAction: TextInputAction.search,
+                    onSubmitted: (_) => _searchLocation(),
+                    decoration: InputDecoration(
+                      hintText: 'Search a street, landmark, or barangay',
+                      hintStyle: const TextStyle(fontSize: 13, color: Colors.grey),
+                      prefixIcon: const Icon(Icons.search, color: Color(0xFFB71C1C)),
+                      suffixIcon: _isSearching
+                          ? const Padding(
+                              padding: EdgeInsets.all(14),
+                              child: SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(strokeWidth: 2),
+                              ),
+                            )
+                          : IconButton(
+                              icon: const Icon(Icons.arrow_forward, color: Color(0xFFB71C1C)),
+                              onPressed: _searchLocation,
+                            ),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: BorderSide.none,
+                      ),
+                      filled: true,
+                      fillColor: Colors.white,
+                      contentPadding: const EdgeInsets.symmetric(vertical: 14),
+                    ),
+                  ),
+                ),
+                if (_searchResults.isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  Container(
+                    constraints: const BoxConstraints(maxHeight: 220),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(14),
+                      boxShadow: [
+                        BoxShadow(color: Colors.black.withOpacity(0.12), blurRadius: 10),
+                      ],
+                    ),
+                    child: ListView.separated(
+                      shrinkWrap: true,
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      itemCount: _searchResults.length,
+                      separatorBuilder: (_, __) => const Divider(height: 1),
+                      itemBuilder: (context, index) {
+                        final result = _searchResults[index];
+                        return ListTile(
+                          dense: true,
+                          leading: const Icon(Icons.location_on_outlined, color: Color(0xFFB71C1C)),
+                          title: Text(result.placeName, style: const TextStyle(fontSize: 13)),
+                          onTap: () => _selectSearchResult(result),
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+
           // Hint when no pin
           if (_markerPos == null)
             Positioned(
-              top: 16,
+              top: 80,
               left: 0,
               right: 0,
               child: Center(

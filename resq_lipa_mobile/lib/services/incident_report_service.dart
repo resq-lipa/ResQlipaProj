@@ -8,7 +8,7 @@ class IncidentReportService {
 
   static Future<Map<String, dynamic>> submitReport({
     required int userId,
-    required String category,
+    String? category,
     required String description,
     required String locationMode,
     double? latitude,
@@ -23,9 +23,17 @@ class IncidentReportService {
     final request = http.MultipartRequest('POST', uri);
 
     request.fields['user_id']       = userId.toString();
-    request.fields['category']      = category;
     request.fields['description']   = description;
     request.fields['location_mode'] = locationMode;
+
+    // Category is optional now — the backend falls back to the AI's
+    // classification when the user skips it, so only send this field
+    // when they actually picked something (omitting it entirely rather
+    // than sending an empty string keeps Laravel's `nullable` validation
+    // clean on the other end).
+    if (category != null && category.isNotEmpty) {
+      request.fields['category'] = category;
+    }
 
     // Send coordinates whenever we have them — GPS mode and the map-picker
     // (Manual mode) both produce real lat/lng, so this must NOT be gated on

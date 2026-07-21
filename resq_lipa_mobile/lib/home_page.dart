@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:geocoding/geocoding.dart';
 import 'report_incident_page.dart';
@@ -57,6 +58,7 @@ class _HomePageState extends State<HomePage> {
   _LocationStatus _locationStatus = _LocationStatus.loading;
   String? _resolvedAddress; // human-readable address from reverse geocoding
   Position? _currentPosition;
+  bool _hasPromptedLocation = false; // ensures the popup only shows once per session
 
   // --- Emergency categories config ---
   final List<Map<String, dynamic>> _categories = [
@@ -149,6 +151,15 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
+  // Pull-to-refresh: re-checks location and reloads the report previews
+  // together so a single swipe-down refreshes everything on the page.
+  Future<void> _handleRefresh() async {
+    await Future.wait([
+      _fetchReports(),
+      _initLocation(),
+    ]);
+  }
+
   // ─── Live location ─────────────────────────────────────────────────────
   // Full permission dance: checks the OS location toggle first, then the
   // app-level permission, requesting it if it hasn't been decided yet.
@@ -221,7 +232,119 @@ class _HomePageState extends State<HomePage> {
     super.initState();
     _profilePhotoUrl = widget.currentProfilePhotoUrl;
     _fetchReports();
-    _initLocation();
+    _initLocation().then((_) {
+      if (mounted) _maybeShowLocationPrompt();
+    });
+  }
+
+  // Shows the one-time popup only if location isn't granted, and only once
+  // per HomePage lifetime — the inline card keeps handling it after that.
+  void _maybeShowLocationPrompt() {
+    if (_hasPromptedLocation) return;
+    if (_locationStatus == _LocationStatus.granted) return;
+    _hasPromptedLocation = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _showLocationPromptDialog();
+    });
+  }
+
+  Future<void> _showLocationPromptDialog() async {
+    late String title;
+    late String message;
+    late String actionLabel;
+    late Future<void> Function(BuildContext dialogContext) onAction;
+
+    switch (_locationStatus) {
+      case _LocationStatus.serviceDisabled:
+        title = 'Turn On Location';
+        message =
+            'Please turn on location services so we can auto-fill your barangay and pinpoint your location when reporting an incident.';
+        actionLabel = 'Turn On';
+        onAction = (dialogContext) async {
+          Navigator.pop(dialogContext);
+          await Geolocator.openLocationSettings();
+          _initLocation();
+        };
+        break;
+
+      case _LocationStatus.permissionDenied:
+        title = 'Allow Location Access';
+        message =
+            'Please allow location access so we can auto-fill your barangay for faster, more accurate emergency reports.';
+        actionLabel = 'Allow Access';
+        onAction = (dialogContext) async {
+          Navigator.pop(dialogContext);
+          _initLocation();
+        };
+        break;
+
+      case _LocationStatus.permissionDeniedForever:
+        title = 'Location Access Blocked';
+        message =
+            'You previously denied location access. You can enable it anytime in Settings.';
+        actionLabel = 'Open Settings';
+        onAction = (dialogContext) async {
+          Navigator.pop(dialogContext);
+          await Geolocator.openAppSettings();
+        };
+        break;
+
+      case _LocationStatus.error:
+        title = 'Location Unavailable';
+        message =
+            'We couldn\'t get a location fix right now. You can still use the app — we\'ll use your saved barangay instead.';
+        actionLabel = 'Retry';
+        onAction = (dialogContext) async {
+          Navigator.pop(dialogContext);
+          _initLocation();
+        };
+        break;
+
+      case _LocationStatus.loading:
+      case _LocationStatus.granted:
+        return; // nothing to prompt
+    }
+
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => Dialog(
+        insetPadding: const EdgeInsets.symmetric(horizontal: 28),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 24, 24, 20),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Container(
+              width: 56,
+              height: 56,
+              decoration: const BoxDecoration(color: Color(0xFFFFE9EC), shape: BoxShape.circle),
+              child: const Icon(Icons.location_on_outlined, color: Color(0xFFB42336), size: 30),
+            ),
+            const SizedBox(height: 18),
+            Text(title, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: Color(0xFF1F2937))),
+            const SizedBox(height: 8),
+            Text(message, textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFF64748B), height: 1.4)),
+            const SizedBox(height: 24),
+            SizedBox(
+              width: double.infinity,
+              height: 48,
+              child: FilledButton(
+                onPressed: () => onAction(dialogContext),
+                style: FilledButton.styleFrom(
+                  backgroundColor: const Color(0xFFB42336),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                ),
+                child: Text(actionLabel, style: const TextStyle(fontWeight: FontWeight.w700)),
+              ),
+            ),
+            const SizedBox(height: 8),
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Not now'),
+            ),
+          ]),
+        ),
+      ),
+    );
   }
 
   Future<bool> _confirmExit() async {
@@ -251,34 +374,50 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) {
-    return WillPopScope(
-      onWillPop: _confirmExit,
-      child: Scaffold(
-      backgroundColor: const Color(0xFFF2F2F2),
-      body: SafeArea(
-        child: Column(
-          children: [
-            _buildHeader(),
-            Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _buildInfoCards(),
-                    const SizedBox(height: 16),
-                    _buildEmergencyCategories(),
-                    const SizedBox(height: 20),
-                    _buildMyReports(),
-                    const SizedBox(height: 20),
-                  ],
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      // Matches the header's gradient so the status bar reads as an
+      // extension of it rather than a plain system default.
+      value: const SystemUiOverlayStyle(
+        statusBarColor: Colors.transparent, // let the header gradient show through instead
+        statusBarIconBrightness: Brightness.light, // Android: white icons/clock
+        statusBarBrightness: Brightness.dark,      // iOS: white icons/clock
+      ),
+      // ignore: deprecated_member_use
+      child: WillPopScope(
+        onWillPop: _confirmExit,
+        child: Scaffold(
+          backgroundColor: const Color(0xFFF2F2F2),
+          body: Column(
+            children: [
+              _buildHeader(),
+              Expanded(
+                child: SafeArea(
+                  top: false,
+                  child: RefreshIndicator(
+                    color: const Color(0xFFB42336),
+                    onRefresh: _handleRefresh,
+                    child: SingleChildScrollView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _buildInfoCards(),
+                          const SizedBox(height: 16),
+                          _buildEmergencyCategories(),
+                          const SizedBox(height: 20),
+                          _buildMyReports(),
+                          const SizedBox(height: 20),
+                        ],
+                      ),
+                    ),
+                  ),
                 ),
               ),
-            ),
-            _buildBottomBar(),
-          ],
+              _buildBottomBar(),
+            ],
+          ),
         ),
-      ),
       ),
     );
   }
@@ -287,7 +426,7 @@ class _HomePageState extends State<HomePage> {
   Widget _buildHeader() {
     return Container(
       decoration: const BoxDecoration(gradient: LinearGradient(colors: [Color(0xFF7F1024), Color(0xFFB42336)])),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      padding: EdgeInsets.fromLTRB(16, MediaQuery.of(context).padding.top + 12, 16, 12),
       child: Row(
         children: [
           Container(width: 40, height: 40, padding: const EdgeInsets.all(2), decoration: const BoxDecoration(color: Color(0x33FFFFFF), shape: BoxShape.circle), child: ClipOval(child: Image.asset('assets/images/LC_logo.jpg', fit: BoxFit.cover))),
@@ -369,7 +508,7 @@ class _HomePageState extends State<HomePage> {
         return _locationStatusCard(
           icon: Icons.location_off,
           title: 'Location Services Off',
-          message: 'Turn on location services so responders can find you faster.',
+          message: 'Turn on location services so we can auto-fill your barangay and pinpoint your location when reporting an incident.',
           actionLabel: 'Turn On',
           onAction: () async {
             await Geolocator.openLocationSettings();
@@ -426,8 +565,19 @@ class _HomePageState extends State<HomePage> {
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       decoration: BoxDecoration(
-        color: const Color(0xFFB71C1C).withOpacity(0.85),
-        borderRadius: BorderRadius.circular(12),
+        gradient: LinearGradient(
+          colors: [const Color(0xFFB71C1C).withOpacity(0.92), const Color(0xFF7F1024).withOpacity(0.92)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFFB71C1C).withOpacity(0.2),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -499,8 +649,19 @@ class _HomePageState extends State<HomePage> {
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       decoration: BoxDecoration(
-        color: const Color(0xFFB71C1C).withOpacity(0.85),
-        borderRadius: BorderRadius.circular(12),
+        gradient: LinearGradient(
+          colors: [const Color(0xFFB71C1C).withOpacity(0.92), const Color(0xFF7F1024).withOpacity(0.92)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFFB71C1C).withOpacity(0.2),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
       ),
       child: Row(
         children: [
@@ -525,52 +686,21 @@ class _HomePageState extends State<HomePage> {
       ),
     );
   }
-
-  // ─── Report Emergency Button ───────────────────────────────────────────────
-  Widget _buildReportEmergencyButton() {
-  return SizedBox(
-    width: double.infinity,
-    height: 58,
-    child: ElevatedButton.icon(
-      onPressed: () {
-        Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (context) => ReportIncidentPage(
-              currentUserId:    widget.currentUserId,
-              currentUserName:  widget.currentUserName,
-              currentUserPhone: widget.currentUserPhone,
-              // Pass the live GPS fix through so the report page can
-              // pre-fill precise coordinates when we have them.
-              currentLatitude:  _currentPosition?.latitude,
-              currentLongitude: _currentPosition?.longitude,
-            ),
-          ),
-        ).then((_) => _fetchReports());
-      },
-      icon: const Icon(Icons.error_outline, size: 24),
-      label: const Text(
-        'REPORT EMERGENCY',
-        style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, letterSpacing: 1),
-      ),
-      style: ElevatedButton.styleFrom(
-        backgroundColor: const Color(0xFFB71C1C),
-        foregroundColor: Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        elevation: 4,
-        shadowColor: const Color(0xFFB71C1C).withOpacity(0.5),
-      ),
-    ),
-  );
-}
-
+  
   // ─── Emergency Categories ──────────────────────────────────────────────────
   Widget _buildEmergencyCategories() {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.05),
+            blurRadius: 16,
+            offset: const Offset(0, 4),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -640,10 +770,18 @@ class _HomePageState extends State<HomePage> {
   // ─── My Reports ───────────────────────────────────────────────────────────
   Widget _buildMyReports() {
     return Container(
+      width: double.infinity,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.05),
+            blurRadius: 16,
+            offset: const Offset(0, 4),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -651,7 +789,7 @@ class _HomePageState extends State<HomePage> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text('My Reports',
+              const Text('My Recent Reports',
                   style: TextStyle(
                       fontSize: 15, fontWeight: FontWeight.bold, color: Color(0xFF1A2B4A))),
               GestureDetector(
@@ -775,43 +913,6 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  // ─── Quick Actions (moved up from the old bottom bar) ─────────────────────
-  Widget _buildQuickActions() {
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 14),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-        children: [
-          _bottomBarItem(
-            icon: Icons.description_outlined,
-            label: 'My Reports',
-            sublabel: 'Track reports',
-            onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (context) => MyReportsPage(userId: widget.currentUserId)),
-              ).then((_) => _fetchReports());
-            },
-          ),
-          Container(width: 1, height: 40, color: const Color(0xFFE0E0E0)),
-          _bottomBarItem(
-            icon: Icons.phone_outlined,
-            label: 'Hotlines',
-            sublabel: 'Emergency contacts',
-            iconColor: const Color(0xFF388E3C),
-            onTap: () {
-              // TODO: Navigator.push to HotlinesPage
-            },
-          ),
-        ],
-      ),
-    );
-  }
-
   // ─── Bottom Bar — now holds the Report Emergency button ───────────────────
   Widget _buildBottomBar() {
     return Container(
@@ -820,7 +921,31 @@ class _HomePageState extends State<HomePage> {
       child: Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
         IconButton(tooltip: 'My Reports', icon: const Icon(Icons.description_outlined, color: Color(0xFF64748B)), onPressed: _openMyReports),
         Transform.translate(offset: const Offset(0, -20), child: Material(color: const Color(0xFFB42336), elevation: 6, shape: const CircleBorder(), child: IconButton(tooltip: 'Report Emergency', iconSize: 30, padding: const EdgeInsets.all(18), icon: const Icon(Icons.add_alert_rounded, color: Colors.white), onPressed: _openEmergencyReport))),
-        IconButton(tooltip: 'Hotlines', icon: const Icon(Icons.phone_in_talk_outlined, color: Color(0xFF64748B)), onPressed: () {}),
+        IconButton(
+          tooltip: 'Hotlines',
+          icon: const Icon(Icons.phone_in_talk_outlined, color: Color(0xFF64748B)),
+          onPressed: () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (context) => ProfilePage(
+                  userId:            widget.currentUserId,
+                  fullName:          widget.currentUserName,
+                  username:          widget.currentUserUsername,
+                  email:             widget.currentUserEmail,
+                  phoneNumber:       widget.currentUserPhone,
+                  barangay:          widget.currentUserBarangay,
+                  accountStatus:     widget.currentAccountStatus,
+                  profilePhotoUrl:   _profilePhotoUrl,
+                  scrollToHotlines:  true,
+                  onPhotoUpdated: (newUrl) {
+                    setState(() => _profilePhotoUrl = newUrl);
+                  },
+                ),
+              ),
+            );
+          },
+        ),
       ]),
     );
   }
@@ -835,27 +960,4 @@ class _HomePageState extends State<HomePage> {
     if (mounted) _fetchReports();
   }
 
-  Widget _bottomBarItem({
-    required IconData icon,
-    required String label,
-    required String sublabel,
-    required VoidCallback onTap,
-    Color iconColor = const Color(0xFF1A2B4A),
-  }) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, color: iconColor, size: 28),
-          const SizedBox(height: 4),
-          Text(label,
-              style: const TextStyle(
-                  fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFF1A2B4A))),
-          Text(sublabel,
-              style: const TextStyle(fontSize: 10, color: Color(0xFF5B8DB8))),
-        ],
-      ),
-    );
-  }
 }

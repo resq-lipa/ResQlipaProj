@@ -42,23 +42,29 @@ class IncidentReport extends Model
         });
     }
 
-    // Format: RQL-2026-0001, RQL-2026-0002, ... resets numbering each year
+    // Format: RQL-2026-0001, RQL-2026-0002, ... resets numbering each year.
+    // Wrapped in a transaction with a row lock so concurrent submissions
+    // (e.g. several residents reporting the same incident at once) can't
+    // read the same "last" number and collide on the unique constraint.
     public static function generateReferenceNumber(): string
     {
         $year = now()->format('Y');
         $prefix = "RQL-{$year}-";
 
-        $lastForYear = self::where('reference_number', 'like', "{$prefix}%")
-            ->orderByDesc('reference_number')
-            ->value('reference_number');
+        return \Illuminate\Support\Facades\DB::transaction(function () use ($prefix) {
+            $lastForYear = self::where('reference_number', 'like', "{$prefix}%")
+                ->orderByDesc('reference_number')
+                ->lockForUpdate()
+                ->value('reference_number');
 
-        $nextSequence = 1;
-        if ($lastForYear) {
-            $lastSequence = (int) substr($lastForYear, strlen($prefix));
-            $nextSequence = $lastSequence + 1;
-        }
+            $nextSequence = 1;
+            if ($lastForYear) {
+                $lastSequence = (int) substr($lastForYear, strlen($prefix));
+                $nextSequence = $lastSequence + 1;
+            }
 
-        return $prefix . str_pad($nextSequence, 4, '0', STR_PAD_LEFT);
+            return $prefix . str_pad($nextSequence, 4, '0', STR_PAD_LEFT);
+        });
     }
 
     public function notifications(): \Illuminate\Database\Eloquent\Relations\HasMany

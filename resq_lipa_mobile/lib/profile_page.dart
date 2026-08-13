@@ -133,6 +133,7 @@ class _ProfilePageState extends State<ProfilePage> {
         _profilePhotoUrl = displayUrl;
         _localPreviewFile = null;
       });
+      await SessionService.updateProfilePhotoUrl(newUrl);
       // Push the new URL up to HomePage right away so it survives even if
       // the user leaves this page via the system back button rather than
       // the in-app back arrow.

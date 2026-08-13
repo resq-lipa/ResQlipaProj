@@ -196,12 +196,14 @@ class UserController extends Controller
         $includeResidents = $request->boolean('include_residents');
 
         if ($request->filled('search')) {
-            $query->where(function ($q) use ($request) {
-                $q->where('full_name', 'ILIKE', '%' . $request->search . '%')
-                ->orWhere('username', 'ILIKE', '%' . $request->search . '%')
-                ->orWhere('email', 'ILIKE', '%' . $request->search . '%')
-                ->orWhere('original_username', 'ILIKE', '%' . $request->search . '%')
-                ->orWhere('original_email', 'ILIKE', '%' . $request->search . '%');
+            $operator = DB::connection()->getDriverName() === 'pgsql' ? 'ILIKE' : 'LIKE';
+
+            $query->where(function ($q) use ($request, $operator) {
+                $q->where('full_name', $operator, '%' . $request->search . '%')
+                ->orWhere('username', $operator, '%' . $request->search . '%')
+                ->orWhere('email', $operator, '%' . $request->search . '%')
+                ->orWhere('original_username', $operator, '%' . $request->search . '%')
+                ->orWhere('original_email', $operator, '%' . $request->search . '%');
             });
         }
 
@@ -411,11 +413,7 @@ class UserController extends Controller
                 'role'              => $user->role,
                 'barangay'          => $user->barangay,
                 'account_status'    => $user->account_status,
-                // Full public URL to the photo (via the `storage` symlink),
-                // or null if the user hasn't set one yet.
-                'profile_photo_url' => $user->profile_photo_path
-                    ? asset('storage/' . $user->profile_photo_path)
-                    : null,
+                'profile_photo_url' => $this->profilePhotoUrl($user, $request),
             ],
         ]);
     }
@@ -497,8 +495,19 @@ class UserController extends Controller
 
         return response()->json([
             'message'           => 'Profile photo updated.',
-            'profile_photo_url' => asset('storage/' . $path),
+            'profile_photo_url' => $this->profilePhotoUrl($user, $request),
         ]);
+    }
+
+    private function profilePhotoUrl(User $user, Request $request): ?string
+    {
+        if (! $user->profile_photo_path) {
+            return null;
+        }
+
+        return rtrim($request->getSchemeAndHttpHost(), '/')
+            . '/storage/'
+            . ltrim($user->profile_photo_path, '/');
     }
 
     public function apiRegister(Request $request) //Mobile app endpoint to register a new user (without OTP verification)

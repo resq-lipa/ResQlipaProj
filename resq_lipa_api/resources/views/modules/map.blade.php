@@ -4,11 +4,11 @@
 
 @php
     $fallbackIncidents = collect([
-        (object) ['id' => 9001, 'category' => 'Fire', 'ai_category' => 'Fire', 'status' => 'pending', 'manual_location' => 'Barangay Balete, Lipa City', 'reporter_name' => 'Juan Dela Cruz', 'created_at' => now()->subMinutes(8), 'latitude' => 13.9490, 'longitude' => 121.1580],
-        (object) ['id' => 9002, 'category' => 'Accident', 'ai_category' => 'Accident', 'status' => 'reviewing', 'manual_location' => 'Barangay Poblacion, Lipa City', 'reporter_name' => 'Maria Santos', 'created_at' => now()->subMinutes(18), 'latitude' => 13.9411, 'longitude' => 121.1622],
-        (object) ['id' => 9003, 'category' => 'Medical', 'ai_category' => 'Medical Emergency', 'status' => 'resolved', 'manual_location' => 'Barangay Tambo, Lipa City', 'reporter_name' => 'Pedro Reyes', 'created_at' => now()->subHour(), 'latitude' => 13.9330, 'longitude' => 121.1700],
-        (object) ['id' => 9004, 'category' => 'Traffic', 'ai_category' => 'Traffic', 'status' => 'resolved', 'manual_location' => 'Barangay Banaybanay, Lipa City', 'reporter_name' => 'Ana Garcia', 'created_at' => now()->subHours(2), 'latitude' => 13.9520, 'longitude' => 121.1490],
-        (object) ['id' => 9005, 'category' => 'Crime', 'ai_category' => 'Crime', 'status' => 'pending', 'manual_location' => 'Barangay Tibig, Lipa City', 'reporter_name' => 'Carlos Mendoza', 'created_at' => now()->subHours(3), 'latitude' => 13.9270, 'longitude' => 121.1550],
+        (object) ['id' => 9001, 'category' => 'Fire', 'ai_category' => 'Fire', 'manual_location' => 'Barangay Balete, Lipa City', 'reporter_name' => 'Juan Dela Cruz', 'created_at' => now()->subMinutes(8), 'latitude' => 13.9490, 'longitude' => 121.1580],
+        (object) ['id' => 9002, 'category' => 'Accident', 'ai_category' => 'Accident', 'manual_location' => 'Barangay Poblacion, Lipa City', 'reporter_name' => 'Maria Santos', 'created_at' => now()->subMinutes(18), 'latitude' => 13.9411, 'longitude' => 121.1622],
+        (object) ['id' => 9003, 'category' => 'Medical', 'ai_category' => 'Medical Emergency', 'manual_location' => 'Barangay Tambo, Lipa City', 'reporter_name' => 'Pedro Reyes', 'created_at' => now()->subHour(), 'latitude' => 13.9330, 'longitude' => 121.1700],
+        (object) ['id' => 9004, 'category' => 'Traffic', 'ai_category' => 'Traffic', 'manual_location' => 'Barangay Banaybanay, Lipa City', 'reporter_name' => 'Ana Garcia', 'created_at' => now()->subHours(2), 'latitude' => 13.9520, 'longitude' => 121.1490],
+        (object) ['id' => 9005, 'category' => 'Crime', 'ai_category' => 'Crime', 'manual_location' => 'Barangay Tibig, Lipa City', 'reporter_name' => 'Carlos Mendoza', 'created_at' => now()->subHours(3), 'latitude' => 13.9270, 'longitude' => 121.1550],
     ]);
 
     $mapIncidents = $incidents->count() ? $incidents : $fallbackIncidents;
@@ -37,15 +37,10 @@
         $filteredIncidents = $filteredIncidents->filter(fn ($incident) => strtolower($incident->ai_category ?: $incident->category) === strtolower(request('category')));
     }
 
-    if (request('status')) {
-        $filteredIncidents = $filteredIncidents->where('status', request('status'));
-    }
-
     $mapIncidentsData = $filteredIncidents->values()->map(function ($incident) {
         return [
             'id' => $incident->id,
             'category' => $incident->ai_category ?: $incident->category,
-            'status' => $incident->status,
             'location' => $incident->manual_location ?: ($incident->place_name ?? 'GPS location'),
             'lat' => (float) $incident->latitude,
             'lng' => (float) $incident->longitude,
@@ -61,16 +56,6 @@
         if (str_contains($key, 'traffic') || str_contains($key, 'accident')) return ['bg' => 'bg-amber-500', 'text' => 'text-amber-500'];
         if (str_contains($key, 'crime')) return ['bg' => 'bg-violet-500', 'text' => 'text-violet-500'];
         return ['bg' => 'bg-blue-600', 'text' => 'text-blue-600'];
-    };
-
-    $statusPill = function ($status) {
-        return match ($status) {
-            'pending' => 'bg-red-100 text-red-700',
-            'reviewing' => 'bg-blue-100 text-blue-700',
-            'resolved' => 'bg-emerald-100 text-emerald-700',
-            'dismissed' => 'bg-slate-200 text-slate-600',
-            default => 'bg-slate-200 text-slate-600',
-        };
     };
 @endphp
 
@@ -111,14 +96,6 @@
                             @endforeach
                         </select>
 
-                        <!-- <select name="status" class="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm text-slate-700 shadow-sm focus:border-[#6B0013] focus:outline-none focus:ring-4 focus:ring-red-100">
-                            <option value="">All Status</option>
-                            <option value="pending" {{ request('status') == 'pending' ? 'selected' : '' }}>Pending</option>
-                            <option value="reviewing" {{ request('status') == 'reviewing' ? 'selected' : '' }}>Reviewing</option>
-                            <option value="resolved" {{ request('status') == 'resolved' ? 'selected' : '' }}>Resolved</option>
-                            <option value="dismissed" {{ request('status') == 'dismissed' ? 'selected' : '' }}>Dismissed</option>
-                        </select> -->
-
                         <div class="flex gap-2">
                             <button type="submit" style="border-radius: 0.5rem;" class="flex-1 appearance-none rounded-lg cursor-pointer bg-[#6B0013] px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#50000f]">
                                 Apply
@@ -133,7 +110,6 @@
                         <span>Visible: <strong class="font-extrabold">{{ $filteredIncidents->count() }}</strong></span>
                         <span class="text-red-600">Fire: <strong class="font-extrabold">{{ $filteredIncidents->filter(fn ($incident) => str_contains(strtolower($incident->ai_category ?: $incident->category), 'fire'))->count() }}</strong></span>
                         <span class="text-blue-600">Traffic/Accident: <strong class="font-extrabold">{{ $filteredIncidents->filter(fn ($incident) => str_contains(strtolower($incident->ai_category ?: $incident->category), 'traffic') || str_contains(strtolower($incident->ai_category ?: $incident->category), 'accident'))->count() }}</strong></span>
-                        <!-- <span class="text-emerald-600">Resolved: <strong class="font-extrabold">{{ $filteredIncidents->where('status', 'resolved')->count() }}</strong></span> -->
                     </div>
                 </div>
             </div>
@@ -169,7 +145,6 @@
                                 <span class="block truncate text-xs font-extrabold text-slate-500">{{ $category }}</span>
                                 <small class="mt-0.5 block truncate leading-snug text-slate-400">{{ $location }}</small>
                             </div>
-                            <!-- <span class="whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-bold {{ $statusPill($incident->status) }}">{{ ucfirst($incident->status) }}</span> -->
                         </div>
                     @empty
                         <div class="rounded-xl bg-slate-50 py-8 text-center">

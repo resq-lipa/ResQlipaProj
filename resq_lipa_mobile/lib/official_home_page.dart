@@ -6,7 +6,6 @@ import 'notifications_page.dart';
 import 'live_map_page.dart';
 import '../services/incident_report_service.dart';
 import '../services/notification_service.dart';
-import '../widgets/notification_popup.dart';
 
 class OfficialHomePage extends StatefulWidget {
   const OfficialHomePage({super.key, this.currentUserId = 0, this.currentUserName = '', this.currentUserUsername = '', this.currentUserEmail = '', this.currentUserPhone = '', this.currentUserBarangay = '', this.currentAccountStatus = '', this.currentProfilePhotoUrl});
@@ -20,21 +19,19 @@ class OfficialHomePage extends StatefulWidget {
 
 class _OfficialHomePageState extends State<OfficialHomePage> {
   // --- State ---
-  String _currentLocation = 'Barangay Balete, Lipa City';
-  String _accountType = 'Barangay Official';
   bool _isLoadingIncidents = false;
   late String? _profilePhotoUrl;
 
   String _selectedIncidentType = 'All Types';
+  int _incidentPage = 0;
+  static const int _rowsPerPage = 10;
 
   // Populated from the API via _fetchIncidents() — routed to this official's barangay.
   List<Map<String, dynamic>> _allIncidents = [];
 
   // --- Notifications state ---
   int _unreadCount = 0;
-  Set<int> _knownNotificationIds = {};
   Timer? _pollTimer;
-  bool _isFirstNotificationLoad = true;
 
   List<Map<String, dynamic>> get _filteredIncidents {
     return _allIncidents.where((incident) {
@@ -53,6 +50,20 @@ class _OfficialHomePageState extends State<OfficialHomePage> {
     return ['All Types', ...types];
   }
 
+  List<Map<String, dynamic>> get _pagedIncidents {
+    final start = _incidentPage * _rowsPerPage;
+    if (start >= _filteredIncidents.length) return [];
+    final end = start + _rowsPerPage > _filteredIncidents.length
+        ? _filteredIncidents.length
+        : start + _rowsPerPage;
+    return _filteredIncidents.sublist(start, end);
+  }
+
+  int get _incidentPageCount {
+    if (_filteredIncidents.isEmpty) return 1;
+    return ((_filteredIncidents.length - 1) ~/ _rowsPerPage) + 1;
+  }
+
   // --- Fetch from API ---
   Future<void> _fetchIncidents() async {
     setState(() => _isLoadingIncidents = true);
@@ -60,7 +71,10 @@ class _OfficialHomePageState extends State<OfficialHomePage> {
       final reports = await IncidentReportService.fetchBarangayIncidents(
         officialBarangay: widget.currentUserBarangay,
       );
-      setState(() => _allIncidents = reports.map(_mapReportToCard).toList());
+      setState(() {
+        _allIncidents = reports.map(_mapReportToCard).toList();
+        _incidentPage = 0;
+      });
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -70,6 +84,13 @@ class _OfficialHomePageState extends State<OfficialHomePage> {
     } finally {
       if (mounted) setState(() => _isLoadingIncidents = false);
     }
+  }
+
+  Future<void> _refreshHome() async {
+    await Future.wait([
+      _fetchIncidents(),
+      _pollNotifications(),
+    ]);
   }
 
   // Normalizes a raw API report into the shape the card/detail UI expects.
@@ -141,76 +162,17 @@ class _OfficialHomePageState extends State<OfficialHomePage> {
     });
   }
 
-  // Fetches the full report for a notification and pushes ReportDetailPage.
-  // Notifications only carry a report_id, but ReportDetailPage needs the
-  // full report map (category, description, coordinates, photos, etc.), so
-  // this hits the same endpoint OfficialHomePage/NotificationsPage use.
-  Future<void> _openReportFromNotification(Map<String, dynamic> notification) async {
-    final reportId = notification['report_id'];
-    if (reportId == null) return;
-
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => const Center(child: CircularProgressIndicator(color: Color(0xFFB71C1C))),
-    );
-
-    Map<String, dynamic>? report;
-    try {
-      report = await IncidentReportService.getReportDetail(reportId.toString());
-    } catch (e) {
-      debugPrint('Failed to fetch report $reportId: $e');
-    }
-
-    if (!mounted) return;
-    Navigator.pop(context); // close loading dialog
-
-    if (report == null || report.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not load report details.')),
-      );
-      return;
-    }
-
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => ReportDetailPage(
-          report: report!,
-          showMapAction: true,
-        ),
-      ),
-    );
-  }
-
   Future<void> _pollNotifications() async {
     try {
-      final data = await NotificationService.fetchNotifications(widget.currentUserBarangay);
-      final notifications =
-          List<Map<String, dynamic>>.from(data['notifications']);
+      final data = await NotificationService.fetchNotifications(
+        widget.currentUserBarangay,
+        userId: widget.currentUserId,
+      );
       final unreadCount = data['unread_count'] as int;
-
-      if (!_isFirstNotificationLoad) {
-        // Anything with an id we haven't seen before is genuinely new —
-        // this is what prevents duplicate popups across poll cycles.
-        final newOnes = notifications.where((n) =>
-            n['is_read'] != true && !_knownNotificationIds.contains(n['id']));
-
-        for (final n in newOnes) {
-          if (!mounted) return;
-          showNotificationPopup(
-            context: context,
-            notification: n,
-            onViewReport: () => _openReportFromNotification(n),
-          );
-        }
-      }
 
       if (!mounted) return;
       setState(() {
         _unreadCount = unreadCount;
-        _knownNotificationIds = notifications.map<int>((n) => n['id'] as int).toSet();
-        _isFirstNotificationLoad = false;
       });
     } catch (_) {
       // Silent failure — polling just tries again in 5s. Surfacing a
@@ -222,7 +184,10 @@ class _OfficialHomePageState extends State<OfficialHomePage> {
   void _openNotificationsPage() async {
     await Navigator.push(
       context,
-      MaterialPageRoute(builder: (_) => NotificationsPage(barangay: widget.currentUserBarangay)),
+      MaterialPageRoute(builder: (_) => NotificationsPage(
+        barangay: widget.currentUserBarangay,
+        userId: widget.currentUserId,
+      )),
     );
     // Refresh the badge in case notifications were read on that screen.
     _pollNotifications();
@@ -267,18 +232,23 @@ class _OfficialHomePageState extends State<OfficialHomePage> {
           children: [
             _buildHeader(),
             Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _buildInfoCards(),
-                    const SizedBox(height: 16),
-                    _buildFilterCard(),
-                    const SizedBox(height: 16),
-                    _buildIncidentList(),
-                    const SizedBox(height: 16),
-                  ],
+              child: RefreshIndicator(
+                onRefresh: _refreshHome,
+                color: const Color(0xFFB71C1C),
+                child: SingleChildScrollView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _buildInfoCards(),
+                      const SizedBox(height: 16),
+                      _buildFilterCard(),
+                      const SizedBox(height: 16),
+                      _buildIncidentList(),
+                      const SizedBox(height: 16),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -345,17 +315,11 @@ class _OfficialHomePageState extends State<OfficialHomePage> {
                 barangay: widget.currentUserBarangay,
                 accountStatus: widget.currentAccountStatus,
                 profilePhotoUrl: _profilePhotoUrl,
-                roleLabel: _accountType, // "Barangay Official"
+                roleLabel: 'Barangay Official',
                 onPhotoUpdated: (url) => setState(() => _profilePhotoUrl = url),
               )));
             },
             icon: const Icon(Icons.person_outline, color: Colors.white, size: 26),
-          ),
-          IconButton(
-            onPressed: () {
-              // TODO: Show location picker or map
-            },
-            icon: const Icon(Icons.location_on_outlined, color: Colors.white, size: 26),
           ),
         ],
       ),
@@ -367,15 +331,11 @@ class _OfficialHomePageState extends State<OfficialHomePage> {
     return Column(
       children: [
         _infoCard(
-          icon: Icons.location_on_outlined,
-          label: 'Current Location',
-          value: _currentLocation,
-        ),
-        const SizedBox(height: 10),
-        _infoCard(
-          icon: Icons.shield_outlined,
-          label: 'Account Type',
-          value: _accountType,
+          icon: Icons.assignment_ind_outlined,
+          label: 'Assigned Barangay',
+          value: widget.currentUserBarangay.isEmpty
+              ? 'No assigned barangay'
+              : widget.currentUserBarangay,
         ),
       ],
     );
@@ -464,8 +424,10 @@ class _OfficialHomePageState extends State<OfficialHomePage> {
               _filterDropdown(
                 value: _selectedIncidentType,
                 items: _incidentTypeOptions,
-                onChanged: (val) =>
-                    setState(() => _selectedIncidentType = val!),
+                onChanged: (val) => setState(() {
+                  _selectedIncidentType = val!;
+                  _incidentPage = 0;
+                }),
               ),
             ],
           ),
@@ -512,6 +474,7 @@ class _OfficialHomePageState extends State<OfficialHomePage> {
   // ─── Incident List ─────────────────────────────────────────────────────────
   Widget _buildIncidentList() {
     final incidents = _filteredIncidents;
+    final pagedIncidents = _pagedIncidents;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -524,13 +487,23 @@ class _OfficialHomePageState extends State<OfficialHomePage> {
                     fontSize: 15,
                     fontWeight: FontWeight.bold,
                     color: Color(0xFF1A2B4A))),
-            GestureDetector(
-              onTap: _openLiveMap,
-              child: const Text('View Map',
-                  style: TextStyle(
-                      fontSize: 13,
-                      color: Color(0xFF1976D2),
-                      fontWeight: FontWeight.w500)),
+            Row(
+              children: [
+                IconButton(
+                  tooltip: 'Refresh reports',
+                  onPressed: _isLoadingIncidents ? null : _refreshHome,
+                  icon: const Icon(Icons.refresh, color: Color(0xFF1976D2)),
+                  visualDensity: VisualDensity.compact,
+                ),
+                GestureDetector(
+                  onTap: _openLiveMap,
+                  child: const Text('View Map',
+                      style: TextStyle(
+                          fontSize: 13,
+                          color: Color(0xFF1976D2),
+                          fontWeight: FontWeight.w500)),
+                ),
+              ],
             ),
           ],
         ),
@@ -551,15 +524,75 @@ class _OfficialHomePageState extends State<OfficialHomePage> {
             ),
           )
         else
-          ListView.separated(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            itemCount: incidents.length,
-            separatorBuilder: (_, __) => const SizedBox(height: 10),
-            itemBuilder: (context, index) =>
-                _buildIncidentCard(incidents[index]),
+          Column(
+            children: [
+              ListView.separated(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                itemCount: pagedIncidents.length,
+                separatorBuilder: (_, __) => const SizedBox(height: 10),
+                itemBuilder: (context, index) =>
+                    _buildIncidentCard(pagedIncidents[index]),
+              ),
+              const SizedBox(height: 12),
+              _buildPaginationControls(
+                totalRows: incidents.length,
+                currentPage: _incidentPage,
+                pageCount: _incidentPageCount,
+                onPrevious: _incidentPage == 0
+                    ? null
+                    : () => setState(() => _incidentPage--),
+                onNext: _incidentPage >= _incidentPageCount - 1
+                    ? null
+                    : () => setState(() => _incidentPage++),
+              ),
+            ],
           ),
       ],
+    );
+  }
+
+  Widget _buildPaginationControls({
+    required int totalRows,
+    required int currentPage,
+    required int pageCount,
+    required VoidCallback? onPrevious,
+    required VoidCallback? onNext,
+  }) {
+    final start = totalRows == 0 ? 0 : currentPage * _rowsPerPage + 1;
+    final pageEnd = currentPage * _rowsPerPage + _rowsPerPage;
+    final end = pageEnd > totalRows ? totalRows : pageEnd;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              'Rows $start-$end of $totalRows',
+              style: const TextStyle(fontSize: 12, color: Colors.grey),
+            ),
+          ),
+          IconButton(
+            tooltip: 'Previous page',
+            onPressed: onPrevious,
+            icon: const Icon(Icons.chevron_left),
+          ),
+          Text(
+            '${currentPage + 1} / $pageCount',
+            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+          ),
+          IconButton(
+            tooltip: 'Next page',
+            onPressed: onNext,
+            icon: const Icon(Icons.chevron_right),
+          ),
+        ],
+      ),
     );
   }
 

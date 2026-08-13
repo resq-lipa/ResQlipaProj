@@ -22,8 +22,9 @@ class NotificationController extends Controller
     public function index(Request $request): JsonResponse
     {
         $barangay = trim((string) $request->query('barangay', ''));
+        $userId = (int) $request->query('user_id', 0);
 
-        if ($barangay === '') {
+        if ($barangay === '' || $userId <= 0) {
             return response()->json([
                 'success' => true,
                 'unread_count' => 0,
@@ -32,6 +33,8 @@ class NotificationController extends Controller
         }
 
         $notifications = Notification::where('barangay', $barangay)
+            ->where('user_id', $userId)
+            ->whereNull('cleared_at')
             ->orderByDesc('created_at')
             ->get();
 
@@ -48,11 +51,17 @@ class NotificationController extends Controller
     public function markAsRead(Request $request, int $id): JsonResponse
     {
         $barangay = trim((string) $request->query('barangay', ''));
-        if ($barangay === '') {
+        $userId = (int) $request->query('user_id', 0);
+
+        if ($barangay === '' || $userId <= 0) {
             return response()->json(['success' => false], 200);
         }
 
-        $notification = Notification::where('barangay', $barangay)->find($id);
+        $notification = Notification::where('barangay', $barangay)
+            ->where('user_id', $userId)
+            ->whereNull('cleared_at')
+            ->find($id);
+
         if (!$notification) {
             return response()->json(['success' => false], 200);
         }
@@ -71,13 +80,37 @@ class NotificationController extends Controller
     public function markAllAsRead(Request $request): JsonResponse
     {
         $barangay = trim((string) $request->query('barangay', ''));
-        if ($barangay === '') {
+        $userId = (int) $request->query('user_id', 0);
+
+        if ($barangay === '' || $userId <= 0) {
             return response()->json(['success' => true]);
         }
 
         Notification::where('barangay', $barangay)
+            ->where('user_id', $userId)
+            ->whereNull('cleared_at')
             ->where('is_read', false)
             ->update(['is_read' => true]);
+
+        return response()->json(['success' => true]);
+    }
+
+    public function clearAll(Request $request): JsonResponse
+    {
+        $barangay = trim((string) $request->query('barangay', ''));
+        $userId = (int) $request->query('user_id', 0);
+
+        if ($barangay === '' || $userId <= 0) {
+            return response()->json(['success' => true]);
+        }
+
+        Notification::where('barangay', $barangay)
+            ->where('user_id', $userId)
+            ->whereNull('cleared_at')
+            ->update([
+                'is_read' => true,
+                'cleared_at' => now(),
+            ]);
 
         return response()->json(['success' => true]);
     }
@@ -88,11 +121,15 @@ class NotificationController extends Controller
     public function unreadCount(Request $request): JsonResponse
     {
         $barangay = trim((string) $request->query('barangay', ''));
-        if ($barangay === '') {
+        $userId = (int) $request->query('user_id', 0);
+
+        if ($barangay === '' || $userId <= 0) {
             return response()->json(['count' => 0]);
         }
 
         $count = Notification::where('barangay', $barangay)
+            ->where('user_id', $userId)
+            ->whereNull('cleared_at')
             ->where('is_read', false)
             ->count();
 

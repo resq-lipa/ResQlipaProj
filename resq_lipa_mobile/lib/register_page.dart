@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'package:image_picker/image_picker.dart';
 import '../config.dart';
 import 'otp_page.dart';
+import 'system_policy_page.dart';
 
 class RegisterPage extends StatefulWidget {
   const RegisterPage({super.key});
@@ -25,6 +26,7 @@ class _RegisterPageState extends State<RegisterPage> {
   bool    _obscurePw        = true;
   bool    _obscureConfirmPw = true;
   bool    _isLoading        = false;
+  bool    _acceptedPolicy   = false;
   String? _errorMessage;
   String? _selectedBarangay;
   String? _selectedIdType;
@@ -112,12 +114,13 @@ class _RegisterPageState extends State<RegisterPage> {
       case 'selfie': return _selfie == null ? 'Take a selfie photo.' : null;
       case 'idFront': return _idFront == null ? 'Take a photo of the front of your valid ID.' : null;
       case 'idBack': return _idBack == null ? 'Take a photo of the back of your valid ID.' : null;
+      case 'policy': return _acceptedPolicy ? null : 'You must agree to the System Policy and Terms.';
     }
     return null;
   }
 
   Map<String, String> _validateAllFields() {
-    const fields = ['fullName', 'username', 'email', 'phone', 'barangay', 'password', 'confirmPassword', 'idType', 'selfie', 'idFront', 'idBack'];
+    const fields = ['fullName', 'username', 'email', 'phone', 'barangay', 'password', 'confirmPassword', 'idType', 'selfie', 'idFront', 'idBack', 'policy'];
     return {for (final field in fields) if (_validateField(field) case final error?) field: error};
   }
 
@@ -307,7 +310,15 @@ class _RegisterPageState extends State<RegisterPage> {
       _selectedIdType != null ||
       _selfie != null ||
       _idFront != null ||
-      _idBack != null;
+      _idBack != null ||
+      _acceptedPolicy;
+
+  void _openSystemPolicy() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const SystemPolicyPage()),
+    );
+  }
 
   Future<bool> _confirmLeaveRegistration() async {
     if (!_hasDraft) return true;
@@ -598,6 +609,9 @@ class _RegisterPageState extends State<RegisterPage> {
                       if (_fieldErrors['idBack'] != null) _InlineFieldError(_fieldErrors['idBack']!),
                       const SizedBox(height: 28),
 
+                      _buildPolicyAgreement(),
+                      const SizedBox(height: 18),
+
                       // Submit
                       SizedBox(
                         width: double.infinity,
@@ -664,6 +678,72 @@ class _RegisterPageState extends State<RegisterPage> {
           ),
         ],
       ),
+      ),
+    );
+  }
+
+  Widget _buildPolicyAgreement() {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF8FAFC),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: _fieldErrors['policy'] != null
+              ? const Color(0xFFB42336)
+              : const Color(0xFFE2E8F0),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Checkbox(
+                value: _acceptedPolicy,
+                activeColor: const Color(0xFFB42336),
+                onChanged: (value) {
+                  setState(() {
+                    _acceptedPolicy = value ?? false;
+                    _fieldErrors.remove('policy');
+                  });
+                },
+              ),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: Wrap(
+                    children: [
+                      const Text(
+                        'I agree to the ',
+                        style: TextStyle(fontSize: 12, color: Color(0xFF475569)),
+                      ),
+                      GestureDetector(
+                        onTap: _openSystemPolicy,
+                        child: const Text(
+                          'System Policy and Terms',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: Color(0xFFB42336),
+                            fontWeight: FontWeight.w800,
+                            decoration: TextDecoration.underline,
+                          ),
+                        ),
+                      ),
+                      const Text(
+                        ' before creating my account.',
+                        style: TextStyle(fontSize: 12, color: Color(0xFF475569)),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (_fieldErrors['policy'] != null)
+            _InlineFieldError(_fieldErrors['policy']!),
+        ],
       ),
     );
   }

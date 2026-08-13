@@ -19,15 +19,6 @@
     }
 
     $totalIncidents = $filteredIncidents->count();
-
-    $priorityPill = function ($priority) {
-        return match (strtolower($priority)) {
-            'high' => 'bg-red-100 text-red-700',
-            'medium' => 'bg-amber-100 text-amber-700',
-            'low' => 'bg-slate-200 text-slate-600',
-            default => 'bg-slate-200 text-slate-600',
-        };
-    };
 @endphp
 
 <div class="sticky top-0 z-20 -mx-8 bg-slate-100 px-8 pt-8 pb-5">
@@ -54,14 +45,6 @@
                 >
             </div>
 
-            <!-- <select name="status" class="min-w-40 flex-1 rounded-xl border border-slate-300 px-4 py-2.5 text-sm text-slate-700 shadow-sm focus:border-[#6B0013] focus:outline-none focus:ring-4 focus:ring-red-100">
-                <option value="">All Status</option>
-                <option value="pending" {{ request('status') == 'pending' ? 'selected' : '' }}>Pending</option>
-                <option value="reviewing" {{ request('status') == 'reviewing' ? 'selected' : '' }}>Reviewing</option>
-                <option value="resolved" {{ request('status') == 'resolved' ? 'selected' : '' }}>Resolved</option>
-                <option value="dismissed" {{ request('status') == 'dismissed' ? 'selected' : '' }}>Dismissed</option>
-            </select> -->
-
             <button type="submit" style="border-radius: 0.5rem;" class="appearance-none rounded-xl bg-[#6B0013] px-6 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#50000f]">
                 Filter
             </button>
@@ -84,8 +67,6 @@
                     <th class="px-5 py-3">Location</th>
                     <th class="px-5 py-3">Reporter</th>
                     <th class="px-5 py-3">Time</th>
-                    <!-- <th class="px-5 py-3">Status</th> -->
-                    <th class="px-5 py-3">Priority</th>
                     <th class="px-5 py-3">AI Score</th>
                     <th class="w-px whitespace-nowrap px-5 py-3 text-right">Actions</th>
                 </tr>
@@ -94,8 +75,6 @@
                 @forelse($filteredIncidents as $incident)
                     @php
                         $locationName = $incident->place_name ?: $incident->manual_location ?: 'GPS location';
-                        $category = strtolower($incident->category);
-                        $priority = in_array($category, ['fire', 'medical emergency', 'crime']) ? 'High' : ($incident->status === 'pending' ? 'Medium' : 'Low');
                         $score = $incident->ai_confidence ? number_format($incident->ai_confidence * 100, 1) . '%' : 'N/A';
                         $reportId = 'RQL-' . ($incident->created_at?->format('Y') ?? now()->format('Y')) . '-' . str_pad($incident->id, 4, '0', STR_PAD_LEFT);
                     @endphp
@@ -133,9 +112,6 @@
                                 <span class="text-slate-700">{{ $incident->created_at?->format('Y-m-d H:i:s') }}</span>
                             </div>
                         </td>
-                        <td class="px-5 py-4">
-                            <span class="whitespace-nowrap rounded-full px-3 py-1 text-xs font-bold {{ $priorityPill($priority) }}">{{ $priority }}</span>
-                        </td>
                         <td class="px-5 py-4 font-bold text-emerald-600">{{ $score }}</td>
                         <td class="whitespace-nowrap px-5 py-4 text-right">
                             <a href="{{ route('incidents.show', $incident) }}" style="border-radius: 0.5rem;" class="appearance-none inline-block rounded-xl bg-[#6B0013] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#50000f]">View</a>
@@ -143,7 +119,7 @@
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="8" class="px-5 py-16 text-center">
+                        <td colspan="7" class="px-5 py-16 text-center">
                             <h5 class="mb-1 font-extrabold text-slate-700">No incident reports yet</h5>
                             <p class="text-slate-500">Incoming mobile app reports will appear here.</p>
                         </td>

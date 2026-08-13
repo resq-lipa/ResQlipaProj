@@ -96,6 +96,18 @@ class IncidentReportService {
     }
   }
 
+  static Future<String> fetchNextReferenceNumber() async {
+    final uri = Uri.parse('$_baseUrl/incident-reports/next-reference');
+    final response = await http.get(uri).timeout(const Duration(seconds: 20));
+    final decoded = jsonDecode(response.body);
+
+    if (response.statusCode == 200 && decoded is Map<String, dynamic>) {
+      return decoded['reference_number']?.toString() ?? '';
+    }
+
+    throw Exception('Failed to load next reference number (${response.statusCode})');
+  }
+
   static String photoUrl(String pathOrUrl) {
     if (pathOrUrl.startsWith('http://') || pathOrUrl.startsWith('https://')) {
       return pathOrUrl;
@@ -148,29 +160,4 @@ class IncidentReportService {
     return rawList.cast<Map<String, dynamic>>();
   }
 
-  // NEW: persist a status/priority update from the official's update sheet
-  static Future<Map<String, dynamic>> updateReportStatus({
-    required String reportId,
-    required String status,
-    String? priority,
-  }) async {
-    final uri = Uri.parse('$_baseUrl/incident-reports/$reportId/status');
-
-    final response = await http.patch(
-      uri,
-      headers: {'Accept': 'application/json'},
-      body: {
-        'status': status.toLowerCase(),
-        if (priority != null) 'priority': priority,
-      },
-    ).timeout(const Duration(seconds: 20));
-
-    final body = jsonDecode(response.body) as Map<String, dynamic>;
-
-    if (response.statusCode == 200) {
-      return body;
-    } else {
-      throw Exception(body['message'] ?? 'Update failed (${response.statusCode})');
-    }
-  }
 }

@@ -2,10 +2,18 @@ import 'package:flutter/material.dart';
 import 'home_page.dart';
 import 'login_page.dart';
 import 'official_home_page.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
+import 'services/push_notification_service.dart';
 import 'services/session_service.dart';
+
+@pragma('vm:entry-point')
+Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
+  await PushNotificationService.initialize();
+}
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
+  FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
   runApp(const MyApp());
 }
 
@@ -68,6 +76,13 @@ class _SessionGateState extends State<_SessionGate> {
 
   Future<void> _restoreSession() async {
     final user = await SessionService.read();
+    if (user?['role'] == 'official') {
+      await PushNotificationService.initialize();
+      await PushNotificationService.registerOfficialDevice(
+        userId: user?['id'] as int? ?? 0,
+        barangay: user?['barangay'] as String? ?? '',
+      );
+    }
     if (mounted) setState(() => _home = _homeFor(user));
   }
 

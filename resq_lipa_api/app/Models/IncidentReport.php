@@ -14,7 +14,7 @@ class IncidentReport extends Model
         'latitude', 'longitude', 'manual_location',
         'place_name', 'barangay', 'assigned_barangay',
         'reporter_name', 'reporter_contact',
-        'photos', 'status', 'priority',
+        'photos',
         'ai_category', 'ai_confidence', 'is_flagged_false',
     ];
 
@@ -68,7 +68,7 @@ class IncidentReport extends Model
     }
 
     public function notifications(): \Illuminate\Database\Eloquent\Relations\HasMany
-{
-    return $this->hasMany(\App\Models\Notification::class, 'report_id');
-}
+    {
+        return $this->hasMany(\App\Models\Notification::class, 'report_id');
+    }
 }

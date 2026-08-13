@@ -48,7 +48,6 @@ enum _LocationStatus {
 class _HomePageState extends State<HomePage> {
   // --- State ---
   bool _isLoadingReports = false;
-  String _accountType = 'Resident';
 
   late String? _profilePhotoUrl;
 
@@ -80,36 +79,12 @@ class _HomePageState extends State<HomePage> {
     return '$display, Lipa City';
   }
 
-  Color _statusColor(String status) {
-    switch (status) {
-      case 'Responding':
-        return const Color(0xFF1976D2);
-      case 'Resolved':
-        return const Color(0xFF388E3C);
-      case 'Rejected':
-        return const Color(0xFFB71C1C);
-      default:
-        return Colors.grey;
-    }
-  }
-
-  // ── Report field helpers ────────────────────────────────────────────────
   String _reportField(Map<String, dynamic> report, List<String> keys, [String fallback = '—']) {
     for (final k in keys) {
       final v = report[k];
       if (v != null && v.toString().trim().isNotEmpty) return v.toString();
     }
     return fallback;
-  }
-
-  // Returns null for a still-pending report so the preview list can skip
-  // the status badge rather than showing "Pending" for every fresh report.
-  String? _statusLabel(String raw) {
-    final s = raw.toLowerCase();
-    if (s.contains('resolve')) return 'Resolved';
-    if (s.contains('progress') || s.contains('respond')) return 'Responding';
-    if (s.contains('reject') || s.contains('cancel')) return 'Rejected';
-    return null; // pending — no badge
   }
 
   String _timeAgo(String rawDate) {
@@ -467,12 +442,6 @@ class _HomePageState extends State<HomePage> {
     return Column(
       children: [
         _buildLocationCard(),
-        const SizedBox(height: 10),
-        _infoCard(
-          icon: Icons.shield_outlined,
-          label: 'Account Type',
-          value: _accountType,
-        ),
       ],
     );
   }
@@ -832,8 +801,6 @@ class _HomePageState extends State<HomePage> {
                 final code      = _reportField(report, ['reference_number', 'report_code', 'code', 'id']);
                 final type      = _reportField(report, ['category', 'type'], 'Incident');
                 final location  = _reportField(report, ['barangay', 'manual_location', 'location_name'], 'Location unavailable');
-                final rawStatus = _reportField(report, ['status'], 'pending');
-                final status    = _statusLabel(rawStatus); // null when still pending
                 final timeText  = _timeAgo(_reportField(report, ['created_at', 'submitted_at'], ''));
 
                 return GestureDetector(
@@ -883,25 +850,6 @@ class _HomePageState extends State<HomePage> {
                             ],
                           ),
                         ),
-                        if (status != null)
-                          Container(
-                            padding:
-                                const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                            decoration: BoxDecoration(
-                              color: _statusColor(status).withOpacity(0.12),
-                              borderRadius: BorderRadius.circular(20),
-                              border: Border.all(
-                                  color: _statusColor(status).withOpacity(0.4)),
-                            ),
-                            child: Text(
-                              status,
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
-                                color: _statusColor(status),
-                              ),
-                            ),
-                          ),
                       ],
                     ),
                   ),

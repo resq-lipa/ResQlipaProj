@@ -10,6 +10,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:url_launcher/url_launcher.dart';
 
 import '../services/incident_report_service.dart';
+import 'system_policy_page.dart';
 
 // ── Lipa City bounding box ────────────────────────────────────────────────────
 // const double _lipaNorthLat =  13.9900;
@@ -61,6 +62,7 @@ class _ReportIncidentPageState extends State<ReportIncidentPage> {
   String  _locationMode  = 'GPS';
   bool    _isSubmitting  = false;
   bool    _isFetchingGps = false;
+  String? _nextReferenceNumber;
 
   // GPS result
   double? _gpsLatitude;
@@ -112,12 +114,29 @@ class _ReportIncidentPageState extends State<ReportIncidentPage> {
     }
     _initialReporterName = _reporterNameController.text;
     _initialReporterContact = _reporterContactController.text;
-     if (widget.currentLatitude != null && widget.currentLongitude != null) {
+    if (widget.currentLatitude != null && widget.currentLongitude != null) {
       _prefillGpsFromPassedCoordinates(
         widget.currentLatitude!,
         widget.currentLongitude!,
       );
     }
+    _loadNextReferenceNumber();
+  }
+
+  Future<void> _loadNextReferenceNumber() async {
+    try {
+      final reference = await IncidentReportService.fetchNextReferenceNumber();
+      if (mounted) setState(() => _nextReferenceNumber = reference);
+    } catch (e) {
+      debugPrint('Failed to load next reference number: $e');
+    }
+  }
+
+  void _openSystemPolicy() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const SystemPolicyPage()),
+    );
   }
 
    Future<void> _prefillGpsFromPassedCoordinates(double lat, double lng) async {
@@ -420,7 +439,9 @@ class _ReportIncidentPageState extends State<ReportIncidentPage> {
       // controller from the map picker — send whichever is actually
       // populated for the active mode instead of always reading the
       // controller (which stays empty the whole time in GPS mode).
-      manualLocation:  _manualLocationController.text.trim(),
+      manualLocation:  _locationMode == 'GPS'
+          ? _gpsPlaceName
+          : _manualLocationController.text.trim(),
       reporterName:    _reporterNameController.text.trim(),
       reporterContact: _reporterContactController.text.trim(),
       photos:          _selectedPhotos,
@@ -601,6 +622,11 @@ void _showFalseReportDialog() {
             style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
         actions: [
           IconButton(
+            tooltip: 'System Policy',
+            onPressed: _openSystemPolicy,
+            icon: const Icon(Icons.policy_outlined),
+          ),
+          IconButton(
             onPressed: () => Navigator.popUntil(context, (route) => route.isFirst),
             icon: const Icon(Icons.home_outlined),
           ),
@@ -612,6 +638,8 @@ void _showFalseReportDialog() {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             _buildEmergencyBanner(),
+            const SizedBox(height: 16),
+            _buildReferenceCard(),
             const SizedBox(height: 16),
             _buildIncidentDetailsCard(),
             const SizedBox(height: 16),
@@ -642,6 +670,47 @@ void _showFalseReportDialog() {
     if (!launched && mounted) {
       _showSnackBar('Could not open the dialer.');
     }
+  }
+
+  Widget _buildReferenceCard() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.confirmation_number_outlined, color: Color(0xFFB71C1C), size: 22),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Next Reference Number',
+                  style: TextStyle(fontSize: 12, color: Colors.grey, fontWeight: FontWeight.w600),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  _nextReferenceNumber?.isNotEmpty == true ? _nextReferenceNumber! : 'Loading...',
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF1A2B4A),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          TextButton(
+            onPressed: _openSystemPolicy,
+            child: const Text('Policy'),
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _buildEmergencyBanner() {

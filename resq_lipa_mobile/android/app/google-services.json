@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1007292059984",
+    "project_id": "resq-lipa",
+    "storage_bucket": "resq-lipa.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1007292059984:android:6fb57ce56235c2cb635c55",
+        "android_client_info": {
+          "package_name": "com.example.resq_lipa_mobile"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBhlVDp_HaroSE_c--DCILsPc2F2lI4fok"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -22,6 +22,14 @@ class SessionService {
     }
   }
 
+  static Future<void> updateProfilePhotoUrl(String profilePhotoUrl) async {
+    final user = await read();
+    if (user == null) return;
+
+    user['profile_photo_url'] = profilePhotoUrl;
+    await save(user);
+  }
+
   static Future<void> clear() async {
     final preferences = await SharedPreferences.getInstance();
     await preferences.remove(_key);

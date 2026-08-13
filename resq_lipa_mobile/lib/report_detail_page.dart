@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../services/incident_report_service.dart';
 
 class ReportDetailPage extends StatelessWidget {
@@ -28,17 +29,6 @@ class ReportDetailPage extends StatelessWidget {
   String get _locationText => _field(['manual_location', 'location_name', 'address'], 'Location not available');
   String get _reporterName => _field(['reporter_name'], 'Not provided');
   String get _reporterContact => _field(['reporter_contact'], 'Not provided');
-
-  // Returns null for a still-pending report so the UI can skip rendering a
-  // status badge entirely rather than showing a "Pending" label that's true
-  // of every report by default and adds no information.
-  String? get _statusLabel {
-    final s = _field(['status'], 'pending').toLowerCase();
-    if (s.contains('progress') || s == 'responding') return 'In Progress';
-    if (s.contains('resolve')) return 'Resolved';
-    if (s.contains('reject') || s.contains('cancel')) return 'Rejected';
-    return null; // pending — no badge
-  }
 
   double? get _latitude {
     final v = report['latitude'];
@@ -76,15 +66,6 @@ class ReportDetailPage extends StatelessWidget {
       }
       return '';
     }).where((url) => url.isNotEmpty).toList();
-  }
-
-  Color _statusColor(String status) {
-    switch (status) {
-      case 'In Progress': return const Color(0xFF1976D2);
-      case 'Resolved':    return const Color(0xFF388E3C);
-      case 'Rejected':    return const Color(0xFFB71C1C);
-      default:            return Colors.grey;
-    }
   }
 
   void _openPhoto(BuildContext context, String url) {
@@ -139,6 +120,30 @@ class ReportDetailPage extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  Future<void> _openExternalMaps(BuildContext context) async {
+    final lat = _latitude;
+    final lng = _longitude;
+
+    if (lat == null || lng == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Map coordinates are not available for this report.')),
+      );
+      return;
+    }
+
+    final uri = Uri.https('www.google.com', '/maps/search/', {
+      'api': '1',
+      'query': '$lat,$lng',
+    });
+
+    final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (!opened && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Unable to open maps on this device.')),
+      );
+    }
   }
 
   @override
@@ -205,16 +210,6 @@ class ReportDetailPage extends StatelessWidget {
                     style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold),
                     overflow: TextOverflow.ellipsis),
               ),
-              if (_statusLabel != null)
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: _statusColor(_statusLabel!),
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Text(_statusLabel!,
-                      style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold)),
-                ),
             ],
           ),
           const SizedBox(height: 10),
@@ -345,6 +340,21 @@ class ReportDetailPage extends StatelessWidget {
             SizedBox(
               width: double.infinity,
               height: 44,
+              child: ElevatedButton.icon(
+                onPressed: () => _openExternalMaps(context),
+                icon: const Icon(Icons.open_in_new, size: 18),
+                label: const Text('Open in Maps', style: TextStyle(fontWeight: FontWeight.bold)),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF1976D2),
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            SizedBox(
+              width: double.infinity,
+              height: 42,
               child: OutlinedButton.icon(
                 onPressed: () => _openMap(context),
                 icon: const Icon(Icons.map_outlined, size: 18),

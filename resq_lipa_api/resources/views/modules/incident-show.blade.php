@@ -6,15 +6,7 @@
     $reportId = 'RQL-' . ($incident->created_at?->format('Y') ?? now()->format('Y')) . '-' . str_pad($incident->id, 4, '0', STR_PAD_LEFT);
     $score = $incident->ai_confidence ? number_format($incident->ai_confidence * 100, 1) . '%' : 'N/A';
     $locationName = $incident->place_name ?: $incident->manual_location ?: 'GPS location';
-    $category = strtolower($incident->category);
-    $priority = in_array($category, ['fire', 'medical emergency', 'crime']) ? 'High' : ($incident->status === 'pending' ? 'Medium' : 'Low');
     $photos = $incident->photos ?: [];
-
-    $priorityText = match (strtolower($priority)) {
-        'high' => 'text-red-100',
-        'medium' => 'text-amber-100',
-        default => 'text-white/70',
-    };
 @endphp
 
 <div class="pt-8">
@@ -33,10 +25,6 @@
                     <h1 class="mb-1 text-3xl font-black">{{ $reportId }}</h1>
                     <p class="font-semibold text-white/85">{{ $incident->ai_category ?: $incident->category }}</p>
                 </div>
-            </div>
-            <div class="text-right">
-                <span class="inline-flex items-center rounded-full bg-white/20 px-4 py-2 font-bold">{{ ucfirst($incident->status) }}</span>
-                <div class="mt-2 font-semibold text-white/80">Priority: {{ $priority }}</div>
             </div>
         </div>
 
@@ -72,7 +60,7 @@
 
             <section class="rounded-2xl border border-slate-100 bg-white p-6 shadow-lg shadow-slate-200/60">
                 <h2 class="mb-4 text-lg font-black text-slate-900">AI Classification Analysis</h2>
-                <div class="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                <div class="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
                     <div class="rounded-xl bg-violet-50 p-4">
                         <span class="mb-2 block text-sm font-semibold text-slate-600">AI Category</span>
                         <strong class="text-slate-900">{{ $incident->ai_category ?: 'N/A' }}</strong>
@@ -80,10 +68,6 @@
                     <div class="rounded-xl bg-emerald-50 p-4">
                         <span class="mb-2 block text-sm font-semibold text-slate-600">Confidence Score</span>
                         <strong class="text-slate-900">{{ $score }}</strong>
-                    </div>
-                    <div class="rounded-xl bg-blue-50 p-4">
-                        <span class="mb-2 block text-sm font-semibold text-slate-600">Severity Level</span>
-                        <strong class="text-slate-900">{{ $priority }}</strong>
                     </div>
                     <div class="rounded-xl bg-amber-50 p-4">
                         <span class="mb-2 block text-sm font-semibold text-slate-600">False Report Flag</span>
@@ -137,14 +121,6 @@
                     <div class="border-b border-slate-100 pb-3.5">
                         <span class="mb-1 block text-xs font-bold uppercase text-slate-400">Category</span>
                         <strong class="block text-slate-900">{{ $incident->category }}</strong>
-                    </div>
-                    <!-- <div class="border-b border-slate-100 pb-3.5">
-                        <span class="mb-1 block text-xs font-bold uppercase text-slate-400">Status</span>
-                        <strong class="block text-slate-900">{{ ucfirst($incident->status) }}</strong>
-                    </div> -->
-                    <div class="border-b border-slate-100 pb-3.5">
-                        <span class="mb-1 block text-xs font-bold uppercase text-slate-400">Priority</span>
-                        <strong class="block text-slate-900">{{ $priority }}</strong>
                     </div>
                     <div>
                         <span class="mb-1 block text-xs font-bold uppercase text-slate-400">Photos</span>

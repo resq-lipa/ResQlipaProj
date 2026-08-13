@@ -63,14 +63,6 @@ class _MyReportsPageState extends State<MyReportsPage> {
   String _category(Map<String, dynamic> r) =>
       _field(r, ['category', 'type'], 'Incident');
 
-  String? _statusLabel(Map<String, dynamic> r) {
-    final s = _field(r, ['status'], 'pending').toLowerCase();
-    if (s.contains('progress') || s == 'responding') return 'In Progress';
-    if (s.contains('resolve')) return 'Resolved';
-    if (s.contains('reject') || s.contains('cancel')) return 'Rejected';
-    return null; // pending — no badge
-  }
-
   String _formatDate(Map<String, dynamic> r) {
     final raw = _field(r, ['created_at', 'submitted_at', 'datetime'], '');
     if (raw.isEmpty || raw == '—') return '';
@@ -84,15 +76,6 @@ class _MyReportsPageState extends State<MyReportsPage> {
     final isToday = dt.year == now.year && dt.month == now.month && dt.day == now.day;
     final datePart = isToday ? 'Today' : '${months[dt.month - 1]} ${dt.day}';
     return '$datePart, $hour12:$minute $period';
-  }
-
-  Color _statusColor(String status) {
-    switch (status) {
-      case 'In Progress': return const Color(0xFF1976D2);
-      case 'Resolved':    return const Color(0xFF388E3C);
-      case 'Rejected':    return const Color(0xFFB71C1C);
-      default:            return Colors.grey;
-    }
   }
 
   @override
@@ -165,7 +148,6 @@ class _MyReportsPageState extends State<MyReportsPage> {
   }
 
   Widget _buildReportCard(Map<String, dynamic> report) {
-    final status = _statusLabel(report);
 
     return GestureDetector(
       onTap: () {
@@ -194,7 +176,6 @@ class _MyReportsPageState extends State<MyReportsPage> {
                       style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: Color(0xFF1A2B4A)),
                       overflow: TextOverflow.ellipsis),
                 ),
-                if (status != null) _badge(status, _statusColor(status)),
               ],
             ),
             const SizedBox(height: 6),
@@ -207,15 +188,4 @@ class _MyReportsPageState extends State<MyReportsPage> {
     );
   }
 
-  Widget _badge(String label, Color color, {bool small = false}) {
-    return Container(
-      padding: EdgeInsets.symmetric(horizontal: small ? 8 : 10, vertical: small ? 3 : 4),
-      decoration: BoxDecoration(
-        color: color.withOpacity(0.12),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: color.withOpacity(0.4)),
-      ),
-      child: Text(label, style: TextStyle(fontSize: small ? 10 : 11, fontWeight: FontWeight.w600, color: color)),
-    );
-  }
 }

@@ -9,6 +9,7 @@ import 'forgot_password_page.dart';
 import 'home_page.dart';
 import 'official_home_page.dart';
 import 'register_page.dart';
+import 'services/push_notification_service.dart';
 import 'services/session_service.dart';
 
 class LoginPage extends StatefulWidget {
@@ -63,13 +64,21 @@ class _LoginPageState extends State<LoginPage> with SingleTickerProviderStateMix
       final body = jsonDecode(response.body) as Map<String, dynamic>;
       if (!mounted) return;
       if (response.statusCode == 200) {
+        final user = body['user'] as Map<String, dynamic>;
         if (_rememberMe) {
-          await SessionService.save(body['user'] as Map<String, dynamic>);
+          await SessionService.save(user);
         } else {
           await SessionService.clear();
         }
+        if (user['role'] == 'official') {
+          await PushNotificationService.initialize();
+          await PushNotificationService.registerOfficialDevice(
+            userId: user['id'] as int? ?? 0,
+            barangay: user['barangay'] as String? ?? '',
+          );
+        }
         if (!mounted) return;
-        _routeByRole(body['user'] as Map<String, dynamic>);
+        _routeByRole(user);
       } else {
         _showErrorDialog(body['message']?.toString() ?? 'Login failed.');
       }

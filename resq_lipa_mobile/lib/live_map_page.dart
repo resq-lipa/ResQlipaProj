@@ -29,11 +29,45 @@ class LiveMapPage extends StatefulWidget {
 class _LiveMapPageState extends State<LiveMapPage> {
   final MapController _mapController = MapController();
   Map<String, dynamic>? _selectedIncident;
+  String _selectedCategory = 'All Categories';
+
+  List<String> get _categoryOptions {
+    final categories = widget.incidents
+        .map((incident) => incident['type']?.toString() ?? '')
+        .where((category) => category.trim().isNotEmpty)
+        .toSet()
+        .toList()
+      ..sort();
+    return ['All Categories', ...categories];
+  }
+
+  List<Map<String, dynamic>> get _filteredIncidents {
+    if (_selectedCategory == 'All Categories') return widget.incidents;
+    return widget.incidents
+        .where((incident) => incident['type']?.toString() == _selectedCategory)
+        .toList();
+  }
+
+  Color _categoryColor(String category) {
+    final key = category.toLowerCase();
+    if (key.contains('fire')) return const Color(0xFFE53935);
+    if (key.contains('accident')) return const Color(0xFFF9A825);
+    if (key.contains('medical')) return const Color(0xFFE91E63);
+    if (key.contains('crime') || key.contains('theft')) return const Color(0xFF7B1FA2);
+    if (key.contains('traffic')) return const Color(0xFFE64A19);
+    if (key.contains('flood')) return const Color(0xFF0288D1);
+    if (key.contains('earthquake')) return const Color(0xFF795548);
+    if (key.contains('missing')) return const Color(0xFF00897B);
+    if (key.contains('power')) return const Color(0xFFFB8C00);
+    if (key.contains('hazard')) return const Color(0xFFD84315);
+    if (key.contains('disaster')) return const Color(0xFF1976D2);
+    return const Color(0xFF546E7A);
+  }
 
   // Only incidents with valid, parseable coordinates can be plotted.
   List<_MappablePoint> get _points {
     final result = <_MappablePoint>[];
-    for (final incident in widget.incidents) {
+    for (final incident in _filteredIncidents) {
       final report = incident['report'];
       if (report is! Map<String, dynamic>) continue;
       final lat = double.tryParse(report['latitude']?.toString() ?? '');
@@ -42,23 +76,6 @@ class _LiveMapPageState extends State<LiveMapPage> {
       result.add(_MappablePoint(incident: incident, report: report, point: LatLng(lat, lng)));
     }
     return result;
-  }
-
-  String _statusOf(Map<String, dynamic> report) {
-    final s = (report['status'] ?? 'pending').toString().toLowerCase();
-    if (s.contains('progress') || s == 'responding') return 'In Progress';
-    if (s.contains('resolve')) return 'Resolved';
-    if (s.contains('reject') || s.contains('cancel')) return 'Rejected';
-    return 'Pending';
-  }
-
-  Color _statusColor(String status) {
-    switch (status) {
-      case 'In Progress': return const Color(0xFF1976D2);
-      case 'Resolved':    return const Color(0xFF388E3C);
-      case 'Rejected':    return const Color(0xFFB71C1C);
-      default:            return const Color(0xFFF9A825); // pending
-    }
   }
 
   LatLng _initialCenter(List<_MappablePoint> points) {
@@ -81,7 +98,7 @@ class _LiveMapPageState extends State<LiveMapPage> {
   Widget build(BuildContext context) {
     final points = _points;
     final center = _initialCenter(points);
-    final missingCount = widget.incidents.length - points.length;
+    final missingCount = _filteredIncidents.length - points.length;
 
     return Scaffold(
       appBar: AppBar(
@@ -109,10 +126,11 @@ class _LiveMapPageState extends State<LiveMapPage> {
               ),
               MarkerLayer(
                 markers: points.map((p) {
-                  final status = _statusOf(p.report);
-                  final color = _statusColor(status);
                   final isSelected = _selectedIncident != null &&
                       identical(_selectedIncident, p.incident);
+                  final pinColor = _categoryColor(
+                    p.incident['type']?.toString() ?? 'Incident',
+                  );
                   return Marker(
                     point: p.point,
                     width: isSelected ? 50 : 42,
@@ -121,7 +139,7 @@ class _LiveMapPageState extends State<LiveMapPage> {
                       onTap: () => setState(() => _selectedIncident = p.incident),
                       child: Icon(
                         Icons.location_pin,
-                        color: color,
+                        color: pinColor,
                         size: isSelected ? 50 : 42,
                       ),
                     ),
@@ -130,17 +148,10 @@ class _LiveMapPageState extends State<LiveMapPage> {
               ),
             ],
           ),
-
-          // Status legend
-          Positioned(
-            top: 12,
-            left: 12,
-            child: _buildLegend(),
-          ),
-
           // Incident count badge
           Positioned(
             top: 12,
+            left: 12,
             right: 12,
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -149,12 +160,46 @@ class _LiveMapPageState extends State<LiveMapPage> {
                 borderRadius: BorderRadius.circular(10),
                 boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.08), blurRadius: 6)],
               ),
-              child: Text(
-                '${points.length} on map',
-                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF1A2B4A)),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: DropdownButtonHideUnderline(
+                      child: DropdownButton<String>(
+                        value: _selectedCategory,
+                        isExpanded: true,
+                        icon: const Icon(Icons.keyboard_arrow_down, size: 18),
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: Color(0xFF1A2B4A),
+                          fontWeight: FontWeight.w700,
+                        ),
+                        items: _categoryOptions
+                            .map((category) => DropdownMenuItem(
+                                  value: category,
+                                  child: Text(category, overflow: TextOverflow.ellipsis),
+                                ))
+                            .toList(),
+                        onChanged: (value) {
+                          if (value == null) return;
+                          setState(() {
+                            _selectedCategory = value;
+                            _selectedIncident = null;
+                          });
+                        },
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Text(
+                    '${points.length} on map',
+                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF1A2B4A)),
+                  ),
+                ],
               ),
             ),
           ),
+
+          if (points.isNotEmpty) _buildCategoryLegend(points),
 
           // Empty state
           if (points.isEmpty)
@@ -173,7 +218,7 @@ class _LiveMapPageState extends State<LiveMapPage> {
                   child: Text(
                     widget.incidents.isEmpty
                         ? 'No incidents reported for ${widget.barangay.isEmpty ? "your barangay" : widget.barangay} yet.'
-                        : 'None of the ${widget.incidents.length} incident(s) here have GPS coordinates yet.',
+                        : 'None of the ${_filteredIncidents.length} incident(s) here have GPS coordinates yet.',
                     textAlign: TextAlign.center,
                     style: const TextStyle(fontSize: 13, color: Color(0xFF1A2B4A)),
                   ),
@@ -207,35 +252,60 @@ class _LiveMapPageState extends State<LiveMapPage> {
     );
   }
 
-  Widget _buildLegend() {
-    Widget dot(Color c, String label) => Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(width: 10, height: 10, decoration: BoxDecoration(color: c, shape: BoxShape.circle)),
-            const SizedBox(width: 6),
-            Text(label, style: const TextStyle(fontSize: 11, color: Color(0xFF444444))),
-          ],
-        );
+  Widget _buildCategoryLegend(List<_MappablePoint> points) {
+    final visibleCategories = points
+        .map((point) => point.incident['type']?.toString() ?? 'Incident')
+        .where((category) => category.trim().isNotEmpty)
+        .toSet()
+        .toList()
+      ..sort();
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-      decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.95),
-        borderRadius: BorderRadius.circular(10),
-        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.08), blurRadius: 6)],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          dot(const Color(0xFFF9A825), 'Pending'),
-          const SizedBox(height: 4),
-          dot(const Color(0xFF1976D2), 'In Progress'),
-          const SizedBox(height: 4),
-          dot(const Color(0xFF388E3C), 'Resolved'),
-          const SizedBox(height: 4),
-          dot(const Color(0xFFB71C1C), 'Rejected'),
-        ],
+    return Positioned(
+      left: 12,
+      right: 12,
+      bottom: _selectedIncident != null ? 190 : 20,
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: visibleCategories.map((category) {
+            return Container(
+              margin: const EdgeInsets.only(right: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+              decoration: BoxDecoration(
+                color: Colors.white.withOpacity(0.95),
+                borderRadius: BorderRadius.circular(18),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withOpacity(0.08),
+                    blurRadius: 6,
+                  ),
+                ],
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 10,
+                    height: 10,
+                    decoration: BoxDecoration(
+                      color: _categoryColor(category),
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    category,
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF1A2B4A),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          }).toList(),
+        ),
       ),
     );
   }
@@ -243,8 +313,6 @@ class _LiveMapPageState extends State<LiveMapPage> {
   Widget _buildSelectedCard() {
     final incident = _selectedIncident!;
     final report = incident['report'] as Map<String, dynamic>;
-    final status = _statusOf(report);
-    final color = _statusColor(status);
 
     return Positioned(
       left: 16,
@@ -271,13 +339,6 @@ class _LiveMapPageState extends State<LiveMapPage> {
                     style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: Color(0xFF1A2B4A)),
                     overflow: TextOverflow.ellipsis,
                   ),
-                ),
-                const SizedBox(width: 8),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(20)),
-                  child: Text(status,
-                      style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold)),
                 ),
                 IconButton(
                   icon: const Icon(Icons.close, size: 18, color: Colors.grey),

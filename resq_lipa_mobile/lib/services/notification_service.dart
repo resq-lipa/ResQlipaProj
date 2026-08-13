@@ -35,9 +35,12 @@ class NotificationService {
   }
 
   /// Returns {'unread_count': int, 'notifications': List<Map<String, dynamic>>}
-  static Future<Map<String, dynamic>> fetchNotifications(String barangay) async {
+  static Future<Map<String, dynamic>> fetchNotifications(String barangay, {required int userId}) async {
     final response = await http.get(
-      Uri.parse('$_baseUrl/notifications?barangay=${Uri.encodeComponent(barangay)}'),
+      Uri.parse('$_baseUrl/notifications').replace(queryParameters: {
+        'barangay': barangay,
+        'user_id': userId.toString(),
+      }),
       headers: _headers,
     );
 
@@ -53,9 +56,12 @@ class NotificationService {
         '${response.body}');
   }
 
-  static Future<int> fetchUnreadCount(String barangay) async {
+  static Future<int> fetchUnreadCount(String barangay, {required int userId}) async {
     final response = await http.get(
-      Uri.parse('$_baseUrl/notifications/unread-count?barangay=${Uri.encodeComponent(barangay)}'),
+      Uri.parse('$_baseUrl/notifications/unread-count').replace(queryParameters: {
+        'barangay': barangay,
+        'user_id': userId.toString(),
+      }),
       headers: _headers,
     );
 
@@ -67,9 +73,12 @@ class NotificationService {
         '${response.body}');
   }
 
-  static Future<void> markAsRead(int notificationId, String barangay) async {
+  static Future<void> markAsRead(int notificationId, String barangay, {required int userId}) async {
     final response = await http.post(
-      Uri.parse('$_baseUrl/notifications/$notificationId/read?barangay=${Uri.encodeComponent(barangay)}'),
+      Uri.parse('$_baseUrl/notifications/$notificationId/read').replace(queryParameters: {
+        'barangay': barangay,
+        'user_id': userId.toString(),
+      }),
       headers: _headers,
     );
 
@@ -80,15 +89,34 @@ class NotificationService {
     }
   }
 
-  static Future<void> markAllAsRead(String barangay) async {
+  static Future<void> markAllAsRead(String barangay, {required int userId}) async {
     final response = await http.post(
-      Uri.parse('$_baseUrl/notifications/read-all?barangay=${Uri.encodeComponent(barangay)}'),
+      Uri.parse('$_baseUrl/notifications/read-all').replace(queryParameters: {
+        'barangay': barangay,
+        'user_id': userId.toString(),
+      }),
       headers: _headers,
     );
 
     if (response.statusCode != 200) {
       throw Exception(
           'Failed to mark all notifications as read (${response.statusCode}): '
+          '${response.body}');
+    }
+  }
+
+  static Future<void> clearAll(String barangay, {required int userId}) async {
+    final response = await http.post(
+      Uri.parse('$_baseUrl/notifications/clear-all').replace(queryParameters: {
+        'barangay': barangay,
+        'user_id': userId.toString(),
+      }),
+      headers: _headers,
+    );
+
+    if (response.statusCode != 200) {
+      throw Exception(
+          'Failed to clear notifications (${response.statusCode}): '
           '${response.body}');
     }
   }

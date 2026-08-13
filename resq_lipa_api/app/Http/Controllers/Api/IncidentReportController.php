@@ -70,6 +70,13 @@ class IncidentReportController extends Controller
         ], 200);
     }
 
+    public function nextReference()
+    {
+        return response()->json([
+            'reference_number' => IncidentReport::generateReferenceNumber(),
+        ]);
+    }
+
     public function store(Request $request)
     {
         $validated = $request->validate([
@@ -147,7 +154,6 @@ class IncidentReportController extends Controller
             'reporter_name'     => $validated['reporter_name']    ?? null,
             'reporter_contact'  => $validated['reporter_contact'] ?? null,
             'photos'            => $photoPaths,
-            'status'            => 'pending',
             'ai_category'       => $result['category'],
             'ai_confidence'     => $result['confidence'],
             'is_flagged_false'  => false,
@@ -160,26 +166,4 @@ class IncidentReportController extends Controller
         ], 201);
     }
 
-    public function updateStatus(Request $request, $id)
-    {
-        $validated = $request->validate([
-            'status'   => 'required|in:pending,responding,resolved,rejected',
-            'priority' => 'nullable|in:Low,Medium,High',
-        ]);
-
-        $report = IncidentReport::find($id);
-        if (! $report) {
-            return response()->json(['message' => 'Report not found.'], 404);
-        }
-
-        $report->update(array_filter([
-            'status'   => $validated['status'],
-            'priority' => $validated['priority'] ?? null,
-        ], fn ($v) => $v !== null));
-
-        return response()->json([
-            'message' => 'Report updated successfully.',
-            'data'    => $report,
-        ], 200);
-    }
 }

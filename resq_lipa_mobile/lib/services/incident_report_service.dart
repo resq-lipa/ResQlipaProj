@@ -22,8 +22,8 @@ class IncidentReportService {
     final uri = Uri.parse('$_baseUrl/incident-reports');
     final request = http.MultipartRequest('POST', uri);
 
-    request.fields['user_id']       = userId.toString();
-    request.fields['description']   = description;
+    request.fields['user_id'] = userId.toString();
+    request.fields['description'] = description;
     request.fields['location_mode'] = locationMode;
 
     // Category is optional now — the backend falls back to the AI's
@@ -42,7 +42,7 @@ class IncidentReportService {
     // backend wrote NULL for latitude/longitude even though a pin was
     // dropped on the map.
     if (latitude != null && longitude != null) {
-      request.fields['latitude']  = latitude.toString();
+      request.fields['latitude'] = latitude.toString();
       request.fields['longitude'] = longitude.toString();
     }
 
@@ -70,14 +70,16 @@ class IncidentReportService {
       );
     }
 
-    final streamedResponse = await request.send().timeout(const Duration(seconds: 30));
+    final streamedResponse =
+        await request.send().timeout(const Duration(seconds: 30));
     final response = await http.Response.fromStream(streamedResponse);
     final body = jsonDecode(response.body) as Map<String, dynamic>;
 
     if (response.statusCode == 201) {
       return body;
     } else {
-      throw Exception(body['message'] ?? 'Submission failed (${response.statusCode})');
+      throw Exception(
+          body['message'] ?? 'Submission failed (${response.statusCode})');
     }
   }
 
@@ -94,6 +96,38 @@ class IncidentReportService {
       final msg = decoded is Map ? decoded['message'] : null;
       throw Exception(msg ?? 'Failed to load report (${response.statusCode})');
     }
+  }
+
+  static Future<Map<String, dynamic>> updateStatus({
+    required String reportId,
+    required int userId,
+    required String status,
+    String? remarks,
+  }) async {
+    final uri = Uri.parse('$_baseUrl/incident-reports/$reportId/status');
+    final response = await http.patch(
+      uri,
+      headers: const {
+        'Accept': 'application/json',
+        'Content-Type': 'application/json',
+      },
+      body: jsonEncode({
+        'user_id': userId,
+        'status': status,
+        if (remarks != null && remarks.trim().isNotEmpty)
+          'remarks': remarks.trim(),
+      }),
+    ).timeout(const Duration(seconds: 20));
+
+    final decoded = jsonDecode(response.body);
+    if (response.statusCode == 200 && decoded is Map<String, dynamic>) {
+      return decoded['data'] is Map<String, dynamic>
+          ? decoded['data'] as Map<String, dynamic>
+          : decoded;
+    }
+
+    final msg = decoded is Map ? decoded['message'] : null;
+    throw Exception(msg ?? 'Failed to update status (${response.statusCode})');
   }
 
   static Future<String> fetchNextReferenceNumber() async {
@@ -116,7 +150,9 @@ class IncidentReportService {
     return '${AppConfig.baseUrl}/storage/$cleanPath';
   }
 
-  static Future<List<Map<String, dynamic>>> fetchMyReports({required int userId}) async {
+  static Future<List<Map<String, dynamic>>> fetchMyReports({
+    required int userId,
+  }) async {
     final uri = Uri.parse('$_baseUrl/incident-reports')
         .replace(queryParameters: {'user_id': userId.toString()});
 
@@ -140,7 +176,8 @@ class IncidentReportService {
   static Future<List<Map<String, dynamic>>> fetchBarangayIncidents({
     required String officialBarangay,
   }) async {
-    final uri = Uri.parse('$_baseUrl/incident-reports').replace(queryParameters: {
+    final uri =
+        Uri.parse('$_baseUrl/incident-reports').replace(queryParameters: {
       'official_barangay': officialBarangay,
     });
 
@@ -149,7 +186,8 @@ class IncidentReportService {
         .timeout(const Duration(seconds: 20));
 
     if (response.statusCode != 200) {
-      throw Exception('Failed to load barangay incidents (${response.statusCode})');
+      throw Exception(
+          'Failed to load barangay incidents (${response.statusCode})');
     }
 
     final decoded = jsonDecode(response.body);
@@ -159,5 +197,4 @@ class IncidentReportService {
 
     return rawList.cast<Map<String, dynamic>>();
   }
-
 }

@@ -76,9 +76,9 @@ class _SessionGateState extends State<_SessionGate> {
 
   Future<void> _restoreSession() async {
     final user = await SessionService.read();
-    if (user?['role'] == 'official') {
+    if (user != null) {
       await PushNotificationService.initialize();
-      await PushNotificationService.registerOfficialDevice(
+      await PushNotificationService.registerDevice(
         userId: user?['id'] as int? ?? 0,
         barangay: user?['barangay'] as String? ?? '',
       );

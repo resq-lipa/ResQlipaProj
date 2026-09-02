@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart';
@@ -6,7 +8,9 @@ import 'report_incident_page.dart';
 import 'my_reports_page.dart';
 import 'report_detail_page.dart';
 import 'profile_page.dart';
+import 'notifications_page.dart';
 import '../services/incident_report_service.dart';
+import '../services/notification_service.dart';
 
 class HomePage extends StatefulWidget {
   final int currentUserId;
@@ -52,6 +56,8 @@ class _HomePageState extends State<HomePage> {
   late String? _profilePhotoUrl;
 
   List<Map<String, dynamic>> _myReports = [];
+  int _unreadCount = 0;
+  Timer? _notificationTimer;
 
   // --- Live location state ---
   _LocationStatus _locationStatus = _LocationStatus.loading;
@@ -126,12 +132,47 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
+  Future<void> _pollNotifications() async {
+    try {
+      final data = await NotificationService.fetchNotifications(
+        widget.currentUserBarangay,
+        userId: widget.currentUserId,
+      );
+      if (!mounted) return;
+      setState(() => _unreadCount = data['unread_count'] as int? ?? 0);
+    } catch (_) {
+      // Keep the resident home screen quiet during brief network failures.
+    }
+  }
+
+  void _startNotificationPolling() {
+    _pollNotifications();
+    _notificationTimer = Timer.periodic(const Duration(seconds: 5), (_) {
+      _pollNotifications();
+    });
+  }
+
+  Future<void> _openNotificationsPage() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => NotificationsPage(
+          barangay: widget.currentUserBarangay,
+          userId: widget.currentUserId,
+        ),
+      ),
+    );
+    _pollNotifications();
+    _fetchReports();
+  }
+
   // Pull-to-refresh: re-checks location and reloads the report previews
   // together so a single swipe-down refreshes everything on the page.
   Future<void> _handleRefresh() async {
     await Future.wait([
       _fetchReports(),
       _initLocation(),
+      _pollNotifications(),
     ]);
   }
 
@@ -207,9 +248,16 @@ class _HomePageState extends State<HomePage> {
     super.initState();
     _profilePhotoUrl = widget.currentProfilePhotoUrl;
     _fetchReports();
+    _startNotificationPolling();
     _initLocation().then((_) {
       if (mounted) _maybeShowLocationPrompt();
     });
+  }
+
+  @override
+  void dispose() {
+    _notificationTimer?.cancel();
+    super.dispose();
   }
 
   // Shows the one-time popup only if location isn't granted, and only once
@@ -408,7 +456,40 @@ class _HomePageState extends State<HomePage> {
           const SizedBox(width: 8),
           const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('ResQ-Lipa', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800)), Text('Resident portal', style: TextStyle(color: Color(0xFFEFCAD0), fontSize: 11))]),
           const Spacer(),
-         
+
+          IconButton(
+            onPressed: _openNotificationsPage,
+            icon: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                const Icon(Icons.notifications_outlined, color: Colors.white, size: 26),
+                if (_unreadCount > 0)
+                  Positioned(
+                    top: -4,
+                    right: -6,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                      constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
+                      decoration: const BoxDecoration(
+                        color: Colors.orange,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Center(
+                        child: Text(
+                          _unreadCount > 99 ? '99+' : '$_unreadCount',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 9,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
           IconButton(
             onPressed: () {
               Navigator.push(

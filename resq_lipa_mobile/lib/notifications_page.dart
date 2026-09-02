@@ -8,10 +8,12 @@ class NotificationsPage extends StatefulWidget {
     super.key,
     required this.barangay,
     required this.userId,
+    this.canUpdateStatus = false,
   });
 
   final String barangay;
   final int userId;
+  final bool canUpdateStatus;
 
   @override
   State<NotificationsPage> createState() => _NotificationsPageState();
@@ -127,6 +129,8 @@ class _NotificationsPageState extends State<NotificationsPage> {
         builder: (_) => ReportDetailPage(
           report: report!,
           showMapAction: true,
+          canUpdateStatus: widget.canUpdateStatus,
+          currentUserId: widget.userId,
         ),
       ),
     );

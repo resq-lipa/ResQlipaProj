@@ -16,6 +16,7 @@ Route::prefix('incident-reports')->group(function () {
     Route::get('/',     [IncidentReportController::class, 'index']);
     Route::get('/next-reference', [IncidentReportController::class, 'nextReference']);
     Route::get('/{id}', [IncidentReportController::class, 'show']);
+    Route::patch('/{id}/status', [IncidentReportController::class, 'updateStatus']);
 });
 Route::post('/register/init',       [UserController::class, 'apiRegisterInit']);
 Route::post('/register/verify-otp', [UserController::class, 'apiVerifyOtp']);

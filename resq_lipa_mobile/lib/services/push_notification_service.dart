@@ -72,7 +72,14 @@ class PushNotificationService {
     required int userId,
     required String barangay,
   }) async {
-    if (kIsWeb || userId <= 0 || barangay.trim().isEmpty) return;
+    await registerDevice(userId: userId, barangay: barangay);
+  }
+
+  static Future<void> registerDevice({
+    required int userId,
+    String barangay = '',
+  }) async {
+    if (kIsWeb || userId <= 0) return;
 
     try {
       await initialize();

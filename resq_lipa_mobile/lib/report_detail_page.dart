@@ -4,40 +4,64 @@ import 'package:latlong2/latlong.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../services/incident_report_service.dart';
 
-class ReportDetailPage extends StatelessWidget {
+class ReportDetailPage extends StatefulWidget {
   final Map<String, dynamic> report;
   final bool showMapAction;
+  final bool canUpdateStatus;
+  final int? currentUserId;
+  final VoidCallback? onStatusUpdated;
 
   const ReportDetailPage({
     super.key,
     required this.report,
     this.showMapAction = false,
+    this.canUpdateStatus = false,
+    this.currentUserId,
+    this.onStatusUpdated,
   });
+
+  @override
+  State<ReportDetailPage> createState() => _ReportDetailPageState();
+}
+
+class _ReportDetailPageState extends State<ReportDetailPage> {
+  late Map<String, dynamic> _report;
+  bool _isUpdatingStatus = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _report = Map<String, dynamic>.from(widget.report);
+  }
 
   // ── Backend field names can vary — read the first matching key ────────────
   String _field(List<String> keys, [String fallback = '—']) {
     for (final k in keys) {
-      final v = report[k];
+      final v = _report[k];
       if (v != null && v.toString().trim().isNotEmpty) return v.toString();
     }
     return fallback;
   }
 
   String get _code => _field(['reference_number', 'report_code', 'code', 'id']);
-  String get _category => _field(['category', 'type'], 'Incident');
+  String get _category => _field(['ai_category', 'category', 'type'], 'Incident');
   String get _description => _field(['description'], 'No description provided.');
   String get _locationText => _field(['manual_location', 'location_name', 'address'], 'Location not available');
   String get _reporterName => _field(['reporter_name'], 'Not provided');
   String get _reporterContact => _field(['reporter_contact'], 'Not provided');
+  String get _status => _field(['status'], 'pending').toLowerCase();
+  String get _dismissalReason => _field(['dismissal_reason'], '');
+  String get _resolutionNote => _field(['resolution_note'], '');
+  bool get _isFlaggedFalse => _report['is_flagged_false'] == true || _report['is_flagged_false']?.toString() == '1';
 
   double? get _latitude {
-    final v = report['latitude'];
+    final v = _report['latitude'];
     if (v == null) return null;
     return double.tryParse(v.toString());
   }
 
   double? get _longitude {
-    final v = report['longitude'];
+    final v = _report['longitude'];
     if (v == null) return null;
     return double.tryParse(v.toString());
   }
@@ -56,7 +80,7 @@ class ReportDetailPage extends StatelessWidget {
 
   // photos can come back as List<String> or List<{"url": ...}> depending on backend
   List<String> get _photoUrls {
-    final raw = report['photos'] ?? report['photo_urls'] ?? report['images'];
+    final raw = _report['photos'] ?? _report['photo_urls'] ?? _report['images'];
     if (raw is! List) return [];
     return raw.map((item) {
       if (item is String) return IncidentReportService.photoUrl(item);
@@ -122,6 +146,205 @@ class ReportDetailPage extends StatelessWidget {
     );
   }
 
+  String _statusLabel(String status) {
+    switch (status) {
+      case 'reviewing':
+        return 'Reviewing';
+      case 'resolved':
+        return 'Resolved';
+      case 'dismissed':
+        return 'Dismissed';
+      default:
+        return 'Pending';
+    }
+  }
+
+  String _statusMessage(String status) {
+    switch (status) {
+      case 'reviewing':
+        return 'LGU or barangay personnel are checking this report.';
+      case 'resolved':
+        return 'This incident has been marked as handled.';
+      case 'dismissed':
+        return 'This report was dismissed after review or NLP validation.';
+      default:
+        return 'This report has been submitted and is waiting for review.';
+    }
+  }
+
+  Color _statusColor(String status) {
+    switch (status) {
+      case 'reviewing':
+        return const Color(0xFF1976D2);
+      case 'resolved':
+        return const Color(0xFF388E3C);
+      case 'dismissed':
+        return const Color(0xFF757575);
+      default:
+        return const Color(0xFFF9A825);
+    }
+  }
+
+  IconData _statusIcon(String status) {
+    switch (status) {
+      case 'reviewing':
+        return Icons.rate_review_outlined;
+      case 'resolved':
+        return Icons.check_circle_outline;
+      case 'dismissed':
+        return Icons.cancel_outlined;
+      default:
+        return Icons.hourglass_top_outlined;
+    }
+  }
+
+  List<String> get _nextStatuses {
+    switch (_status) {
+      case 'pending':
+        return ['reviewing', 'resolved', 'dismissed'];
+      case 'reviewing':
+        return ['resolved', 'dismissed'];
+      default:
+        return [];
+    }
+  }
+
+  Future<void> _showStatusUpdateSheet(BuildContext context) async {
+    final options = _nextStatuses;
+    final userId = widget.currentUserId;
+
+    if (userId == null || userId <= 0 || options.isEmpty) return;
+
+    final remarksController = TextEditingController();
+    String selectedStatus = options.first;
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (sheetContext) {
+        return StatefulBuilder(
+          builder: (context, setSheetState) {
+            final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+            return Padding(
+              padding: EdgeInsets.fromLTRB(18, 18, 18, 18 + bottomInset),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Update Status',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                      color: Color(0xFF1A2B4A),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  ...options.map((status) {
+                    final color = _statusColor(status);
+                    return RadioListTile<String>(
+                      value: status,
+                      groupValue: selectedStatus,
+                      activeColor: color,
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(
+                        _statusLabel(status),
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                      subtitle: Text(
+                        _statusMessage(status),
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                      onChanged: (value) {
+                        if (value != null) {
+                          setSheetState(() => selectedStatus = value);
+                        }
+                      },
+                    );
+                  }),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: remarksController,
+                    minLines: 2,
+                    maxLines: 4,
+                    decoration: InputDecoration(
+                      hintText: selectedStatus == 'dismissed'
+                          ? 'Reason for dismissal'
+                          : 'Remarks or action taken',
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 48,
+                    child: ElevatedButton.icon(
+                      onPressed: _isUpdatingStatus
+                          ? null
+                          : () async {
+                              Navigator.pop(sheetContext);
+                              await _updateStatus(
+                                selectedStatus,
+                                remarksController.text,
+                              );
+                            },
+                      icon: const Icon(Icons.save_outlined),
+                      label: const Text(
+                        'Save Status',
+                        style: TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFFB71C1C),
+                        foregroundColor: Colors.white,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Future<void> _updateStatus(String status, String remarks) async {
+    final userId = widget.currentUserId;
+    final reportId = _field(['id'], '');
+    if (userId == null || userId <= 0 || reportId.isEmpty) return;
+
+    setState(() => _isUpdatingStatus = true);
+    try {
+      final updated = await IncidentReportService.updateStatus(
+        reportId: reportId,
+        userId: userId,
+        status: status,
+        remarks: remarks,
+      );
+      if (!mounted) return;
+      setState(() => _report = updated);
+      widget.onStatusUpdated?.call();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Status changed to ${_statusLabel(status)}.')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))),
+      );
+    } finally {
+      if (mounted) setState(() => _isUpdatingStatus = false);
+    }
+  }
+
   Future<void> _openExternalMaps(BuildContext context) async {
     final lat = _latitude;
     final lng = _longitude;
@@ -172,6 +395,8 @@ class ReportDetailPage extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             _buildHeaderCard(),
+            const SizedBox(height: 16),
+            _buildStatusCard(context),
             const SizedBox(height: 16),
             _buildDescriptionCard(),
             const SizedBox(height: 16),
@@ -228,6 +453,141 @@ class ReportDetailPage extends StatelessWidget {
               Text(_formattedDate, style: const TextStyle(color: Colors.white70, fontSize: 12)),
             ],
           ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildStatusCard(BuildContext context) {
+    final color = _statusColor(_status);
+    final canChange = widget.canUpdateStatus &&
+        widget.currentUserId != null &&
+        widget.currentUserId! > 0 &&
+        _nextStatuses.isNotEmpty;
+    final note = _status == 'dismissed' ? _dismissalReason : _resolutionNote;
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: color.withOpacity(0.12),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(_statusIcon(_status), color: color, size: 22),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Status',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Colors.grey,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      _statusLabel(_status),
+                      style: TextStyle(
+                        color: color,
+                        fontSize: 18,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      _statusMessage(_status),
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: Color(0xFF64748B),
+                        height: 1.35,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          if (_isFlaggedFalse) ...[
+            const SizedBox(height: 12),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFFF3E0),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: const Text(
+                'This report was flagged by NLP as a possible false report.',
+                style: TextStyle(
+                  color: Color(0xFFE65100),
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ],
+          if (note.isNotEmpty && note != '—') ...[
+            const SizedBox(height: 12),
+            Text(
+              note,
+              style: const TextStyle(
+                fontSize: 12,
+                color: Color(0xFF444444),
+                height: 1.35,
+              ),
+            ),
+          ],
+          if (canChange) ...[
+            const SizedBox(height: 14),
+            SizedBox(
+              width: double.infinity,
+              height: 44,
+              child: ElevatedButton.icon(
+                onPressed: _isUpdatingStatus
+                    ? null
+                    : () => _showStatusUpdateSheet(context),
+                icon: _isUpdatingStatus
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : const Icon(Icons.edit_outlined, size: 18),
+                label: Text(
+                  _isUpdatingStatus ? 'Updating...' : 'Update Status',
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF1976D2),
+                  foregroundColor: Colors.white,
+                  disabledBackgroundColor: const Color(0xFF90A4AE),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );

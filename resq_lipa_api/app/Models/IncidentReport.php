@@ -15,6 +15,8 @@ class IncidentReport extends Model
         'place_name', 'barangay', 'assigned_barangay',
         'reporter_name', 'reporter_contact',
         'photos',
+        'status', 'status_updated_at', 'status_updated_by',
+        'resolution_note', 'dismissal_reason',
         'ai_category', 'ai_confidence', 'is_flagged_false',
     ];
 
@@ -22,6 +24,7 @@ class IncidentReport extends Model
         'photos'           => 'array',
         'latitude'         => 'float',
         'longitude'        => 'float',
+        'status_updated_at'=> 'datetime',
         'ai_confidence'    => 'float',
         'is_flagged_false' => 'boolean',
     ];
@@ -70,5 +73,10 @@ class IncidentReport extends Model
     public function notifications(): \Illuminate\Database\Eloquent\Relations\HasMany
     {
         return $this->hasMany(\App\Models\Notification::class, 'report_id');
+    }
+
+    public function statusLogs(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(IncidentStatusLog::class);
     }
 }

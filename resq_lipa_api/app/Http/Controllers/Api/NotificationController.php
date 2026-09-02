@@ -11,8 +11,8 @@ use Illuminate\Http\Request;
 class NotificationController extends Controller
 {
     /**
-     * GET /api/notifications?barangay=Balete
-     * Every notification for the given barangay, newest first.
+     * GET /api/notifications?barangay=Balete&user_id=1
+     * Every notification for the given user, newest first.
      *
      * barangay is intentionally NOT validated as required here — if it's
      * missing or empty (e.g. official record has no barangay set yet), we
@@ -24,7 +24,7 @@ class NotificationController extends Controller
         $barangay = trim((string) $request->query('barangay', ''));
         $userId = (int) $request->query('user_id', 0);
 
-        if ($barangay === '' || $userId <= 0) {
+        if ($userId <= 0) {
             return response()->json([
                 'success' => true,
                 'unread_count' => 0,
@@ -32,8 +32,7 @@ class NotificationController extends Controller
             ]);
         }
 
-        $notifications = Notification::where('barangay', $barangay)
-            ->where('user_id', $userId)
+        $notifications = Notification::where('user_id', $userId)
             ->whereNull('cleared_at')
             ->orderByDesc('created_at')
             ->get();
@@ -53,12 +52,11 @@ class NotificationController extends Controller
         $barangay = trim((string) $request->query('barangay', ''));
         $userId = (int) $request->query('user_id', 0);
 
-        if ($barangay === '' || $userId <= 0) {
+        if ($userId <= 0) {
             return response()->json(['success' => false], 200);
         }
 
-        $notification = Notification::where('barangay', $barangay)
-            ->where('user_id', $userId)
+        $notification = Notification::where('user_id', $userId)
             ->whereNull('cleared_at')
             ->find($id);
 
@@ -82,12 +80,11 @@ class NotificationController extends Controller
         $barangay = trim((string) $request->query('barangay', ''));
         $userId = (int) $request->query('user_id', 0);
 
-        if ($barangay === '' || $userId <= 0) {
+        if ($userId <= 0) {
             return response()->json(['success' => true]);
         }
 
-        Notification::where('barangay', $barangay)
-            ->where('user_id', $userId)
+        Notification::where('user_id', $userId)
             ->whereNull('cleared_at')
             ->where('is_read', false)
             ->update(['is_read' => true]);
@@ -100,12 +97,11 @@ class NotificationController extends Controller
         $barangay = trim((string) $request->query('barangay', ''));
         $userId = (int) $request->query('user_id', 0);
 
-        if ($barangay === '' || $userId <= 0) {
+        if ($userId <= 0) {
             return response()->json(['success' => true]);
         }
 
-        Notification::where('barangay', $barangay)
-            ->where('user_id', $userId)
+        Notification::where('user_id', $userId)
             ->whereNull('cleared_at')
             ->update([
                 'is_read' => true,
@@ -123,12 +119,11 @@ class NotificationController extends Controller
         $barangay = trim((string) $request->query('barangay', ''));
         $userId = (int) $request->query('user_id', 0);
 
-        if ($barangay === '' || $userId <= 0) {
+        if ($userId <= 0) {
             return response()->json(['count' => 0]);
         }
 
-        $count = Notification::where('barangay', $barangay)
-            ->where('user_id', $userId)
+        $count = Notification::where('user_id', $userId)
             ->whereNull('cleared_at')
             ->where('is_read', false)
             ->count();

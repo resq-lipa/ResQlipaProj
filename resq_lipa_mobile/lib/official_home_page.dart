@@ -8,9 +8,25 @@ import '../services/incident_report_service.dart';
 import '../services/notification_service.dart';
 
 class OfficialHomePage extends StatefulWidget {
-  const OfficialHomePage({super.key, this.currentUserId = 0, this.currentUserName = '', this.currentUserUsername = '', this.currentUserEmail = '', this.currentUserPhone = '', this.currentUserBarangay = '', this.currentAccountStatus = '', this.currentProfilePhotoUrl});
+  const OfficialHomePage({
+    super.key,
+    this.currentUserId = 0,
+    this.currentUserName = '',
+    this.currentUserUsername = '',
+    this.currentUserEmail = '',
+    this.currentUserPhone = '',
+    this.currentUserBarangay = '',
+    this.currentAccountStatus = '',
+    this.currentProfilePhotoUrl,
+  });
+
   final int currentUserId;
-  final String currentUserName, currentUserUsername, currentUserEmail, currentUserPhone, currentUserBarangay, currentAccountStatus;
+  final String currentUserName,
+      currentUserUsername,
+      currentUserEmail,
+      currentUserPhone,
+      currentUserBarangay,
+      currentAccountStatus;
   final String? currentProfilePhotoUrl;
 
   @override
@@ -121,6 +137,7 @@ class _OfficialHomePageState extends State<OfficialHomePage> {
       'barangay': field(['assigned_barangay', 'barangay', 'manual_location'], widget.currentUserBarangay),
       'reporter': field(['reporter_name'], 'Anonymous'),
       'time': timeAgo(),
+      'status': field(['status'], 'pending'),
       'report': r,
     };
   }
@@ -133,9 +150,38 @@ class _OfficialHomePageState extends State<OfficialHomePage> {
         builder: (_) => ReportDetailPage(
           report: report is Map<String, dynamic> ? report : incident,
           showMapAction: true,
+          canUpdateStatus: true,
+          currentUserId: widget.currentUserId,
+          onStatusUpdated: _fetchIncidents,
         ),
       ),
     );
+  }
+
+  String _statusLabel(String status) {
+    switch (status.toLowerCase()) {
+      case 'reviewing':
+        return 'Reviewing';
+      case 'resolved':
+        return 'Resolved';
+      case 'dismissed':
+        return 'Dismissed';
+      default:
+        return 'Pending';
+    }
+  }
+
+  Color _statusColor(String status) {
+    switch (status.toLowerCase()) {
+      case 'reviewing':
+        return const Color(0xFF1976D2);
+      case 'resolved':
+        return const Color(0xFF388E3C);
+      case 'dismissed':
+        return const Color(0xFF757575);
+      default:
+        return const Color(0xFFF9A825);
+    }
   }
 
   // ─── Live Map ───────────────────────────────────────────────────────────
@@ -187,6 +233,7 @@ class _OfficialHomePageState extends State<OfficialHomePage> {
       MaterialPageRoute(builder: (_) => NotificationsPage(
         barangay: widget.currentUserBarangay,
         userId: widget.currentUserId,
+        canUpdateStatus: true,
       )),
     );
     // Refresh the badge in case notifications were read on that screen.
@@ -334,8 +381,8 @@ class _OfficialHomePageState extends State<OfficialHomePage> {
           icon: Icons.assignment_ind_outlined,
           label: 'Assigned Barangay',
           value: widget.currentUserBarangay.isEmpty
-              ? 'No assigned barangay'
-              : widget.currentUserBarangay,
+                  ? 'No assigned barangay'
+                  : widget.currentUserBarangay,
         ),
       ],
     );
@@ -405,8 +452,8 @@ class _OfficialHomePageState extends State<OfficialHomePage> {
                           color: Color(0xFF1A2B4A))),
                   Text(
                     widget.currentUserBarangay.isEmpty
-                        ? 'Assigned barangay'
-                        : widget.currentUserBarangay,
+                            ? 'Assigned barangay'
+                            : widget.currentUserBarangay,
                     style: TextStyle(fontSize: 12, color: Colors.grey[600]),
                   ),
                 ],
@@ -597,6 +644,9 @@ class _OfficialHomePageState extends State<OfficialHomePage> {
   }
 
   Widget _buildIncidentCard(Map<String, dynamic> incident) {
+    final status = incident['status']?.toString() ?? 'pending';
+    final statusColor = _statusColor(status);
+
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -622,6 +672,21 @@ class _OfficialHomePageState extends State<OfficialHomePage> {
                         fontWeight: FontWeight.bold,
                         fontSize: 15,
                         color: Color(0xFF1A2B4A))),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                decoration: BoxDecoration(
+                  color: statusColor.withOpacity(0.12),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  _statusLabel(status),
+                  style: TextStyle(
+                    color: statusColor,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
               ),
             ],
           ),

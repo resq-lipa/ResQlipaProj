@@ -3,9 +3,13 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\IncidentStatusLog;
+use App\Models\Notification;
 use App\Models\IncidentReport;
+use App\Models\User;
 use App\Services\NlpClassifierService;
 use App\Services\BarangayRoutingService;
+use App\Services\FirebasePushService;
 use Illuminate\Http\Request;
 
 class IncidentReportController extends Controller
@@ -99,13 +103,8 @@ class IncidentReportController extends Controller
         $nlp    = new NlpClassifierService();
         $result = $nlp->classify($request->description);
 
-        if ($nlp->isFalseReport($result)) {
-            return response()->json([
-                'message'   => 'Your report does not appear to describe an emergency incident. Please provide a detailed description of the actual emergency.',
-                'ai_result' => $result,
-                'rejected'  => true,
-            ], 422);
-        }
+        $isFalseReport = $result['category'] === 'False Report';
+        $isHighConfidenceFalseReport = $isFalseReport && ($result['confidence'] ?? 0) >= 0.8;
 
         $photoPaths = [];
         if ($request->hasFile('photos')) {
@@ -154,16 +153,131 @@ class IncidentReportController extends Controller
             'reporter_name'     => $validated['reporter_name']    ?? null,
             'reporter_contact'  => $validated['reporter_contact'] ?? null,
             'photos'            => $photoPaths,
+            'status'            => $isHighConfidenceFalseReport ? 'dismissed' : 'pending',
+            'status_updated_at' => $isHighConfidenceFalseReport ? now() : null,
+            'dismissal_reason'  => $isHighConfidenceFalseReport
+                ? 'Automatically dismissed by NLP false report detection.'
+                : null,
             'ai_category'       => $result['category'],
             'ai_confidence'     => $result['confidence'],
-            'is_flagged_false'  => false,
+            'is_flagged_false'  => $isFalseReport,
         ]);
+
+        if ($isHighConfidenceFalseReport) {
+            IncidentStatusLog::create([
+                'incident_report_id' => $report->id,
+                'old_status' => null,
+                'new_status' => 'dismissed',
+                'updated_by' => null,
+                'remarks' => 'Automatically dismissed by NLP false report detection.',
+            ]);
+        }
 
         return response()->json([
             'message'   => 'Report submitted successfully.',
             'data'      => $report,
             'ai_result' => $result,
         ], 201);
+    }
+
+    public function updateStatus(Request $request, int $id)
+    {
+        $validated = $request->validate([
+            'user_id' => 'required|integer|exists:users,id',
+            'status' => 'required|in:reviewing,resolved,dismissed',
+            'remarks' => 'nullable|string|max:1000',
+        ]);
+
+        $report = IncidentReport::find($id);
+        if (! $report) {
+            return response()->json(['message' => 'Report not found.'], 404);
+        }
+
+        $user = User::findOrFail($validated['user_id']);
+        if (! in_array($user->role, ['admin', 'official'], true)) {
+            return response()->json(['message' => 'You are not allowed to update report status.'], 403);
+        }
+
+        if ($user->role === 'official') {
+            $reportBarangay = $report->assigned_barangay ?: $report->barangay;
+            if ($reportBarangay !== $user->barangay) {
+                return response()->json(['message' => 'This report is not assigned to your barangay.'], 403);
+            }
+        }
+
+        $oldStatus = $report->status ?: 'pending';
+        $newStatus = $validated['status'];
+
+        $allowedTransitions = [
+            'pending' => ['reviewing', 'resolved', 'dismissed'],
+            'reviewing' => ['resolved', 'dismissed'],
+            'resolved' => [],
+            'dismissed' => [],
+        ];
+
+        if (! in_array($newStatus, $allowedTransitions[$oldStatus] ?? [], true)) {
+            return response()->json([
+                'message' => "Status cannot be changed from {$oldStatus} to {$newStatus}.",
+            ], 422);
+        }
+
+        $remarks = trim((string) ($validated['remarks'] ?? ''));
+
+        $report->fill([
+            'status' => $newStatus,
+            'status_updated_at' => now(),
+            'status_updated_by' => $user->id,
+        ]);
+
+        if ($newStatus === 'resolved') {
+            $report->resolution_note = $remarks !== '' ? $remarks : null;
+            $report->dismissal_reason = null;
+        }
+
+        if ($newStatus === 'dismissed') {
+            $report->dismissal_reason = $remarks !== '' ? $remarks : 'Dismissed by authorized personnel.';
+            $report->resolution_note = null;
+        }
+
+        $report->save();
+
+        IncidentStatusLog::create([
+            'incident_report_id' => $report->id,
+            'old_status' => $oldStatus,
+            'new_status' => $newStatus,
+            'updated_by' => $user->id,
+            'remarks' => $remarks !== '' ? $remarks : null,
+        ]);
+
+        if ($report->user_id) {
+            $title = 'Report status updated';
+            $message = 'Your report is now ' . str_replace('_', ' ', $newStatus) . '.';
+
+            Notification::create([
+                'user_id' => $report->user_id,
+                'report_id' => $report->id,
+                'barangay' => $report->assigned_barangay ?: $report->barangay ?: 'Lipa City',
+                'title' => $title,
+                'message' => $message,
+                'is_read' => false,
+            ]);
+
+            app(FirebasePushService::class)->sendUserNotification(
+                $report->user_id,
+                $title,
+                $message,
+                [
+                    'report_id' => $report->id,
+                    'status' => $newStatus,
+                    'type' => 'status_update',
+                ]
+            );
+        }
+
+        return response()->json([
+            'message' => 'Report status updated successfully.',
+            'data' => $report->fresh(),
+        ]);
     }
 
 }

@@ -56,6 +56,54 @@ class FirebasePushService
         }
     }
 
+    public function sendUserNotification(int $userId, string $title, string $body, array $data = []): void
+    {
+        $tokens = DeviceToken::where('user_id', $userId)
+            ->pluck('token')
+            ->filter()
+            ->unique()
+            ->values();
+
+        if ($tokens->isEmpty()) {
+            return;
+        }
+
+        $accessToken = $this->accessToken();
+        $projectId = $this->projectId();
+
+        if (! $accessToken || ! $projectId) {
+            Log::warning('FCM is not configured. Skipping user push notification.');
+            return;
+        }
+
+        foreach ($tokens as $token) {
+            $response = Http::withToken($accessToken)
+                ->post("https://fcm.googleapis.com/v1/projects/{$projectId}/messages:send", [
+                    'message' => [
+                        'token' => $token,
+                        'notification' => [
+                            'title' => $title,
+                            'body' => $body,
+                        ],
+                        'data' => array_map(fn ($value) => (string) $value, $data),
+                        'android' => [
+                            'priority' => 'HIGH',
+                            'notification' => [
+                                'channel_id' => 'barangay_reports',
+                            ],
+                        ],
+                    ],
+                ]);
+
+            if ($response->failed()) {
+                Log::warning('FCM user send failed.', [
+                    'status' => $response->status(),
+                    'body' => $response->body(),
+                ]);
+            }
+        }
+    }
+
     private function credentials(): ?array
     {
         $path = env('FIREBASE_CREDENTIALS');

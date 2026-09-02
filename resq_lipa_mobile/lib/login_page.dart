@@ -70,9 +70,9 @@ class _LoginPageState extends State<LoginPage> with SingleTickerProviderStateMix
         } else {
           await SessionService.clear();
         }
-        if (user['role'] == 'official') {
+        if (user['id'] != null) {
           await PushNotificationService.initialize();
-          await PushNotificationService.registerOfficialDevice(
+          await PushNotificationService.registerDevice(
             userId: user['id'] as int? ?? 0,
             barangay: user['barangay'] as String? ?? '',
           );

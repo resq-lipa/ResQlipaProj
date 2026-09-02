@@ -13,24 +13,24 @@ class NlpClassifierService
 
     public function __construct()
     {
-        $this->pythonPath = 'python';
+        $defaultWindowsPython = 'C:\\Users\\Vanjo\\AppData\\Local\\Programs\\Python\\Python312\\python.exe';
+        $this->pythonPath = env(
+            'NLP_PYTHON_PATH',
+            is_file($defaultWindowsPython) ? $defaultWindowsPython : 'python'
+        );
         $this->scriptPath = storage_path('app/ml/predict.py');
     }
 
     public function classify(string $text): array
     {
-        if ($quickResult = $this->classifyWithKeywords($text)) {
-            return $quickResult;
-        }
-
         $process = new Process([$this->pythonPath, $this->scriptPath, $text]);
-        $process->setTimeout(2);
+        $process->setTimeout(10);
 
         try {
             $process->run();
         } catch (ProcessTimedOutException $e) {
             Log::warning('NLP classifier timed out.', [
-                'timeout_seconds' => 2,
+                'timeout_seconds' => 10,
             ]);
 
             return ['category' => 'Other', 'confidence' => 0.0, 'error' => 'NLP timeout'];
@@ -57,6 +57,18 @@ class NlpClassifierService
             ]);
 
             return ['category' => 'Other', 'confidence' => 0.0, 'error' => 'NLP unavailable'];
+        }
+
+        if (($result['confidence'] ?? 0) >= 0.55) {
+            return $result;
+        }
+
+        if ($quickResult = $this->classifyWithKeywords($text)) {
+            $quickResult['source'] = 'keyword_low_confidence_fallback';
+            $quickResult['model_category'] = $result['category'] ?? null;
+            $quickResult['model_confidence'] = $result['confidence'] ?? 0;
+
+            return $quickResult;
         }
 
         return $result;

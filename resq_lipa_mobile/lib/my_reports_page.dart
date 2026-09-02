@@ -63,6 +63,35 @@ class _MyReportsPageState extends State<MyReportsPage> {
   String _category(Map<String, dynamic> r) =>
       _field(r, ['category', 'type'], 'Incident');
 
+  String _status(Map<String, dynamic> r) =>
+      _field(r, ['status'], 'pending').toLowerCase();
+
+  String _statusLabel(String status) {
+    switch (status) {
+      case 'reviewing':
+        return 'Reviewing';
+      case 'resolved':
+        return 'Resolved';
+      case 'dismissed':
+        return 'Dismissed';
+      default:
+        return 'Pending';
+    }
+  }
+
+  Color _statusColor(String status) {
+    switch (status) {
+      case 'reviewing':
+        return const Color(0xFF1976D2);
+      case 'resolved':
+        return const Color(0xFF388E3C);
+      case 'dismissed':
+        return const Color(0xFF757575);
+      default:
+        return const Color(0xFFF9A825);
+    }
+  }
+
   String _formatDate(Map<String, dynamic> r) {
     final raw = _field(r, ['created_at', 'submitted_at', 'datetime'], '');
     if (raw.isEmpty || raw == '—') return '';
@@ -148,6 +177,8 @@ class _MyReportsPageState extends State<MyReportsPage> {
   }
 
   Widget _buildReportCard(Map<String, dynamic> report) {
+    final status = _status(report);
+    final statusColor = _statusColor(status);
 
     return GestureDetector(
       onTap: () {
@@ -175,6 +206,21 @@ class _MyReportsPageState extends State<MyReportsPage> {
                   child: Text(_code(report),
                       style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: Color(0xFF1A2B4A)),
                       overflow: TextOverflow.ellipsis),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: statusColor.withOpacity(0.12),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    _statusLabel(status),
+                    style: TextStyle(
+                      color: statusColor,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
                 ),
               ],
             ),

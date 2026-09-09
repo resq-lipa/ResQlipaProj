@@ -8,9 +8,81 @@
         <p class="text-slate-500">Real-time emergency incident monitoring and analytics</p>
     </div>
     <div class="inline-flex items-center whitespace-nowrap rounded-full border border-slate-200 bg-white px-3.5 py-2 text-sm font-extrabold text-slate-600 shadow-sm">
-        Today • Live UI Preview
+        Live • {{ $dashboardStats['last_updated'] }}
     </div>
 </div>
+
+@if ($errors->any())
+    <div class="mb-5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-bold text-rose-700">
+        {{ $errors->first() }}
+    </div>
+@endif
+
+<form method="GET" action="/dashboard" class="mb-6 rounded-2xl border border-slate-100 bg-white p-5 shadow-lg shadow-slate-200/60">
+    <div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-6">
+        <label class="grid gap-1.5 text-sm font-extrabold text-slate-600">
+            From
+            <input
+                type="date"
+                name="date_from"
+                value="{{ $selectedFilters['date_from'] }}"
+                max="{{ $selectedFilters['date_to'] }}"
+                class="rounded-xl border border-slate-200 px-3 py-2.5 font-bold text-slate-700 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+            >
+        </label>
+
+        <label class="grid gap-1.5 text-sm font-extrabold text-slate-600">
+            To
+            <input
+                type="date"
+                name="date_to"
+                value="{{ $selectedFilters['date_to'] }}"
+                min="{{ $selectedFilters['date_from'] }}"
+                class="rounded-xl border border-slate-200 px-3 py-2.5 font-bold text-slate-700 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+            >
+        </label>
+
+        <label class="grid gap-1.5 text-sm font-extrabold text-slate-600">
+            Category
+            <select name="category" class="rounded-xl border border-slate-200 px-3 py-2.5 font-bold text-slate-700 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100">
+                <option value="">All categories</option>
+                @foreach ($filterOptions['categories'] as $category)
+                    <option value="{{ $category }}" @selected($selectedFilters['category'] === $category)>{{ $category }}</option>
+                @endforeach
+            </select>
+        </label>
+
+        <label class="grid gap-1.5 text-sm font-extrabold text-slate-600">
+            Barangay
+            <select name="barangay" class="rounded-xl border border-slate-200 px-3 py-2.5 font-bold text-slate-700 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100">
+                <option value="">All barangays</option>
+                @foreach ($filterOptions['barangays'] as $barangay)
+                    <option value="{{ $barangay }}" @selected($selectedFilters['barangay'] === $barangay)>{{ $barangay }}</option>
+                @endforeach
+            </select>
+        </label>
+
+        <label class="grid gap-1.5 text-sm font-extrabold text-slate-600">
+            Status
+            <select name="status" class="rounded-xl border border-slate-200 px-3 py-2.5 font-bold text-slate-700 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100">
+                <option value="">All statuses</option>
+                @foreach ($filterOptions['statuses'] as $status)
+                    <option value="{{ $status }}" @selected($selectedFilters['status'] === $status)>{{ ucwords($status) }}</option>
+                @endforeach
+            </select>
+        </label>
+
+        <div class="flex items-end gap-2">
+            <button type="submit" class="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 text-sm font-black text-white shadow-sm transition hover:bg-blue-700">
+                <i data-feather="filter" class="h-4 w-4"></i>
+                Apply
+            </button>
+            <a href="/dashboard" class="inline-flex h-11 items-center justify-center rounded-xl border border-slate-200 px-3 text-slate-500 transition hover:bg-slate-50" title="Reset filters">
+                <i data-feather="rotate-ccw" class="h-4 w-4"></i>
+            </a>
+        </div>
+    </div>
+</form>
 
 <!-- Stat cards -->
 <div class="mb-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
@@ -20,12 +92,12 @@
             <div class="flex h-11 w-11 items-center justify-center rounded-full border-[3px] border-blue-500 text-blue-500">
                 <i data-feather="file-text" class="h-5 w-5"></i>
             </div>
-            <span class="flex items-center gap-1 text-sm font-extrabold text-emerald-500">
-                <i data-feather="trending-up" class="h-4 w-4"></i> +12%
+            <span class="flex items-center gap-1 text-sm font-extrabold {{ $dashboardStats['total_reports_trend']['class'] }}">
+                <i data-feather="{{ $dashboardStats['total_reports_trend']['icon'] }}" class="h-4 w-4"></i> {{ $dashboardStats['total_reports_trend']['label'] }}
             </span>
         </div>
-        <strong class="block text-3xl font-black leading-none text-slate-900">47</strong>
-        <p class="mt-1.5 font-semibold text-slate-500">Total Reports Today</p>
+        <strong class="block text-3xl font-black leading-none text-slate-900">{{ number_format($dashboardStats['total_reports']) }}</strong>
+        <p class="mt-1.5 font-semibold text-slate-500">Total Reports</p>
     </div>
 
     <div class="rounded-2xl border border-slate-100 bg-white p-6 shadow-lg shadow-slate-200/60">
@@ -33,11 +105,11 @@
             <div class="flex h-11 w-11 items-center justify-center rounded-full border-[3px] border-rose-500 text-rose-500">
                 <i data-feather="alert-octagon" class="h-5 w-5"></i>
             </div>
-            <span class="flex items-center gap-1 text-sm font-extrabold text-rose-500">
-                <i data-feather="trending-down" class="h-4 w-4"></i> -3
+            <span class="flex items-center gap-1 text-sm font-extrabold {{ $dashboardStats['active_incidents_trend']['class'] }}">
+                <i data-feather="{{ $dashboardStats['active_incidents_trend']['icon'] }}" class="h-4 w-4"></i> {{ $dashboardStats['active_incidents_trend']['label'] }}
             </span>
         </div>
-        <strong class="block text-3xl font-black leading-none text-slate-900">12</strong>
+        <strong class="block text-3xl font-black leading-none text-slate-900">{{ number_format($dashboardStats['active_incidents']) }}</strong>
         <p class="mt-1.5 font-semibold text-slate-500">Active Incidents</p>
     </div>
 
@@ -46,12 +118,12 @@
             <div class="flex h-11 w-11 items-center justify-center rounded-full border-[3px] border-slate-500 text-slate-500">
                 <i data-feather="clock" class="h-5 w-5"></i>
             </div>
-            <span class="flex items-center gap-1 text-sm font-extrabold text-rose-500">
-                <i data-feather="trending-down" class="h-4 w-4"></i> -15%
+            <span class="flex items-center gap-1 text-sm font-extrabold {{ $dashboardStats['avg_resolution_time_trend']['class'] }}">
+                <i data-feather="{{ $dashboardStats['avg_resolution_time_trend']['icon'] }}" class="h-4 w-4"></i> {{ $dashboardStats['avg_resolution_time_trend']['label'] }}
             </span>
         </div>
-        <strong class="block text-3xl font-black leading-none text-slate-900">4.2m</strong>
-        <p class="mt-1.5 font-semibold text-slate-500">Avg Response Time</p>
+        <strong class="block text-3xl font-black leading-none text-slate-900">{{ $dashboardStats['avg_resolution_time'] }}</strong>
+        <p class="mt-1.5 font-semibold text-slate-500">Avg Resolution Time</p>
     </div>
 
     <div class="rounded-2xl border border-slate-100 bg-white p-6 shadow-lg shadow-slate-200/60">
@@ -59,12 +131,12 @@
             <div class="flex h-11 w-11 items-center justify-center rounded-full border-[3px] border-emerald-500 text-emerald-500">
                 <i data-feather="check-circle" class="h-5 w-5"></i>
             </div>
-            <span class="flex items-center gap-1 text-sm font-extrabold text-emerald-500">
-                <i data-feather="trending-up" class="h-4 w-4"></i> +8%
+            <span class="flex items-center gap-1 text-sm font-extrabold {{ $dashboardStats['resolved_reports_trend']['class'] }}">
+                <i data-feather="{{ $dashboardStats['resolved_reports_trend']['icon'] }}" class="h-4 w-4"></i> {{ $dashboardStats['resolved_reports_trend']['label'] }}
             </span>
         </div>
-        <strong class="block text-3xl font-black leading-none text-slate-900">35</strong>
-        <p class="mt-1.5 font-semibold text-slate-500">Resolved Today</p>
+        <strong class="block text-3xl font-black leading-none text-slate-900">{{ number_format($dashboardStats['resolved_reports']) }}</strong>
+        <p class="mt-1.5 font-semibold text-slate-500">Resolved Reports</p>
     </div>
 
 </div>
@@ -74,9 +146,12 @@
 
     <!-- Incident trend line chart -->
     <section class="rounded-2xl border border-slate-100 bg-white p-6 shadow-lg shadow-slate-200/60">
-        <h2 class="mb-5 text-lg font-black text-slate-900">Incident Trends (24 Hours)</h2>
+        <div class="mb-5 flex items-start justify-between gap-3">
+            <h2 class="text-lg font-black text-slate-900">{{ $dashboardStats['trend_title'] }}</h2>
+            <span class="text-sm font-bold text-slate-500">{{ $dashboardStats['range_label'] }}</span>
+        </div>
         <div class="min-h-62.5">
-            <svg viewBox="0 0 760 220" role="img" aria-label="Dummy incident trend line chart" class="h-60 w-full">
+            <svg viewBox="0 0 760 220" role="img" aria-label="Incident trend line chart" class="h-60 w-full">
                 <g style="stroke:#d9dee8; stroke-width:1; stroke-dasharray:3 3;">
                     <line x1="40" y1="20" x2="740" y2="20"></line>
                     <line x1="40" y1="70" x2="740" y2="70"></line>
@@ -91,17 +166,16 @@
                     <line x1="740" y1="20" x2="740" y2="190"></line>
                 </g>
                 <polyline
-                    points="40,150 120,168 160,176 220,152 280,104 340,58 400,32 460,40 520,62 580,96 640,132 700,160 740,176"
+                    points="{{ $dashboardStats['trend_points'] }}"
                     style="fill:none; stroke:#4f8cff; stroke-width:3; stroke-linecap:round; stroke-linejoin:round;">
                 </polyline>
+                @foreach ($dashboardStats['trend_markers'] as $marker)
+                    <circle cx="{{ $marker['x'] }}" cy="{{ $marker['y'] }}" r="3.5" style="fill:#4f8cff;"></circle>
+                @endforeach
                 <g style="fill:#667085; font-size:13px;">
-                    <text x="40" y="210">00:00</text>
-                    <text x="160" y="210">04:00</text>
-                    <text x="280" y="210">08:00</text>
-                    <text x="400" y="210">12:00</text>
-                    <text x="520" y="210">16:00</text>
-                    <text x="640" y="210">20:00</text>
-                    <text x="720" y="210">24:00</text>
+                    @foreach ($dashboardStats['trend_labels'] as $label)
+                        <text x="{{ $label['x'] }}" y="210">{{ $label['label'] }}</text>
+                    @endforeach
                 </g>
             </svg>
             <div class="mt-2 flex items-center justify-center gap-2 font-bold text-blue-500">
@@ -116,15 +190,19 @@
         <div class="flex min-h-60 flex-col items-center justify-center gap-6 sm:flex-row">
             <div
                 class="relative h-42.5 w-42.5 rounded-full"
-                style="background: conic-gradient(#ef4444 0 34%, #f59e0b 34% 58%, #ec4899 58% 76%, #8b5cf6 76% 90%, #f97316 90% 100%);"
+                style="background: conic-gradient({{ $dashboardStats['category_gradient'] }});"
             >
                 <div class="absolute inset-11.5 rounded-full bg-white"></div>
             </div>
             <div class="grid gap-2.5">
-                <span class="flex items-center gap-2 font-bold text-slate-500"><i class="h-3 w-3 rounded-full bg-red-500"></i> Fire • 15</span>
-                <span class="flex items-center gap-2 font-bold text-slate-500"><i class="h-3 w-3 rounded-full bg-amber-500"></i> Traffic • 16</span>
-                <span class="flex items-center gap-2 font-bold text-slate-500"><i class="h-3 w-3 rounded-full bg-pink-500"></i> Medical • 8</span>
-                <span class="flex items-center gap-2 font-bold text-slate-500"><i class="h-3 w-3 rounded-full bg-violet-500"></i> Crime • 5</span>
+                @forelse ($dashboardStats['category_chart'] as $category)
+                    <span class="flex items-center gap-2 font-bold text-slate-500">
+                        <i class="h-3 w-3 rounded-full" style="background: {{ $category['color'] }};"></i>
+                        {{ $category['label'] }} • {{ number_format($category['count']) }}
+                    </span>
+                @empty
+                    <span class="font-bold text-slate-500">No reports in this period</span>
+                @endforelse
             </div>
         </div>
     </section>
@@ -133,31 +211,17 @@
     <section class="rounded-2xl border border-slate-100 bg-white p-6 shadow-lg shadow-slate-200/60">
         <h2 class="mb-5 text-lg font-black text-slate-900">Reports by Barangay</h2>
         <div class="grid min-h-65 grid-cols-5 items-end gap-5 border-b-2 border-l-2 border-slate-300 px-6 pb-2 pt-5">
-            <div class="grid items-end justify-items-center gap-2 text-center font-bold text-slate-500">
-                <span class="w-full rounded-t bg-blue-500" style="height: 190px;"></span>
-                <strong>Poblacion</strong>
-                <small class="font-black text-blue-500">12</small>
-            </div>
-            <div class="grid items-end justify-items-center gap-2 text-center font-bold text-slate-500">
-                <span class="w-full rounded-t bg-blue-500" style="height: 142.5px;"></span>
-                <strong>Balete</strong>
-                <small class="font-black text-blue-500">9</small>
-            </div>
-            <div class="grid items-end justify-items-center gap-2 text-center font-bold text-slate-500">
-                <span class="w-full rounded-t bg-blue-500" style="height: 110px;"></span>
-                <strong>Tambo</strong>
-                <small class="font-black text-blue-500">7</small>
-            </div>
-            <div class="grid items-end justify-items-center gap-2 text-center font-bold text-slate-500">
-                <span class="w-full rounded-t bg-blue-500" style="height: 95px;"></span>
-                <strong>Banaybanay</strong>
-                <small class="font-black text-blue-500">6</small>
-            </div>
-            <div class="grid items-end justify-items-center gap-2 text-center font-bold text-slate-500">
-                <span class="w-full rounded-t bg-blue-500" style="height: 80px;"></span>
-                <strong>Tibig</strong>
-                <small class="font-black text-blue-500">5</small>
-            </div>
+            @forelse ($dashboardStats['barangay_chart'] as $barangay)
+                <div class="grid items-end justify-items-center gap-2 text-center font-bold text-slate-500">
+                    <span class="w-full rounded-t bg-blue-500" style="height: {{ $barangay['height'] }}px;"></span>
+                    <strong class="max-w-full truncate">{{ $barangay['label'] }}</strong>
+                    <small class="font-black text-blue-500">{{ number_format($barangay['count']) }}</small>
+                </div>
+            @empty
+                <div class="col-span-5 flex min-h-52 items-center justify-center text-center font-bold text-slate-500">
+                    No barangay reports in this period
+                </div>
+            @endforelse
         </div>
     </section>
 
@@ -169,53 +233,43 @@
         </div>
         <div class="grid gap-3">
 
-            <div class="flex items-start justify-between gap-3.5 rounded-xl bg-slate-50 p-4">
-                <div>
-                    <strong class="mb-2 block text-slate-700">RQL-2026-0547</strong>
-                    <span class="block font-bold text-slate-500">Fire • Balete</span>
-                    <small class="block text-slate-400">2 mins ago</small>
-                </div>
-                <div class="grid justify-items-end gap-1.5">
-                    <span class="rounded-full bg-red-100 px-3 py-1 text-xs font-bold text-red-700">Active</span>
-                    <span class="rounded-full bg-red-100 px-3 py-1 text-xs font-bold text-red-700">High</span>
-                </div>
-            </div>
+            @php
+                $statusClasses = [
+                    'pending' => 'bg-amber-100 text-amber-700',
+                    'reviewing' => 'bg-blue-100 text-blue-700',
+                    'resolved' => 'bg-emerald-100 text-emerald-700',
+                    'dismissed' => 'bg-slate-200 text-slate-600',
+                ];
 
-            <div class="flex items-start justify-between gap-3.5 rounded-xl bg-slate-50 p-4">
-                <div>
-                    <strong class="mb-2 block text-slate-700">RQL-2026-0546</strong>
-                    <span class="block font-bold text-slate-500">Accident • Poblacion</span>
-                    <small class="block text-slate-400">15 mins ago</small>
-                </div>
-                <div class="grid justify-items-end gap-1.5">
-                    <span class="rounded-full bg-blue-100 px-3 py-1 text-xs font-bold text-blue-700">Responding</span>
-                    <span class="rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-700">Medium</span>
-                </div>
-            </div>
+                $priorityClasses = [
+                    'High' => 'bg-red-100 text-red-700',
+                    'Medium' => 'bg-amber-100 text-amber-700',
+                    'Low' => 'bg-slate-200 text-slate-600',
+                ];
+            @endphp
 
-            <div class="flex items-start justify-between gap-3.5 rounded-xl bg-slate-50 p-4">
-                <div>
-                    <strong class="mb-2 block text-slate-700">RQL-2026-0545</strong>
-                    <span class="block font-bold text-slate-500">Medical • Tambo</span>
-                    <small class="block text-slate-400">1 hour ago</small>
+            @forelse ($dashboardStats['recent_incidents'] as $incident)
+                @php
+                    $status = strtolower($incident->status ?? 'pending');
+                    $priority = $incident->priority ?? 'Medium';
+                    $location = $incident->assigned_barangay ?: $incident->barangay ?: 'Unspecified';
+                @endphp
+                <a href="{{ route('incidents.show', $incident) }}" class="flex items-start justify-between gap-3.5 rounded-xl bg-slate-50 p-4 transition hover:bg-slate-100">
+                    <div>
+                        <strong class="mb-2 block text-slate-700">{{ $incident->reference_number }}</strong>
+                        <span class="block font-bold text-slate-500">{{ $incident->category }} • {{ $location }}</span>
+                        <small class="block text-slate-400">{{ $incident->created_at->diffForHumans() }}</small>
+                    </div>
+                    <div class="grid justify-items-end gap-1.5">
+                        <span class="rounded-full px-3 py-1 text-xs font-bold {{ $statusClasses[$status] ?? 'bg-slate-200 text-slate-600' }}">{{ ucwords($status) }}</span>
+                        <span class="rounded-full px-3 py-1 text-xs font-bold {{ $priorityClasses[$priority] ?? 'bg-slate-200 text-slate-600' }}">{{ $priority }}</span>
+                    </div>
+                </a>
+            @empty
+                <div class="rounded-xl bg-slate-50 p-4 text-center font-bold text-slate-500">
+                    No incident reports yet
                 </div>
-                <div class="grid justify-items-end gap-1.5">
-                    <span class="rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-700">Resolved</span>
-                    <span class="rounded-full bg-red-100 px-3 py-1 text-xs font-bold text-red-700">High</span>
-                </div>
-            </div>
-
-            <div class="flex items-start justify-between gap-3.5 rounded-xl bg-slate-50 p-4">
-                <div>
-                    <strong class="mb-2 block text-slate-700">RQL-2026-0544</strong>
-                    <span class="block font-bold text-slate-500">Traffic • Banaybanay</span>
-                    <small class="block text-slate-400">2 hours ago</small>
-                </div>
-                <div class="grid justify-items-end gap-1.5">
-                    <span class="rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-700">Resolved</span>
-                    <span class="rounded-full bg-slate-200 px-3 py-1 text-xs font-bold text-slate-600">Low</span>
-                </div>
-            </div>
+            @endforelse
 
         </div>
     </section>
@@ -225,23 +279,13 @@
 <!-- Emergency type summary cards -->
 <div class="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-3">
 
-    <div class="min-h-37.5 rounded-2xl p-6 text-white shadow-lg" style="background: linear-gradient(135deg, #ef001e, #ff1744);">
-        <span class="block h-8 w-8 rounded-full border-4 border-white/90"></span>
-        <strong class="mt-5 block text-3xl">15</strong>
-        <p class="mt-1 font-bold">Fire Incidents</p>
-    </div>
-
-    <div class="min-h-37.5 rounded-2xl p-6 text-white shadow-lg" style="background: linear-gradient(135deg, #f5b400, #d98d00);">
-        <span class="block h-8 w-8 rounded-full border-4 border-white/90"></span>
-        <strong class="mt-5 block text-3xl">16</strong>
-        <p class="mt-1 font-bold">Traffic &amp; Accidents</p>
-    </div>
-
-    <div class="min-h-37.5 rounded-2xl p-6 text-white shadow-lg" style="background: linear-gradient(135deg, #ec4899, #e6007a);">
-        <span class="block h-8 w-8 rounded-full border-4 border-white/90"></span>
-        <strong class="mt-5 block text-3xl">8</strong>
-        <p class="mt-1 font-bold">Medical Emergencies</p>
-    </div>
+    @foreach ($dashboardStats['emergency_summary'] as $summary)
+        <div class="min-h-37.5 rounded-2xl p-6 text-white shadow-lg" style="background: {{ $summary['gradient'] }};">
+            <span class="block h-8 w-8 rounded-full border-4 border-white/90"></span>
+            <strong class="mt-5 block text-3xl">{{ number_format($summary['count']) }}</strong>
+            <p class="mt-1 font-bold">{{ $summary['label'] }}</p>
+        </div>
+    @endforeach
 
 </div>
 

@@ -10,6 +10,7 @@ class NlpClassifierService
 {
     private string $pythonPath;
     private string $scriptPath;
+    private float $fallbackThreshold;
 
     public function __construct()
     {
@@ -19,6 +20,7 @@ class NlpClassifierService
             is_file($defaultWindowsPython) ? $defaultWindowsPython : 'python'
         );
         $this->scriptPath = storage_path('app/ml/predict.py');
+        $this->fallbackThreshold = (float) env('NLP_GEMINI_FALLBACK_THRESHOLD', 0.60);
     }
 
     public function classify(string $text): array
@@ -33,7 +35,12 @@ class NlpClassifierService
                 'timeout_seconds' => 10,
             ]);
 
-            return ['category' => 'Other', 'confidence' => 0.0, 'error' => 'NLP timeout'];
+            return $this->fallbackClassify($text, [
+                'category' => 'Other',
+                'confidence' => 0.0,
+                'source' => 'ml_timeout',
+                'error' => 'NLP timeout',
+            ]);
         }
 
         $output = trim($process->getOutput());
@@ -46,7 +53,12 @@ class NlpClassifierService
                 ]);
             }
 
-            return ['category' => 'Other', 'confidence' => 0.0, 'error' => 'NLP unavailable'];
+            return $this->fallbackClassify($text, [
+                'category' => 'Other',
+                'confidence' => 0.0,
+                'source' => 'ml_unavailable',
+                'error' => 'NLP unavailable',
+            ]);
         }
 
         $result = json_decode($output, true);
@@ -56,22 +68,44 @@ class NlpClassifierService
                 'output' => trim($output),
             ]);
 
-            return ['category' => 'Other', 'confidence' => 0.0, 'error' => 'NLP unavailable'];
+            return $this->fallbackClassify($text, [
+                'category' => 'Other',
+                'confidence' => 0.0,
+                'source' => 'ml_invalid_output',
+                'error' => 'NLP unavailable',
+            ]);
         }
 
-        if (($result['confidence'] ?? 0) >= 0.55) {
+        $result['source'] = 'ml';
+        $result['ml_category'] = $result['category'] ?? null;
+        $result['ml_confidence'] = $result['confidence'] ?? 0;
+
+        if (($result['confidence'] ?? 0) >= $this->fallbackThreshold) {
             return $result;
+        }
+
+        return $this->fallbackClassify($text, $result);
+    }
+
+    private function fallbackClassify(string $text, array $mlResult): array
+    {
+        if ($geminiResult = app(GeminiIncidentClassifierService::class)->classify($text, $mlResult)) {
+            return array_merge($geminiResult, [
+                'ml_category' => $mlResult['category'] ?? null,
+                'ml_confidence' => $mlResult['confidence'] ?? 0,
+            ]);
         }
 
         if ($quickResult = $this->classifyWithKeywords($text)) {
             $quickResult['source'] = 'keyword_low_confidence_fallback';
-            $quickResult['model_category'] = $result['category'] ?? null;
-            $quickResult['model_confidence'] = $result['confidence'] ?? 0;
-
+            $quickResult['model_category'] = $mlResult['category'] ?? null;
+            $quickResult['model_confidence'] = $mlResult['confidence'] ?? 0;
+            $quickResult['ml_category'] = $mlResult['category'] ?? null;
+            $quickResult['ml_confidence'] = $mlResult['confidence'] ?? 0;
             return $quickResult;
         }
 
-        return $result;
+        return $mlResult;
     }
 
     private function classifyWithKeywords(string $text): ?array

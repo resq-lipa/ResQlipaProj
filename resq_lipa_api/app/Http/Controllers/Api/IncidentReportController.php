@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\AiTrainingSample;
 use App\Models\IncidentStatusLog;
 use App\Models\Notification;
 use App\Models\IncidentReport;
@@ -160,8 +161,25 @@ class IncidentReportController extends Controller
                 : null,
             'ai_category'       => $result['category'],
             'ai_confidence'     => $result['confidence'],
+            'ai_source'         => $result['source'] ?? 'ml',
+            'ai_reason'         => $result['reason'] ?? null,
+            'ml_category'       => $result['ml_category'] ?? $result['model_category'] ?? null,
+            'ml_confidence'     => $result['ml_confidence'] ?? $result['model_confidence'] ?? null,
             'is_flagged_false'  => $isFalseReport,
         ]);
+
+        if (($result['source'] ?? null) === 'gemini_fallback') {
+            AiTrainingSample::create([
+                'incident_report_id' => $report->id,
+                'report_text' => $validated['description'],
+                'ml_category' => $result['ml_category'] ?? $result['model_category'] ?? null,
+                'ml_confidence' => $result['ml_confidence'] ?? $result['model_confidence'] ?? null,
+                'ai_category' => $result['category'],
+                'ai_confidence' => $result['confidence'] ?? null,
+                'ai_reason' => $result['reason'] ?? null,
+                'status' => 'pending_review',
+            ]);
+        }
 
         if ($isHighConfidenceFalseReport) {
             IncidentStatusLog::create([

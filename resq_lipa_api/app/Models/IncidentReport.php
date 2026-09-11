@@ -18,6 +18,7 @@ class IncidentReport extends Model
         'status', 'status_updated_at', 'status_updated_by',
         'resolution_note', 'dismissal_reason',
         'ai_category', 'ai_confidence', 'is_flagged_false',
+        'ai_source', 'ai_reason', 'ml_category', 'ml_confidence',
     ];
 
     protected $casts = [
@@ -26,6 +27,7 @@ class IncidentReport extends Model
         'longitude'        => 'float',
         'status_updated_at'=> 'datetime',
         'ai_confidence'    => 'float',
+        'ml_confidence'    => 'float',
         'is_flagged_false' => 'boolean',
     ];
 
@@ -78,5 +80,10 @@ class IncidentReport extends Model
     public function statusLogs(): \Illuminate\Database\Eloquent\Relations\HasMany
     {
         return $this->hasMany(IncidentStatusLog::class);
+    }
+
+    public function aiTrainingSamples(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(AiTrainingSample::class);
     }
 }

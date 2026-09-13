@@ -7,8 +7,10 @@ use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use App\Http\Controllers\UserController;
+use App\Models\AiTrainingSample;
 use App\Models\IncidentReport;
 use App\Models\User;
+use App\Services\DashboardReportExportService;
 
 /*
 |--------------------------------------------------------------------------
@@ -366,6 +368,26 @@ Route::middleware('auth.session')->group(function () {
         return view('modules.dashboard', compact('dashboardStats', 'filterOptions', 'selectedFilters'));
     });
 
+    Route::get('/dashboard/export/pdf', function (Request $request, DashboardReportExportService $exporter) {
+        $data = $exporter->build($request);
+        $filename = 'resq-lipa-reports-' . now()->format('Ymd-His') . '.pdf';
+
+        return response($exporter->pdf($data), 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'attachment; filename="' . $filename . '"',
+        ]);
+    })->name('dashboard.export.pdf');
+
+    Route::get('/dashboard/export/excel', function (Request $request, DashboardReportExportService $exporter) {
+        $data = $exporter->build($request);
+        $filename = 'resq-lipa-reports-' . now()->format('Ymd-His') . '.xls';
+
+        return response($exporter->excel($data), 200, [
+            'Content-Type' => 'application/vnd.ms-excel; charset=UTF-8',
+            'Content-Disposition' => 'attachment; filename="' . $filename . '"',
+        ]);
+    })->name('dashboard.export.excel');
+
     Route::get('/incidents', function () {
         $incidents = IncidentReport::orderByDesc('created_at')->get();
 
@@ -436,7 +458,93 @@ Route::middleware(['auth.session', 'admin.only'])->group(function () {
         ->name('verification.reject');
 
     Route::get('/analytics', function () {
-        return view('modules.analytics');
+        $metricsPath = base_path('ml/metrics.json');
+        $trainingPath = base_path('ml/training_data.csv');
+        $modelPath = base_path('ml/model.pkl');
+        $threshold = (float) env('NLP_GEMINI_FALLBACK_THRESHOLD', 0.60);
+
+        $metrics = [];
+        if (is_file($metricsPath)) {
+            $decodedMetrics = json_decode((string) file_get_contents($metricsPath), true);
+            $metrics = is_array($decodedMetrics) ? $decodedMetrics : [];
+        }
+
+        $report = $metrics['classification_report'] ?? [];
+        $weightedAverage = $report['weighted avg'] ?? [];
+        $macroAverage = $report['macro avg'] ?? [];
+        $labels = $metrics['labels'] ?? collect($report)
+            ->keys()
+            ->reject(fn ($label) => in_array($label, ['accuracy', 'macro avg', 'weighted avg'], true))
+            ->values()
+            ->all();
+
+        $datasetRows = null;
+        if (is_file($trainingPath) && ($handle = fopen($trainingPath, 'rb')) !== false) {
+            $datasetRows = 0;
+            $isHeader = true;
+
+            while (($row = fgetcsv($handle)) !== false) {
+                if ($isHeader) {
+                    $isHeader = false;
+                    continue;
+                }
+
+                if (($row[0] ?? '') !== '' && ($row[1] ?? '') !== '') {
+                    $datasetRows++;
+                }
+            }
+
+            fclose($handle);
+        }
+
+        $aiSamples = [
+            'pending_review' => 0,
+            'approved' => 0,
+            'rejected' => 0,
+            'exported' => 0,
+        ];
+
+        if (Schema::hasTable('ai_training_samples')) {
+            $aiSamples['pending_review'] = AiTrainingSample::where('status', 'pending_review')->count();
+            $aiSamples['approved'] = AiTrainingSample::where('status', 'approved')->count();
+            $aiSamples['rejected'] = AiTrainingSample::where('status', 'rejected')->count();
+            $aiSamples['exported'] = AiTrainingSample::whereNotNull('exported_at')->count();
+        }
+
+        $fallbackUsed = Schema::hasColumn('incident_reports', 'ai_source')
+            ? IncidentReport::where('ai_source', 'gemini_fallback')->count()
+            : 0;
+
+        $lowConfidence = Schema::hasColumn('incident_reports', 'ml_confidence')
+            ? IncidentReport::whereNotNull('ml_confidence')->where('ml_confidence', '<', $threshold)->count()
+            : 0;
+
+        $classifiedReports = Schema::hasColumn('incident_reports', 'category')
+            ? IncidentReport::whereNotNull('category')->count()
+            : IncidentReport::count();
+
+        return view('modules.analytics', [
+            'mlStats' => [
+                'available' => ! empty($metrics),
+                'accuracy' => $report['accuracy'] ?? null,
+                'precision' => $weightedAverage['precision'] ?? $macroAverage['precision'] ?? null,
+                'recall' => $weightedAverage['recall'] ?? $macroAverage['recall'] ?? null,
+                'f1' => $weightedAverage['f1-score'] ?? $macroAverage['f1-score'] ?? null,
+                'macro' => $macroAverage,
+                'weighted' => $weightedAverage,
+                'labels' => $labels,
+                'classificationReport' => $report,
+                'confusionMatrix' => $metrics['confusion_matrix'] ?? [],
+                'datasetRows' => $datasetRows,
+                'metricsUpdatedAt' => is_file($metricsPath) ? date('M d, Y h:i A', filemtime($metricsPath)) : null,
+                'modelUpdatedAt' => is_file($modelPath) ? date('M d, Y h:i A', filemtime($modelPath)) : null,
+                'fallbackThreshold' => $threshold,
+                'fallbackUsed' => $fallbackUsed,
+                'lowConfidence' => $lowConfidence,
+                'classifiedReports' => $classifiedReports,
+                'aiSamples' => $aiSamples,
+            ],
+        ]);
     });
 
 });

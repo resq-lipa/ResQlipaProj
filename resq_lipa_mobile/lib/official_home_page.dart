@@ -195,6 +195,8 @@ class _OfficialHomePageState extends State<OfficialHomePage> {
         builder: (_) => LiveMapPage(
           barangay: widget.currentUserBarangay,
           incidents: _allIncidents,
+          currentUserId: widget.currentUserId,
+          onStatusUpdated: _fetchIncidents,
         ),
       ),
     );

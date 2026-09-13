@@ -7,6 +7,7 @@
 .phpunit.result.cache
 /.codex
 /.cursor/
+/.venv
 /.idea
 /.nova
 /.phpunit.cache
@@ -20,10 +21,10 @@
 /public/storage
 /storage/*.key
 /storage/pail
+/venv
 /vendor
 _ide_helper.php
 Homestead.json
 Homestead.yaml
 Thumbs.db
 /lib/config.dart
-

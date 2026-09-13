@@ -1,5 +1,9 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../services/incident_report_service.dart';
@@ -150,6 +154,7 @@ class _ReportDetailPageState extends State<ReportDetailPage> {
           locationText: _locationText,
           latitude: lat,
           longitude: lng,
+          enableRouting: widget.canUpdateStatus,
         ),
       ),
     );
@@ -365,10 +370,22 @@ class _ReportDetailPageState extends State<ReportDetailPage> {
       return;
     }
 
-    final uri = Uri.https('www.google.com', '/maps/search/', {
-      'api': '1',
-      'query': '$lat,$lng',
-    });
+    final queryParameters = widget.canUpdateStatus
+        ? {
+            'api': '1',
+            'destination': '$lat,$lng',
+            'travelmode': 'driving',
+          }
+        : {
+            'api': '1',
+            'query': '$lat,$lng',
+          };
+
+    final uri = Uri.https(
+      'www.google.com',
+      widget.canUpdateStatus ? '/maps/dir/' : '/maps/search/',
+      queryParameters,
+    );
 
     final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
     if (!opened && context.mounted) {
@@ -715,7 +732,10 @@ class _ReportDetailPageState extends State<ReportDetailPage> {
               child: ElevatedButton.icon(
                 onPressed: () => _openExternalMaps(context),
                 icon: const Icon(Icons.open_in_new, size: 18),
-                label: const Text('Open in Maps', style: TextStyle(fontWeight: FontWeight.bold)),
+                label: Text(
+                  widget.canUpdateStatus ? 'Open Directions' : 'Open in Maps',
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFF1976D2),
                   foregroundColor: Colors.white,
@@ -729,8 +749,11 @@ class _ReportDetailPageState extends State<ReportDetailPage> {
               height: 42,
               child: OutlinedButton.icon(
                 onPressed: () => _openMap(context),
-                icon: const Icon(Icons.map_outlined, size: 18),
-                label: const Text('View Full Map', style: TextStyle(fontWeight: FontWeight.bold)),
+                icon: Icon(widget.canUpdateStatus ? Icons.route_outlined : Icons.map_outlined, size: 18),
+                label: Text(
+                  widget.canUpdateStatus ? 'View Route & ETA' : 'View Full Map',
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
                 style: OutlinedButton.styleFrom(
                   foregroundColor: const Color(0xFF1976D2),
                   side: const BorderSide(color: Color(0xFF1976D2)),
@@ -846,11 +869,12 @@ class _ReportDetailPageState extends State<ReportDetailPage> {
   }
 }
 
-class ReportLocationMapPage extends StatelessWidget {
+class ReportLocationMapPage extends StatefulWidget {
   final String title;
   final String locationText;
   final double latitude;
   final double longitude;
+  final bool enableRouting;
 
   const ReportLocationMapPage({
     super.key,
@@ -858,24 +882,219 @@ class ReportLocationMapPage extends StatelessWidget {
     required this.locationText,
     required this.latitude,
     required this.longitude,
+    this.enableRouting = false,
   });
 
   @override
+  State<ReportLocationMapPage> createState() => _ReportLocationMapPageState();
+}
+
+class _ReportLocationMapPageState extends State<ReportLocationMapPage> {
+  final MapController _mapController = MapController();
+  final Distance _distance = const Distance();
+  LatLng? _officialPoint;
+  List<LatLng> _routePoints = [];
+  double? _routeDistanceMeters;
+  double? _routeDurationSeconds;
+  bool _isLoadingRoute = false;
+  String? _routeError;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.enableRouting) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _loadRoute());
+    }
+  }
+
+  bool _isInsideLipa(LatLng point) =>
+      point.latitude >= _lipaSouthLat &&
+      point.latitude <= _lipaNorthLat &&
+      point.longitude >= _lipaWestLng &&
+      point.longitude <= _lipaEastLng;
+
+  Future<Position?> _getCurrentPosition() async {
+    final serviceEnabled = await Geolocator.isLocationServiceEnabled();
+    if (!serviceEnabled) {
+      _showRouteError('Turn on location services to calculate route and ETA.');
+      return null;
+    }
+
+    var permission = await Geolocator.checkPermission();
+    if (permission == LocationPermission.denied) {
+      permission = await Geolocator.requestPermission();
+    }
+
+    if (permission == LocationPermission.denied) {
+      _showRouteError('Allow location access to calculate route and ETA.');
+      return null;
+    }
+
+    if (permission == LocationPermission.deniedForever) {
+      _showRouteError('Location permission is blocked. Enable it in phone settings.');
+      return null;
+    }
+
+    return Geolocator.getCurrentPosition(
+      desiredAccuracy: LocationAccuracy.high,
+      timeLimit: const Duration(seconds: 15),
+    );
+  }
+
+  Future<void> _loadRoute() async {
+    if (_isLoadingRoute) return;
+
+    setState(() {
+      _isLoadingRoute = true;
+      _routeError = null;
+    });
+
+    try {
+      final position = await _getCurrentPosition();
+      if (position == null) return;
+
+      final officialPoint = LatLng(position.latitude, position.longitude);
+      final reportPoint = LatLng(widget.latitude, widget.longitude);
+
+      if (!_isInsideLipa(officialPoint)) {
+        _useFallbackEta(
+          officialPoint,
+          reportPoint,
+          'Your current location is outside the Lipa City map limit.',
+        );
+        return;
+      }
+
+      if (mounted) {
+        setState(() => _officialPoint = officialPoint);
+      }
+
+      final uri = Uri.https(
+        'router.project-osrm.org',
+        '/route/v1/driving/${officialPoint.longitude},${officialPoint.latitude};${reportPoint.longitude},${reportPoint.latitude}',
+        {
+          'overview': 'full',
+          'geometries': 'geojson',
+          'steps': 'false',
+        },
+      );
+
+      final response = await http.get(uri).timeout(const Duration(seconds: 15));
+      final decoded = jsonDecode(response.body);
+
+      if (response.statusCode == 200 &&
+          decoded is Map<String, dynamic> &&
+          decoded['routes'] is List &&
+          (decoded['routes'] as List).isNotEmpty) {
+        final route = (decoded['routes'] as List).first as Map<String, dynamic>;
+        final geometry = route['geometry'] as Map<String, dynamic>?;
+        final coordinates = geometry?['coordinates'] as List?;
+        final routePoints = coordinates
+                ?.map((item) {
+                  if (item is! List || item.length < 2) return null;
+                  final lng = double.tryParse(item[0].toString());
+                  final lat = double.tryParse(item[1].toString());
+                  if (lat == null || lng == null) return null;
+                  return LatLng(lat, lng);
+                })
+                .whereType<LatLng>()
+                .toList() ??
+            [];
+
+        if (routePoints.length >= 2) {
+          setState(() {
+            _officialPoint = officialPoint;
+            _routePoints = routePoints;
+            _routeDistanceMeters = double.tryParse(route['distance']?.toString() ?? '');
+            _routeDurationSeconds = double.tryParse(route['duration']?.toString() ?? '');
+            _routeError = null;
+          });
+          return;
+        }
+      }
+
+      _useFallbackEta(officialPoint, reportPoint, 'Road route is unavailable. Showing estimated ETA.');
+    } catch (_) {
+      final current = _officialPoint;
+      final reportPoint = LatLng(widget.latitude, widget.longitude);
+      if (current != null) {
+        _useFallbackEta(current, reportPoint, 'Route service is unavailable. Showing estimated ETA.');
+      } else {
+        _showRouteError('Unable to calculate route right now.');
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isLoadingRoute = false);
+      }
+    }
+  }
+
+  void _useFallbackEta(LatLng officialPoint, LatLng reportPoint, String message) {
+    final straightDistance = _distance.as(LengthUnit.Meter, officialPoint, reportPoint);
+    const assumedMetersPerSecond = 25 / 3.6;
+
+    if (!mounted) return;
+    setState(() {
+      _officialPoint = officialPoint;
+      _routePoints = [officialPoint, reportPoint];
+      _routeDistanceMeters = straightDistance;
+      _routeDurationSeconds = straightDistance / assumedMetersPerSecond;
+      _routeError = message;
+    });
+  }
+
+  void _showRouteError(String message) {
+    if (!mounted) return;
+    setState(() => _routeError = message);
+  }
+
+  String _formatDistance(double? meters) {
+    if (meters == null) return 'N/A';
+    if (meters < 1000) return '${meters.round()} m';
+    return '${(meters / 1000).toStringAsFixed(1)} km';
+  }
+
+  String _formatDuration(double? seconds) {
+    if (seconds == null) return 'N/A';
+    final minutes = (seconds / 60).round();
+    if (minutes < 60) return '$minutes min';
+    final hours = minutes ~/ 60;
+    final remainder = minutes % 60;
+    return remainder == 0 ? '$hours hr' : '$hours hr $remainder min';
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final point = LatLng(latitude, longitude);
+    final point = LatLng(widget.latitude, widget.longitude);
+    final hasRoute = _routePoints.length >= 2;
 
     return Scaffold(
       appBar: AppBar(
         backgroundColor: const Color(0xFFB71C1C),
         foregroundColor: Colors.white,
-        title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+        title: Text(widget.title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+        actions: [
+          if (widget.enableRouting)
+            IconButton(
+              tooltip: 'Refresh route',
+              onPressed: _isLoadingRoute ? null : _loadRoute,
+              icon: _isLoadingRoute
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                    )
+                  : const Icon(Icons.my_location),
+            ),
+        ],
       ),
       body: Stack(
         children: [
           FlutterMap(
+            mapController: _mapController,
             options: MapOptions(
               initialCenter: point,
-              initialZoom: 17,
+              initialZoom: widget.enableRouting ? 14 : 17,
               minZoom: 12,
               maxZoom: 18,
               cameraConstraint: CameraConstraint.contain(bounds: _lipaBounds),
@@ -885,8 +1104,35 @@ class ReportLocationMapPage extends StatelessWidget {
                 urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
                 userAgentPackageName: 'com.example.resq_lipa_mobile',
               ),
+              if (hasRoute)
+                PolylineLayer(
+                  polylines: [
+                    Polyline(
+                      points: _routePoints,
+                      color: const Color(0xFF1976D2),
+                      strokeWidth: 5,
+                    ),
+                  ],
+                ),
               MarkerLayer(
                 markers: [
+                  if (_officialPoint != null)
+                    Marker(
+                      point: _officialPoint!,
+                      width: 46,
+                      height: 46,
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF1976D2),
+                          shape: BoxShape.circle,
+                          border: Border.all(color: Colors.white, width: 3),
+                          boxShadow: [
+                            BoxShadow(color: Colors.black.withOpacity(0.20), blurRadius: 8),
+                          ],
+                        ),
+                        child: const Icon(Icons.person_pin_circle, color: Colors.white, size: 26),
+                      ),
+                    ),
                   Marker(
                     point: point,
                     width: 52,
@@ -920,11 +1166,56 @@ class ReportLocationMapPage extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(locationText,
+                        Text(widget.locationText,
                             style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Color(0xFF1A2B4A))),
                         const SizedBox(height: 3),
-                        Text('${latitude.toStringAsFixed(5)}, ${longitude.toStringAsFixed(5)}',
+                        Text('${widget.latitude.toStringAsFixed(5)}, ${widget.longitude.toStringAsFixed(5)}',
                             style: const TextStyle(fontSize: 11, color: Colors.grey)),
+                        if (widget.enableRouting) ...[
+                          const SizedBox(height: 10),
+                          Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.all(10),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFEFF6FF),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    const Icon(Icons.route_outlined, size: 18, color: Color(0xFF1976D2)),
+                                    const SizedBox(width: 6),
+                                    Expanded(
+                                      child: Text(
+                                        _isLoadingRoute
+                                            ? 'Calculating route...'
+                                            : 'ETA ${_formatDuration(_routeDurationSeconds)} • ${_formatDistance(_routeDistanceMeters)}',
+                                        style: const TextStyle(
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w900,
+                                          color: Color(0xFF1A2B4A),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                if (_routeError != null) ...[
+                                  const SizedBox(height: 5),
+                                  Text(
+                                    _routeError!,
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w600,
+                                      color: Color(0xFF64748B),
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                        ],
                       ],
                     ),
                   ),

@@ -29,11 +29,15 @@ bool _isInsideLipa(LatLng pos) =>
 class LiveMapPage extends StatefulWidget {
   final String barangay;
   final List<Map<String, dynamic>> incidents;
+  final int? currentUserId;
+  final VoidCallback? onStatusUpdated;
 
   const LiveMapPage({
     super.key,
     required this.barangay,
     required this.incidents,
+    this.currentUserId,
+    this.onStatusUpdated,
   });
 
   @override
@@ -105,7 +109,13 @@ class _LiveMapPageState extends State<LiveMapPage> {
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => ReportDetailPage(report: report, showMapAction: true),
+        builder: (_) => ReportDetailPage(
+          report: report,
+          showMapAction: true,
+          canUpdateStatus: true,
+          currentUserId: widget.currentUserId,
+          onStatusUpdated: widget.onStatusUpdated,
+        ),
       ),
     );
   }

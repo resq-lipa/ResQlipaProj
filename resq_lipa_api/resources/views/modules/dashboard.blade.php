@@ -18,7 +18,7 @@
     </div>
 @endif
 
-<form method="GET" action="/dashboard" class="mb-6 rounded-2xl border border-slate-100 bg-white p-5 shadow-lg shadow-slate-200/60">
+<form method="GET" action="/dashboard" class="mb-3 rounded-2xl border border-slate-100 bg-white p-5 shadow-lg shadow-slate-200/60">
     <div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-6">
         <label class="grid gap-1.5 text-sm font-extrabold text-slate-600">
             From
@@ -83,6 +83,23 @@
         </div>
     </div>
 </form>
+
+<div class="mb-6 flex flex-wrap justify-end gap-2">
+    <a
+        href="{{ route('dashboard.export.pdf', request()->query()) }}"
+        class="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-rose-600 px-4 text-sm font-black text-white shadow-sm transition hover:bg-rose-700"
+    >
+        <i data-feather="file-text" class="h-4 w-4"></i>
+        Export PDF
+    </a>
+    <a
+        href="{{ route('dashboard.export.excel', request()->query()) }}"
+        class="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 text-sm font-black text-white shadow-sm transition hover:bg-emerald-700"
+    >
+        <i data-feather="download" class="h-4 w-4"></i>
+        Export Excel
+    </a>
+</div>
 
 <!-- Stat cards -->
 <div class="mb-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">

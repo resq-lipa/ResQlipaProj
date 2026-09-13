@@ -15,6 +15,11 @@ use Illuminate\Http\Request;
 
 class IncidentReportController extends Controller
 {
+    private const LIPA_NORTH_LAT = 14.0200;
+    private const LIPA_SOUTH_LAT = 13.8750;
+    private const LIPA_WEST_LNG = 121.0950;
+    private const LIPA_EAST_LNG = 121.2450;
+
     public function index(Request $request)
     {
         $query = IncidentReport::query()->latest();
@@ -101,6 +106,27 @@ class IncidentReportController extends Controller
             'photos.*.max'   => 'Each photo must not exceed 10MB.',
         ]);
 
+        $lat = isset($validated['latitude']) ? (float) $validated['latitude'] : null;
+        $lng = isset($validated['longitude']) ? (float) $validated['longitude'] : null;
+
+        if ($lat === null || $lng === null) {
+            return response()->json([
+                'message' => 'Please select a valid location within Lipa City.',
+                'errors' => [
+                    'location' => ['A report location with coordinates is required.'],
+                ],
+            ], 422);
+        }
+
+        if (! $this->isInsideLipaCity($lat, $lng)) {
+            return response()->json([
+                'message' => 'Reports can only be submitted for locations within Lipa City, Batangas.',
+                'errors' => [
+                    'location' => ['The selected location is outside Lipa City.'],
+                ],
+            ], 422);
+        }
+
         $nlp    = new NlpClassifierService();
         $result = $nlp->classify($request->description);
 
@@ -126,8 +152,6 @@ class IncidentReportController extends Controller
 
         $routing = new BarangayRoutingService();
 
-        $lat = isset($validated['latitude']) ? (float) $validated['latitude'] : null;
-        $lng = isset($validated['longitude']) ? (float) $validated['longitude'] : null;
         $reportBarangay = $routing->resolveReportBarangay(
             $validated['barangay'] ?? null,
             $validated['manual_location'] ?? null,
@@ -296,6 +320,14 @@ class IncidentReportController extends Controller
             'message' => 'Report status updated successfully.',
             'data' => $report->fresh(),
         ]);
+    }
+
+    private function isInsideLipaCity(float $lat, float $lng): bool
+    {
+        return $lat >= self::LIPA_SOUTH_LAT
+            && $lat <= self::LIPA_NORTH_LAT
+            && $lng >= self::LIPA_WEST_LNG
+            && $lng <= self::LIPA_EAST_LNG;
     }
 
 }

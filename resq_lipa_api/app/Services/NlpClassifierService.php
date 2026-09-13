@@ -14,13 +14,33 @@ class NlpClassifierService
 
     public function __construct()
     {
-        $defaultWindowsPython = 'C:\\Users\\Vanjo\\AppData\\Local\\Programs\\Python\\Python312\\python.exe';
-        $this->pythonPath = env(
-            'NLP_PYTHON_PATH',
-            is_file($defaultWindowsPython) ? $defaultWindowsPython : 'python'
-        );
+        $this->pythonPath = $this->resolvePythonPath();
         $this->scriptPath = storage_path('app/ml/predict.py');
         $this->fallbackThreshold = (float) env('NLP_GEMINI_FALLBACK_THRESHOLD', 0.60);
+    }
+
+    private function resolvePythonPath(): string
+    {
+        $configuredPath = trim((string) env('NLP_PYTHON_PATH', ''));
+
+        if ($configuredPath !== '') {
+            return $configuredPath;
+        }
+
+        $candidates = [
+            base_path('.venv/Scripts/python.exe'),
+            base_path('venv/Scripts/python.exe'),
+            base_path('.venv/bin/python'),
+            base_path('venv/bin/python'),
+        ];
+
+        foreach ($candidates as $candidate) {
+            if (is_file($candidate)) {
+                return $candidate;
+            }
+        }
+
+        return PHP_OS_FAMILY === 'Windows' ? 'python' : 'python3';
     }
 
     public function classify(string $text): array

@@ -142,6 +142,17 @@ class _ReportIncidentPageState extends State<ReportIncidentPage> {
   }
 
    Future<void> _prefillGpsFromPassedCoordinates(double lat, double lng) async {
+    final point = LatLng(lat, lng);
+    if (!_isInsideLipa(point)) {
+      setState(() {
+        _gpsLatitude = null;
+        _gpsLongitude = null;
+        _gpsPlaceName = null;
+        _gpsStatusText = 'Current location is outside Lipa City.';
+      });
+      return;
+    }
+
     setState(() {
       _gpsLatitude   = lat;
       _gpsLongitude  = lng;
@@ -221,6 +232,18 @@ class _ReportIncidentPageState extends State<ReportIncidentPage> {
     final position = await Geolocator.getCurrentPosition(
       desiredAccuracy: LocationAccuracy.high,
     );
+
+    final point = LatLng(position.latitude, position.longitude);
+    if (!_isInsideLipa(point)) {
+      setState(() {
+        _gpsLatitude = null;
+        _gpsLongitude = null;
+        _gpsPlaceName = null;
+        _gpsStatusText = 'Current location is outside Lipa City.';
+      });
+      _showSnackBar('Reports can only be submitted for locations within Lipa City.');
+      return;
+    }
 
     // Set coordinates first so the green panel shows
     setState(() {
@@ -417,8 +440,17 @@ class _ReportIncidentPageState extends State<ReportIncidentPage> {
     _showSnackBar('Please fetch your GPS location first.');
     return;
   }
-  if (_locationMode == 'Manual' && _manualLocationController.text.trim().isEmpty) {
+  if (_locationMode == 'GPS' &&
+      !_isInsideLipa(LatLng(_gpsLatitude!, _gpsLongitude!))) {
+    _showSnackBar('Reports can only be submitted for locations within Lipa City.');
+    return;
+  }
+  if (_locationMode == 'Manual' && (_pickedLatLng == null || _manualLocationController.text.trim().isEmpty)) {
     _showSnackBar('Please pick a location on the map.');
+    return;
+  }
+  if (_locationMode == 'Manual' && !_isInsideLipa(_pickedLatLng!)) {
+    _showSnackBar('Reports can only be submitted for locations within Lipa City.');
     return;
   }
   if (widget.currentUserId == null) {

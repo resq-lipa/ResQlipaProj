@@ -4,8 +4,22 @@ import 'package:latlong2/latlong.dart';
 import 'report_detail_page.dart';
 
 // Falls back to the Lipa City center when there are no located incidents yet.
+const double _lipaNorthLat = 14.0200;
+const double _lipaSouthLat = 13.8750;
+const double _lipaWestLng = 121.0950;
+const double _lipaEastLng = 121.2450;
 const double _lipaCenterLat = 13.9411;
 const double _lipaCenterLng = 121.1631;
+final LatLngBounds _lipaBounds = LatLngBounds(
+  const LatLng(_lipaSouthLat, _lipaWestLng),
+  const LatLng(_lipaNorthLat, _lipaEastLng),
+);
+
+bool _isInsideLipa(LatLng pos) =>
+    pos.latitude >= _lipaSouthLat &&
+    pos.latitude <= _lipaNorthLat &&
+    pos.longitude >= _lipaWestLng &&
+    pos.longitude <= _lipaEastLng;
 
 /// Shows every incident assigned to [barangay] as a pin on an OpenStreetMap
 /// view. [incidents] is expected to be the same shape OfficialHomePage
@@ -73,7 +87,9 @@ class _LiveMapPageState extends State<LiveMapPage> {
       final lat = double.tryParse(report['latitude']?.toString() ?? '');
       final lng = double.tryParse(report['longitude']?.toString() ?? '');
       if (lat == null || lng == null) continue;
-      result.add(_MappablePoint(incident: incident, report: report, point: LatLng(lat, lng)));
+      final point = LatLng(lat, lng);
+      if (!_isInsideLipa(point)) continue;
+      result.add(_MappablePoint(incident: incident, report: report, point: point));
     }
     return result;
   }
@@ -117,6 +133,9 @@ class _LiveMapPageState extends State<LiveMapPage> {
             options: MapOptions(
               initialCenter: center,
               initialZoom: points.length <= 1 ? 16 : 14,
+              minZoom: 12,
+              maxZoom: 18,
+              cameraConstraint: CameraConstraint.contain(bounds: _lipaBounds),
               onTap: (_, __) => setState(() => _selectedIncident = null),
             ),
             children: [

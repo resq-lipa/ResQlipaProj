@@ -12,22 +12,24 @@ import 'package:url_launcher/url_launcher.dart';
 import '../services/incident_report_service.dart';
 import 'system_policy_page.dart';
 
-// ── Lipa City bounding box ────────────────────────────────────────────────────
-// const double _lipaNorthLat =  13.9900;
-// const double _lipaSouthLat =  13.8900;
-// const double _lipaWestLng  = 121.1200;
-// const double _lipaEastLng  = 121.2100;
-// const LatLng  _lipaCenter  = LatLng(13.9411, 121.1631);
-
-// bool _isInsideLipa(LatLng pos) =>
-//     pos.latitude  >= _lipaSouthLat &&
-//     pos.latitude  <= _lipaNorthLat &&
-//     pos.longitude >= _lipaWestLng  &&
-//     pos.longitude <= _lipaEastLng;
-
-// Change LatLng to use latlong2 package
+// Lipa City map limits. The box is intentionally a little generous so edge
+// barangays remain selectable, but the map cannot wander outside Lipa City.
+const double _lipaNorthLat = 14.0200;
+const double _lipaSouthLat = 13.8750;
+const double _lipaWestLng = 121.0950;
+const double _lipaEastLng = 121.2450;
 const double _lipaCenterLat = 13.9411;
 const double _lipaCenterLng = 121.1631;
+final LatLngBounds _lipaBounds = LatLngBounds(
+  const LatLng(_lipaSouthLat, _lipaWestLng),
+  const LatLng(_lipaNorthLat, _lipaEastLng),
+);
+
+bool _isInsideLipa(LatLng pos) =>
+    pos.latitude >= _lipaSouthLat &&
+    pos.latitude <= _lipaNorthLat &&
+    pos.longitude >= _lipaWestLng &&
+    pos.longitude <= _lipaEastLng;
 
 class ReportIncidentPage extends StatefulWidget {
   final String? preSelectedCategory;
@@ -1320,7 +1322,9 @@ class _LipaCityMapPickerState extends State<_LipaCityMapPicker> {
   @override
   void initState() {
     super.initState();
-    _markerPos = widget.initialPosition;
+    _markerPos = widget.initialPosition != null && _isInsideLipa(widget.initialPosition!)
+        ? widget.initialPosition
+        : null;
   }
 
   @override
@@ -1330,6 +1334,13 @@ class _LipaCityMapPickerState extends State<_LipaCityMapPicker> {
   }
 
   Future<void> _onTap(TapPosition tapPosition, LatLng pos) async {
+    if (!_isInsideLipa(pos)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please choose a location within Lipa City only.')),
+      );
+      return;
+    }
+
     setState(() {
       _markerPos   = pos;
       _isResolving = true;
@@ -1379,8 +1390,10 @@ class _LipaCityMapPickerState extends State<_LipaCityMapPicker> {
       final locations = await locationFromAddress('$query, Lipa City, Batangas, Philippines');
       final results = <_SearchResult>[];
 
-      for (final loc in locations.take(5)) {
+      for (final loc in locations) {
         final latLng = LatLng(loc.latitude, loc.longitude);
+        if (!_isInsideLipa(latLng)) continue;
+
         String name = '${loc.latitude.toStringAsFixed(5)}, ${loc.longitude.toStringAsFixed(5)}';
         try {
           final placemarks = await placemarkFromCoordinates(loc.latitude, loc.longitude);
@@ -1396,14 +1409,17 @@ class _LipaCityMapPickerState extends State<_LipaCityMapPicker> {
           // Keep the raw coordinates as the name if reverse geocoding fails.
         }
         results.add(_SearchResult(latLng, name));
+        if (results.length >= 5) break;
       }
 
       if (!mounted) return;
       setState(() => _searchResults = results);
       if (results.isEmpty) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('No matching locations found.')),
+          const SnackBar(content: Text('No matching Lipa City locations found.')),
         );
+      } else if (results.length == 1) {
+        _selectSearchResult(results.first);
       }
     } catch (_) {
       if (!mounted) return;
@@ -1418,6 +1434,13 @@ class _LipaCityMapPickerState extends State<_LipaCityMapPicker> {
   // Places the pin at a chosen search result and re-centers the map —
   // the user can still tap elsewhere afterward or search again to re-pick.
   void _selectSearchResult(_SearchResult result) {
+    if (!_isInsideLipa(result.latLng)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please choose a location within Lipa City only.')),
+      );
+      return;
+    }
+
     setState(() {
       _markerPos = result.latLng;
       _placeName = result.placeName;
@@ -1465,9 +1488,13 @@ class _LipaCityMapPickerState extends State<_LipaCityMapPicker> {
           FlutterMap(
             mapController: _mapController,
             options: MapOptions(
-              initialCenter: widget.initialPosition ??
-                  const LatLng(_lipaCenterLat, _lipaCenterLng),
+              initialCenter: widget.initialPosition != null && _isInsideLipa(widget.initialPosition!)
+                  ? widget.initialPosition!
+                  : const LatLng(_lipaCenterLat, _lipaCenterLng),
               initialZoom: 14,
+              minZoom: 12,
+              maxZoom: 18,
+              cameraConstraint: CameraConstraint.contain(bounds: _lipaBounds),
               onTap: _onTap,
             ),
             children: [

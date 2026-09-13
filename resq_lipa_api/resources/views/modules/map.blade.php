@@ -184,8 +184,17 @@
     }
 
     document.addEventListener('DOMContentLoaded', function () {
+        const lipaBounds = L.latLngBounds(
+            [13.8750, 121.0950],
+            [14.0200, 121.2450]
+        );
+
         leafletMapInstance = L.map('leafletMap', {
-            zoomControl: false
+            zoomControl: false,
+            maxBounds: lipaBounds,
+            maxBoundsViscosity: 1.0,
+            minZoom: 12,
+            maxZoom: 18
         }).setView([13.9411, 121.1622], 13);
 
         L.control.zoom({
@@ -197,10 +206,16 @@
             attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
         }).addTo(leafletMapInstance);
 
-        if (mapIncidentsData.length > 0) {
+        leafletMapInstance.fitBounds(lipaBounds, { padding: [20, 20] });
+
+        const visibleIncidents = mapIncidentsData.filter(function (incident) {
+            return lipaBounds.contains([incident.lat, incident.lng]);
+        });
+
+        if (visibleIncidents.length > 0) {
             const bounds = [];
 
-            mapIncidentsData.forEach(function (incident) {
+            visibleIncidents.forEach(function (incident) {
                 const color = pinColorForCategory(incident.category);
 
                 const marker = L.circleMarker([incident.lat, incident.lng], {
@@ -223,6 +238,8 @@
 
             if (bounds.length > 1) {
                 leafletMapInstance.fitBounds(bounds, { padding: [30, 30] });
+            } else if (bounds.length === 1) {
+                leafletMapInstance.setView(bounds[0], 15);
             }
         }
 

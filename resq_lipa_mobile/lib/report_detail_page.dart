@@ -4,6 +4,15 @@ import 'package:latlong2/latlong.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../services/incident_report_service.dart';
 
+const double _lipaNorthLat = 14.0200;
+const double _lipaSouthLat = 13.8750;
+const double _lipaWestLng = 121.0950;
+const double _lipaEastLng = 121.2450;
+final LatLngBounds _lipaBounds = LatLngBounds(
+  const LatLng(_lipaSouthLat, _lipaWestLng),
+  const LatLng(_lipaNorthLat, _lipaEastLng),
+);
+
 class ReportDetailPage extends StatefulWidget {
   final Map<String, dynamic> report;
   final bool showMapAction;
@@ -658,6 +667,9 @@ class _ReportDetailPageState extends State<ReportDetailPage> {
                           options: MapOptions(
                             initialCenter: LatLng(lat, lng),
                             initialZoom: 16,
+                            minZoom: 12,
+                            maxZoom: 18,
+                            cameraConstraint: CameraConstraint.contain(bounds: _lipaBounds),
                           ),
                           children: [
                             TileLayer(
@@ -864,6 +876,9 @@ class ReportLocationMapPage extends StatelessWidget {
             options: MapOptions(
               initialCenter: point,
               initialZoom: 17,
+              minZoom: 12,
+              maxZoom: 18,
+              cameraConstraint: CameraConstraint.contain(bounds: _lipaBounds),
             ),
             children: [
               TileLayer(

@@ -24,6 +24,8 @@ Route::post('/register/resend-otp', [UserController::class, 'apiResendOtp']);
 Route::post('/profile/password/send-otp',   [UserController::class, 'apiSendPasswordChangeOtp']);
 Route::post('/profile/password/verify-otp', [UserController::class, 'apiVerifyPasswordChangeOtp']);
 Route::post('/profile/photo', [UserController::class, 'apiUpdateProfilePhoto']);
+Route::post('/profile/delete/send-otp', [UserController::class, 'apiSendDeleteAccountOtp']);
+Route::post('/profile/delete',          [UserController::class, 'apiDeleteAccount']);
 Route::post('/device-tokens', [DeviceTokenController::class, 'store']);
 
 Route::get('/notifications', [NotificationController::class, 'index']);

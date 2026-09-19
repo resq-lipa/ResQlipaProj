@@ -596,7 +596,7 @@ class _RegisterPageState extends State<RegisterPage> {
                       ]),
                       const SizedBox(height: 8),
                       const Text(
-                        'Photos are required for account verification.',
+                        'Your ID and selfie are kept on file with your account. They help officials look into false or prank reports. Your account is ready as soon as you confirm your email.',
                         style: TextStyle(fontSize: 11, color: Color(0xFF5B8DB8)),
                       ),
                       const SizedBox(height: 16),

@@ -2,8 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Mail\AccountApprovedMail;
-use App\Mail\AccountRejectedMail;
 use App\Mail\OtpMail;
 use App\Models\User;
 use Illuminate\Http\Request;
@@ -320,10 +318,6 @@ class UserController extends Controller
             'account_status' => 'required|in:active,inactive,suspended',
         ]);
 
-        if ($user->account_status === 'pending') {
-            return back()->with('error', 'Pending accounts must be approved or rejected in the Verification module first.');
-        }
-
         if ($user->id === Session::get('user_id') && $request->account_status !== 'active') {
             return back()->with('error', 'You cannot deactivate your own account while logged in.');
         }
@@ -339,43 +333,8 @@ class UserController extends Controller
             return redirect('/users')->with('error', 'You cannot delete your own account.');
         }
 
-        if ($user->role === 'resident' && $user->account_status !== 'rejected') {
-            return redirect('/users')->with('error', 'Only rejected resident accounts can be deleted.');
-        }
-
-        $user->delete();
+        $user->deleteAccount();
         return redirect('/users')->with('success', 'User deleted.');
-    }
-
-    public function verificationIndex(Request $request)
-    {
-        $showVerified = $request->boolean('show_verified');
-
-        $baseQuery = User::where('role', 'resident');
-
-        // Stats always reflect the full resident pool, regardless of toggle state
-        $stats = [
-            'pending'  => (clone $baseQuery)->where('account_status', 'pending')->count(),
-            'approved' => (clone $baseQuery)->where('account_status', 'active')->count(),
-            'rejected' => (clone $baseQuery)->where('account_status', 'rejected')->count(),
-        ];
-
-        $query = clone $baseQuery;
-
-        if ($showVerified) {
-            $query->whereIn('account_status', ['pending', 'active', 'rejected']);
-        } else {
-            $query->where('account_status', 'pending');
-        }
-
-        $perPage = (int) $request->input('per_page', 10);
-        $perPage = in_array($perPage, [5, 10, 25, 50, 100], true) ? $perPage : 10;
-
-        $pendingResidents = $query->orderByDesc('created_at')
-            ->paginate($perPage)
-            ->appends($request->query());
-
-        return view('modules.verification', compact('pendingResidents', 'stats', 'showVerified'));
     }
 
     public function apiLogin(Request $request) //Mobile app login endpoint
@@ -667,7 +626,7 @@ class UserController extends Controller
                 'valid_id_type'       => $pending['valid_id_type'],
                 'password'            => $pending['password'], // already hashed
                 'role'                => 'resident',
-                'account_status'      => 'pending', // still awaits admin approval
+                'account_status'      => 'active', // residents can report right away; no admin approval step
                 'selfie_path'         => $pending['selfie_path'],
                 'valid_id_front_path' => $pending['valid_id_front_path'],
                 'valid_id_back_path'  => $pending['valid_id_back_path'],
@@ -679,7 +638,7 @@ class UserController extends Controller
         Cache::forget("pending_registration:{$token}");
 
         return response()->json([
-            'message' => 'Email verified. Your account is pending admin approval.',
+            'message' => 'Email verified. Your account is ready. You can now log in.',
         ]);
     }
 
@@ -719,113 +678,6 @@ class UserController extends Controller
         }
 
         return response()->json(['message' => 'OTP resent.']);
-    }
-
-    public function approveUser(User $user) //Admin endpoint to approve a pending user account
-    {
-        $user->update(['account_status' => 'active']);
-
-        try {
-
-            Mail::to($user->email)->send(new AccountApprovedMail($user->full_name));
-
-        } catch (Throwable $e) {
-
-            Log::error('Approval email failed.', [
-                'user_id' => $user->id,
-                'email' => $user->email,
-                'error' => $e->getMessage(),
-            ]);
-
-            return redirect('/users')->with(
-                'warning',
-                'User was approved, but the notification email could not be sent.'
-            );
-        }
-        return redirect('/users')->with('success', 'User approved and notified by email.');
-    }
-
-    public function approveResident(User $user) //Admin endpoint to approve a pending resident account
-    {
-        if ($user->account_status !== 'pending') {
-            return redirect('/verification')->with('success', 'Resident is no longer pending verification.');
-        }
-
-        $user->update([
-            'account_status' => 'active',
-            'original_username' => $user->original_username ?: $user->username,
-            'original_email' => $user->original_email ?: $user->email,
-        ]);
-
-        try {
-
-            Mail::to($user->email)->send(new AccountApprovedMail($user->full_name));
-
-        } catch (Throwable $e) {
-
-            Log::error('Resident approval email failed.', [
-                'user_id' => $user->id,
-                'email' => $user->email,
-                'error' => $e->getMessage(),
-            ]);
-
-            return redirect('/verification')->with(
-                'warning',
-                'Resident was approved, but the notification email could not be sent.'
-            );
-        }
-        return redirect('/verification')->with('success', 'Resident approved and notified by email.');
-    }
-
-    public function rejectResident(User $user) //Admin endpoint to reject a pending resident account
-    {
-        if ($user->account_status !== 'pending') {
-            return redirect('/verification')->with('success', 'Resident is no longer pending verification.');
-        }
-
-        $originalUsername = $user->original_username ?: $user->username;
-        $originalEmail = $user->original_email ?: $user->email;
-
-        DB::transaction(function () use ($user, $originalUsername, $originalEmail) {
-            User::where('id', '!=', $user->id)
-                ->where('role', 'resident')
-                ->where('account_status', 'rejected')
-                ->where('original_username', $originalUsername)
-                ->where('original_email', $originalEmail)
-                ->orderBy('created_at')
-                ->first()
-                ?->delete();
-
-            $user->update([
-                'account_status' => 'rejected',
-                'original_username' => $originalUsername,
-                'original_email' => $originalEmail,
-                'username' => 'rejected_' . $user->id . '_' . substr($originalUsername, 0, 220),
-                'email' => 'rejected.' . $user->id . '.' . now()->format('YmdHis') . '@resq-lipa.local',
-                'otp' => null,
-                'otp_expires_at' => null,
-            ]);
-        });
-
-        try {
-
-            Mail::to($originalEmail)->send(new AccountRejectedMail($user->full_name));
-
-        } catch (Throwable $e) {
-
-            Log::error('Resident rejection email failed.', [
-                'user_id' => $user->id,
-                'email' => $originalEmail,
-                'error' => $e->getMessage(),
-            ]);
-
-            return redirect('/verification')->with(
-                'warning',
-                'Resident was rejected, but the notification email could not be sent.'
-            );
-        }
-        return redirect('/verification')->with('success', 'Resident rejected and notified by email.'
-        );
     }
 
     private function normalizePhilippinePhone(string $input): ?string
@@ -904,5 +756,76 @@ class UserController extends Controller
         Cache::forget("password_change:{$request->user_id}");
 
         return response()->json(['message' => 'Password updated successfully.']);
+    }
+
+    // Residents can delete their own account from the mobile app. Two steps,
+    // like the password change: send a code to their email, then confirm with
+    // that code plus their current password. Officials are managed by the admin.
+    public function apiSendDeleteAccountOtp(Request $request)
+    {
+        $request->validate([
+            'user_id' => 'required|integer|exists:users,id',
+        ]);
+
+        $user = User::find($request->user_id);
+
+        if ($user->role !== 'resident') {
+            return response()->json(['message' => 'Only resident accounts can be deleted from the app. Contact the administrator.'], 403);
+        }
+
+        $otp             = str_pad(random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+        $expiresAtCarbon = now()->addMinutes(5);
+
+        Cache::put("account_delete:{$user->id}", [
+            'otp'            => $otp,
+            'otp_expires_at' => $expiresAtCarbon->toDateTimeString(),
+        ], $expiresAtCarbon);
+
+        try {
+            Mail::to($user->email)->send(new OtpMail($otp, $user->full_name));
+        } catch (Throwable $e) {
+            Cache::forget("account_delete:{$user->id}");
+            Log::error('Account deletion OTP email failed.', ['user_id' => $user->id, 'error' => $e->getMessage()]);
+
+            return response()->json(['message' => 'Unable to send the verification code. Please try again.'], 500);
+        }
+
+        return response()->json(['message' => 'Verification code sent.']);
+    }
+
+    public function apiDeleteAccount(Request $request)
+    {
+        $request->validate([
+            'user_id'  => 'required|integer|exists:users,id',
+            'otp'      => 'required|string|size:6',
+            'password' => 'required|string',
+        ]);
+
+        $user = User::find($request->user_id);
+
+        if ($user->role !== 'resident') {
+            return response()->json(['message' => 'Only resident accounts can be deleted from the app. Contact the administrator.'], 403);
+        }
+
+        if (! Hash::check($request->password, $user->password)) {
+            return response()->json(['message' => 'Incorrect password.'], 422);
+        }
+
+        $pending = Cache::get("account_delete:{$user->id}");
+
+        if (! $pending || now()->isAfter($pending['otp_expires_at'])) {
+            Cache::forget("account_delete:{$user->id}");
+
+            return response()->json(['message' => 'Verification code expired. Please request a new one.'], 422);
+        }
+
+        if ($pending['otp'] !== $request->otp) {
+            return response()->json(['message' => 'Invalid verification code.'], 422);
+        }
+
+        Cache::forget("account_delete:{$user->id}");
+        $user->deleteAccount();
+
+        return response()->json(['message' => 'Your account has been deleted.']);
     }
 }

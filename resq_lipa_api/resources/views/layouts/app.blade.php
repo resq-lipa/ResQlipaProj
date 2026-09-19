@@ -47,14 +47,6 @@
                 </a>
                 @endif
 
-                @if(session('user_role') === 'admin')
-                <a href="/verification" class="sidebar-link flex items-center gap-3 rounded-lg px-4 py-3 transition
-                    {{ request()->is('verification') ? 'bg-white text-[#6B0013] shadow-lg font-semibold' : 'hover:bg-white/10' }}">
-                    <i data-feather="check-circle"></i>
-                    <span class="sidebar-text">Verification</span>
-                </a>
-                @endif
-
                 <a href="/incidents" class="sidebar-link flex items-center gap-3 rounded-lg px-4 py-3 transition
                     {{ request()->is('incidents') ? 'bg-white text-[#6B0013] shadow-lg font-semibold' : 'hover:bg-white/10' }}">
                     <i data-feather="alert-triangle"></i>
@@ -118,7 +110,7 @@
         <!-- Page Content -->
         <main class="flex-1 overflow-y-auto px-8 pb-8"> <!-- No padding on top on purpose -->
 
-            @if(session('success') && !request()->is('users') && !request()->is('verification'))
+            @if(session('success') && !request()->is('users'))
             <div id="flash-success" class="mb-6 rounded-lg border border-green-200 bg-green-50 px-5 py-4 text-green-700 transition-all duration-500">
                 {{ session('success') }}
             </div>

@@ -430,13 +430,10 @@ Route::middleware(['auth.session', 'admin.only'])->group(function () {
     Route::delete('/users/{user}', [UserController::class, 'destroy']);
     Route::patch('/users/{user}/status', [UserController::class, 'updateStatus']);
 
-    Route::post('/users/{user}/approve', [UserController::class, 'approveUser'])
-        ->name('users.approve');
-
-    Route::get('/verification', [UserController::class, 'verificationIndex'])
-    ->name('verification.index');
-
-    Route::get('/verification/document/{user}/{type}', function (User $user, string $type) {
+    // ID images residents upload at registration. There is no approval step,
+    // but admins can still open them from the Users module (e.g. to look into
+    // an account behind false reports).
+    Route::get('/users/{user}/document/{type}', function (User $user, string $type) {
 
         $paths = [
             'selfie'   => $user->selfie_path,
@@ -449,13 +446,7 @@ Route::middleware(['auth.session', 'admin.only'])->group(function () {
 
         return response()->file(Storage::disk('public')->path($paths[$type]));
 
-    })->name('verification.document');
-
-    Route::post('/verification/{user}/approve', [UserController::class, 'approveResident'])
-        ->name('verification.approve');
-
-    Route::post('/verification/{user}/reject', [UserController::class, 'rejectResident'])
-        ->name('verification.reject');
+    })->name('users.document');
 
     Route::get('/analytics', function () {
         $metricsPath = base_path('ml/metrics.json');

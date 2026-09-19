@@ -199,20 +199,18 @@
                     @endif
                 </div>
             @else
-                <div class="mt-4">
-                    @if($user->account_status === 'rejected')
-                        <button type="button" onclick="openConfirmModal('/users/{{ $user->id }}', 'Delete rejected account', 'Permanently delete this rejected registration?', 'DELETE', 'bg-red-600 hover:bg-red-700')" class="w-full rounded-lg border border-red-200 bg-red-50 px-4 py-2.5 text-sm font-semibold text-red-700 transition hover:bg-red-100">
-                            Delete
-                        </button>
-                    @elseif($user->account_status === 'pending')
-                        <button type="button" disabled title="Pending residents must be approved or rejected in the Verification module first" class="w-full cursor-not-allowed rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm font-semibold text-slate-400">
-                            Status (Pending Verification)
-                        </button>
-                    @else
-                        <button type="button" onclick="openStatusModal('{{ $user->id }}', '{{ $user->account_status }}')" class="w-full rounded-lg border border-blue-200 bg-blue-50 px-4 py-2.5 text-sm font-semibold text-blue-700 transition hover:bg-blue-100">
+                <div class="mt-4 grid {{ $user->account_status === 'rejected' ? 'grid-cols-2' : 'grid-cols-3' }} gap-2">
+                    <button type="button" onclick="openIdModal(this)" data-name="{{ $user->full_name }}" data-id-type="{{ $user->valid_id_type ?: 'Not specified' }}" data-selfie="{{ $user->selfie_path ? route('users.document', [$user, 'selfie']) : '' }}" data-front="{{ $user->valid_id_front_path ? route('users.document', [$user, 'id-front']) : '' }}" data-back="{{ $user->valid_id_back_path ? route('users.document', [$user, 'id-back']) : '' }}" class="rounded-lg border cursor-pointer border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50">
+                        View ID
+                    </button>
+                    @if($user->account_status !== 'rejected')
+                        <button type="button" onclick="openStatusModal('{{ $user->id }}', '{{ $user->account_status }}')" class="rounded-lg border cursor-pointer border-blue-200 bg-blue-50 px-4 py-2.5 text-sm font-semibold text-blue-700 transition hover:bg-blue-100">
                             Status
                         </button>
                     @endif
+                    <button type="button" onclick="openConfirmModal('/users/{{ $user->id }}', 'Delete resident account', 'Permanently delete this resident? Their ID photos are removed. Their reports stay on record without their name or contact.', 'DELETE', 'bg-red-600 hover:bg-red-700')" class="rounded-lg border cursor-pointer border-red-200 bg-red-50 px-4 py-2.5 text-sm font-semibold text-red-700 transition hover:bg-red-100">
+                        Delete
+                    </button>
                 </div>
             @endif
         </div>
@@ -278,13 +276,11 @@
                                         <button type="button" onclick="openConfirmModal('/users/{{ $user->id }}', 'Delete user', 'Delete this user?', 'DELETE', 'bg-red-600 hover:bg-red-700')" class="rounded-lg border cursor-pointer border-red-200 bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-700 transition hover:bg-red-100">Delete</button>
                                     @endif
                                 @else
-                                    @if($user->account_status === 'rejected')
-                                        <button type="button" onclick="openConfirmModal('/users/{{ $user->id }}', 'Delete rejected account', 'Permanently delete this rejected registration?', 'DELETE', 'bg-red-600 hover:bg-red-700')" class="rounded-lg border cursor-pointer border-red-200 bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-700 transition hover:bg-red-100">Delete</button>
-                                    @elseif($user->account_status === 'pending')
-                                        <button type="button" disabled title="Pending residents must be approved or rejected in the Verification module first" class="cursor-not-allowed rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-400">Status</button>
-                                    @else
+                                    <button type="button" onclick="openIdModal(this)" data-name="{{ $user->full_name }}" data-id-type="{{ $user->valid_id_type ?: 'Not specified' }}" data-selfie="{{ $user->selfie_path ? route('users.document', [$user, 'selfie']) : '' }}" data-front="{{ $user->valid_id_front_path ? route('users.document', [$user, 'id-front']) : '' }}" data-back="{{ $user->valid_id_back_path ? route('users.document', [$user, 'id-back']) : '' }}" class="rounded-lg border cursor-pointer border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-50">View ID</button>
+                                    @if($user->account_status !== 'rejected')
                                         <button type="button" onclick="openStatusModal('{{ $user->id }}', '{{ $user->account_status }}')" class="rounded-lg border cursor-pointer border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700 transition hover:bg-blue-100">Status</button>
                                     @endif
+                                    <button type="button" onclick="openConfirmModal('/users/{{ $user->id }}', 'Delete resident account', 'Permanently delete this resident? Their ID photos are removed. Their reports stay on record without their name or contact.', 'DELETE', 'bg-red-600 hover:bg-red-700')" class="rounded-lg border cursor-pointer border-red-200 bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-700 transition hover:bg-red-100">Delete</button>
                                 @endif
                             </div>
                         </td>
@@ -571,6 +567,35 @@
 </div>
 
 <!-- Status change modal -->
+<!-- Resident ID documents (images load only when the modal is opened) -->
+<div id="residentIdModal" class="modal-backdrop fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/40 p-4 backdrop-blur-sm">
+    <div class="max-h-[90vh] w-full max-w-4xl overflow-y-auto rounded-2xl bg-white shadow-2xl">
+        <div class="flex items-start justify-between border-b border-slate-100 p-6">
+            <div>
+                <h2 class="text-xl font-black text-slate-900">Resident ID</h2>
+                <p class="text-sm text-slate-500"><span id="residentIdName"></span> &middot; <span id="residentIdType"></span></p>
+            </div>
+            <button type="button" onclick="closeIdModal()" class="cursor-pointer text-slate-400 transition hover:text-slate-600" aria-label="Close">
+                <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
+        </div>
+        <div class="grid grid-cols-1 gap-4 p-6 sm:grid-cols-3">
+            @foreach(['selfie' => 'Selfie', 'front' => 'Valid ID Front', 'back' => 'Valid ID Back'] as $slot => $label)
+                <div class="overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
+                    <div class="border-b border-slate-200 bg-white px-3.5 py-3 text-sm font-bold text-slate-700">{{ $label }}</div>
+                    <a id="residentIdLink-{{ $slot }}" href="#" target="_blank" rel="noopener" class="hidden" title="Open full size">
+                        <img id="residentIdImg-{{ $slot }}" src="" alt="{{ $label }}" class="block h-72 w-full cursor-zoom-in bg-slate-50 object-contain transition hover:opacity-90">
+                    </a>
+                    <div id="residentIdEmpty-{{ $slot }}" class="flex h-72 items-center justify-center font-semibold text-slate-400">Not uploaded</div>
+                </div>
+            @endforeach
+        </div>
+        <div class="flex justify-end border-t border-slate-100 p-6">
+            <button type="button" onclick="closeIdModal()" class="rounded-lg border cursor-pointer border-slate-300 px-5 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50">Close</button>
+        </div>
+    </div>
+</div>
+
 <div id="statusModal" class="modal-backdrop fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/40 p-4 backdrop-blur-sm">
     <div class="w-full max-w-sm rounded-2xl bg-white p-6 shadow-2xl">
         <form id="statusForm" method="POST" action="">
@@ -643,6 +668,26 @@
 </div>
 
 <script>
+    function openIdModal(button) {
+        const data = button.dataset;
+        document.getElementById('residentIdName').textContent = data.name;
+        document.getElementById('residentIdType').textContent = data.idType;
+        ['selfie', 'front', 'back'].forEach(slot => {
+            const url = data[slot];
+            const link = document.getElementById('residentIdLink-' + slot);
+            document.getElementById('residentIdImg-' + slot).src = url || '';
+            link.href = url || '#';
+            link.classList.toggle('hidden', !url);
+            document.getElementById('residentIdEmpty-' + slot).classList.toggle('hidden', !!url);
+        });
+        openModal('residentIdModal');
+    }
+
+    function closeIdModal() {
+        closeModal('residentIdModal');
+        ['selfie', 'front', 'back'].forEach(slot => document.getElementById('residentIdImg-' + slot).src = '');
+    }
+
     function openModal(id) {
         const modal = document.getElementById(id);
         modal.classList.remove('hidden');

@@ -84,4 +84,41 @@ class UserService {
       throw Exception(body['message'] ?? 'Invalid or expired code (${response.statusCode})');
     }
   }
+
+  /// Step 1 of deleting a resident account: emails a one-time code.
+  static Future<void> sendDeleteAccountOtp({required int userId}) async {
+    final response = await http
+        .post(
+          Uri.parse('$_baseUrl/profile/delete/send-otp'),
+          headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+          body: jsonEncode({'user_id': userId}),
+        )
+        .timeout(const Duration(seconds: 30));
+
+    final body = jsonDecode(response.body) as Map<String, dynamic>;
+    if (response.statusCode != 200) {
+      throw Exception(body['message'] ?? 'Failed to send verification code (${response.statusCode})');
+    }
+  }
+
+  /// Step 2: permanently deletes the account. The backend checks both the
+  /// emailed code and the current password before deleting anything.
+  static Future<void> deleteAccount({
+    required int userId,
+    required String otp,
+    required String password,
+  }) async {
+    final response = await http
+        .post(
+          Uri.parse('$_baseUrl/profile/delete'),
+          headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+          body: jsonEncode({'user_id': userId, 'otp': otp, 'password': password}),
+        )
+        .timeout(const Duration(seconds: 30));
+
+    final body = jsonDecode(response.body) as Map<String, dynamic>;
+    if (response.statusCode != 200) {
+      throw Exception(body['message'] ?? 'Could not delete the account (${response.statusCode})');
+    }
+  }
 }

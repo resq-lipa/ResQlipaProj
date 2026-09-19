@@ -5,6 +5,8 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 
 class User extends Authenticatable
 {
@@ -28,5 +30,33 @@ class User extends Authenticatable
             'otp_expires_at'    => 'datetime',
             'password'          => 'hashed',
         ];
+    }
+
+    // Permanently deletes the account and the personal files tied to it.
+    // Incident reports stay for monitoring and statistics, but lose the link
+    // to the account and the reporter's name/contact. Device tokens are removed
+    // by their cascading foreign key; other references are nulled by theirs.
+    public function deleteAccount(): void
+    {
+        $files = array_filter([
+            $this->selfie_path,
+            $this->valid_id_front_path,
+            $this->valid_id_back_path,
+            $this->profile_photo_path,
+        ]);
+
+        DB::transaction(function () {
+            IncidentReport::where('user_id', $this->id)->update([
+                'reporter_name'    => 'Deleted account',
+                'reporter_contact' => null,
+            ]);
+
+            $this->delete();
+        });
+
+        // Files go last so a failed delete never leaves an account without its ID.
+        if ($files) {
+            Storage::disk('public')->delete($files);
+        }
     }
 }

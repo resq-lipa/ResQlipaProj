@@ -225,10 +225,15 @@ class _ProfilePageState extends State<ProfilePage> {
               ),
               const SizedBox(height: 16),
               const Text(
-                'ResQ-Lipa is the official incident-reporting platform for '
-                'the City Government of Lipa, connecting residents directly '
-                'with barangay and city officials for faster, more organized '
-                'emergency and non-emergency reporting.',
+                'ResQ-Lipa gives Lipa City residents one place to report '
+                'emergencies and other incidents, instead of posting them on '
+                'social media pages where they are easy to miss.\n\n'
+                'Each report carries its exact location and goes straight to '
+                'the barangay where it happened, while city disaster and '
+                'emergency staff can see every report across Lipa City on one '
+                'map and respond faster.\n\n'
+                'Anyone living in Lipa City can sign up and start reporting '
+                'right away. No approval wait.',
                 style: TextStyle(fontSize: 13, color: Color(0xFF475569), height: 1.5),
               ),
               const SizedBox(height: 16),
@@ -254,6 +259,36 @@ class _ProfilePageState extends State<ProfilePage> {
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+
+  // ── Delete account (password + email OTP) ───────────────────────────────
+  void _showDeleteAccountSheet() {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
+        child: _DeleteAccountSheet(
+          userId: widget.userId,
+          email: widget.email,
+          onDeleted: () async {
+            await SessionService.clear();
+            if (!mounted) return;
+            Navigator.pushAndRemoveUntil(
+              context,
+              MaterialPageRoute(builder: (_) => const LoginPage()),
+              (route) => false,
+            );
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Your account has been deleted.')),
+            );
+          },
         ),
       ),
     );
@@ -309,6 +344,18 @@ class _ProfilePageState extends State<ProfilePage> {
                       _buildHotlines(),
                       const SizedBox(height: 16),
                       _buildSignOut(context),
+                      // Officials' accounts are managed by the admin on the web.
+                      if (widget.roleLabel == 'Resident Account') ...[
+                        const SizedBox(height: 4),
+                        Center(
+                          child: TextButton.icon(
+                            onPressed: _showDeleteAccountSheet,
+                            icon: const Icon(Icons.delete_forever_outlined, size: 18),
+                            label: const Text('Delete account'),
+                            style: TextButton.styleFrom(foregroundColor: const Color(0xFF94A3B8)),
+                          ),
+                        ),
+                      ],
                       const SizedBox(height: 20),
                     ],
                   ),
@@ -531,9 +578,7 @@ class _ProfilePageState extends State<ProfilePage> {
     switch (status) {
       case 'active':
         return const Color(0xFF388E3C);
-      case 'pending':
-        return const Color(0xFFF9A825);
-      case 'rejected':
+      case 'suspended':
         return const Color(0xFFB71C1C);
       default:
         return Colors.grey;
@@ -543,11 +588,11 @@ class _ProfilePageState extends State<ProfilePage> {
   String _statusLabel(String status) {
     switch (status) {
       case 'active':
-        return 'Verified';
-      case 'pending':
-        return 'Pending Approval';
-      case 'rejected':
-        return 'Rejected';
+        return 'Active';
+      case 'inactive':
+        return 'Inactive';
+      case 'suspended':
+        return 'Suspended';
       default:
         return status.isNotEmpty ? status : 'Unknown';
     }
@@ -1279,6 +1324,210 @@ class _ChangePasswordSheetState extends State<_ChangePasswordSheet> {
           ),
         ),
       ),
+      ),
+    );
+  }
+}
+
+// ─── Delete Account sheet ────────────────────────────────────────────────
+// Step 1 explains what gets deleted and emails a code.
+// Step 2 asks for the code and the current password, then deletes.
+class _DeleteAccountSheet extends StatefulWidget {
+  const _DeleteAccountSheet({
+    required this.userId,
+    required this.email,
+    required this.onDeleted,
+  });
+
+  final int userId;
+  final String email;
+  final Future<void> Function() onDeleted;
+
+  @override
+  State<_DeleteAccountSheet> createState() => _DeleteAccountSheetState();
+}
+
+class _DeleteAccountSheetState extends State<_DeleteAccountSheet> {
+  static const _red = Color(0xFFB71C1C);
+
+  final _passwordController = TextEditingController();
+  final _otpController = TextEditingController();
+  bool _codeSent = false;
+  bool _busy = false;
+  bool _obscure = true;
+  String? _error;
+
+  @override
+  void dispose() {
+    _passwordController.dispose();
+    _otpController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _sendCode() async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await UserService.sendDeleteAccountOtp(userId: widget.userId);
+      if (!mounted) return;
+      setState(() => _codeSent = true);
+    } catch (e) {
+      if (mounted) setState(() => _error = e.toString().replaceFirst('Exception: ', ''));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _delete() async {
+    if (_passwordController.text.isEmpty || _otpController.text.trim().length != 6) {
+      setState(() => _error = 'Enter the 6-digit code and your password.');
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await UserService.deleteAccount(
+        userId: widget.userId,
+        otp: _otpController.text.trim(),
+        password: _passwordController.text,
+      );
+      if (!mounted) return;
+      Navigator.pop(context); // close the sheet
+      await widget.onDeleted();
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _error = e.toString().replaceFirst('Exception: ', '');
+          _busy = false;
+        });
+      }
+    }
+  }
+
+  Widget _bullet(String text) => Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 6,
+              height: 6,
+              margin: const EdgeInsets.only(top: 7, right: 10),
+              decoration: const BoxDecoration(color: _red, shape: BoxShape.circle),
+            ),
+            Expanded(child: Text(text, style: const TextStyle(fontSize: 13, height: 1.4, color: Color(0xFF475569)))),
+          ],
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                margin: const EdgeInsets.only(bottom: 16),
+                decoration: BoxDecoration(color: Colors.grey.shade300, borderRadius: BorderRadius.circular(4)),
+              ),
+            ),
+            const Row(
+              children: [
+                Icon(Icons.delete_forever_outlined, color: _red),
+                SizedBox(width: 8),
+                Text('Delete Account', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+              ],
+            ),
+            const SizedBox(height: 14),
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFFF1F2),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: const Color(0xFFFECACA)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('This cannot be undone.',
+                      style: TextStyle(fontWeight: FontWeight.w800, color: _red, fontSize: 14)),
+                  const SizedBox(height: 10),
+                  _bullet('Your account, ID photos, selfie and profile photo are permanently deleted.'),
+                  _bullet('Reports you already sent stay on record for the city, but without your name or contact number.'),
+                  _bullet('You can register again later with the same email.'),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+            if (_codeSent) ...[
+              Text('Enter the code sent to ${widget.email} and your current password.',
+                  style: const TextStyle(fontSize: 13, color: Colors.grey)),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _otpController,
+                keyboardType: TextInputType.number,
+                maxLength: 6,
+                decoration: InputDecoration(
+                  labelText: 'Verification Code',
+                  counterText: '',
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _passwordController,
+                obscureText: _obscure,
+                decoration: InputDecoration(
+                  labelText: 'Current Password',
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                  suffixIcon: IconButton(
+                    icon: Icon(_obscure ? Icons.visibility_off : Icons.visibility),
+                    onPressed: () => setState(() => _obscure = !_obscure),
+                  ),
+                ),
+              ),
+            ] else
+              Text('To confirm, we will send a verification code to ${widget.email}.',
+                  style: const TextStyle(fontSize: 13, color: Colors.grey)),
+            if (_error != null) ...[
+              const SizedBox(height: 10),
+              Text(_error!, style: const TextStyle(color: _red, fontSize: 13)),
+            ],
+            const SizedBox(height: 18),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton(
+                onPressed: _busy ? null : (_codeSent ? _delete : _sendCode),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: _red,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+                child: _busy
+                    ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2.5))
+                    : Text(_codeSent ? 'Permanently Delete My Account' : 'Send Verification Code',
+                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+              ),
+            ),
+            Center(
+              child: TextButton(
+                onPressed: _busy ? null : (_codeSent ? _sendCode : () => Navigator.pop(context)),
+                child: Text(_codeSent ? 'Resend Code' : 'Cancel'),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -252,7 +252,7 @@ class _OtpPageState extends State<OtpPage> {
         const SizedBox(height: 22),
         const Text('Email verified!', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: Color(0xFF1F2937))),
         const SizedBox(height: 12),
-        const Text('Your account is pending review by our administrators. We will email you once it has been approved.', textAlign: TextAlign.center, style: TextStyle(color: Color(0xFF64748B), fontSize: 14, height: 1.5)),
+        const Text('Your account is ready. Sign in to start reporting incidents in Lipa City.', textAlign: TextAlign.center, style: TextStyle(color: Color(0xFF64748B), fontSize: 14, height: 1.5)),
         const SizedBox(height: 30),
         SizedBox(
           width: double.infinity,
@@ -260,7 +260,7 @@ class _OtpPageState extends State<OtpPage> {
           child: FilledButton(
             onPressed: () => Navigator.pushAndRemoveUntil(context, MaterialPageRoute(builder: (_) => const LoginPage()), (_) => false),
             style: FilledButton.styleFrom(backgroundColor: const Color(0xFFB42336), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
-            child: const Text('Back to sign in', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+            child: const Text('Sign in now', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
           ),
         ),
       ]);

@@ -855,7 +855,7 @@ class _ProfilePageState extends State<ProfilePage> {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  hotline['type']!,
+                  hotline['alt'] == null ? hotline['type']! : '${hotline['type']}  ·  also ${hotline['alt']}',
                   style: const TextStyle(fontSize: 11, color: Colors.grey),
                 ),
               ],

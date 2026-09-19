@@ -5,12 +5,18 @@ import 'widgets/app_ui.dart';
 
 // Single list of emergency hotlines, shown on the login screen (no account
 // needed) and in Profile. Edit numbers here only.
+//
+// Source: City Government of Lipa emergency hotlines, https://lipa.gov.ph/
+// (checked September 2026). NDRRMC: NDRRM Operations Center trunk line.
+// 'number' is the one the call button dials; 'alt' is shown as a backup.
 const List<Map<String, String>> kHotlines = [
   {'name': 'Emergency Hotline', 'type': 'National', 'number': '911'},
-  {'name': 'Lipa City Fire Station', 'type': 'Fire', 'number': '(043) 756-1234'},
-  {'name': 'Lipa City Police', 'type': 'Police', 'number': '(043) 756-5678'},
-  {'name': 'Lipa Medical Center', 'type': 'Medical', 'number': '(043) 756-9012'},
-  {'name': 'NDRRMC', 'type': 'Disaster', 'number': '(02) 911-5061'},
+  {'name': 'Lipa CDRRMO / Lipa Rescue', 'type': 'Rescue', 'number': '0915-463-5005', 'alt': '(043) 756-0127'},
+  {'name': 'BFP Lipa (Fire)', 'type': 'Fire', 'number': '0927-575-8065', 'alt': '(043) 757-4618'},
+  {'name': 'PNP Lipa (Police)', 'type': 'Police', 'number': '0977-744-9692', 'alt': '(043) 702-3832'},
+  {'name': 'Red Cross Lipa', 'type': 'Medical', 'number': '0998-957-0443', 'alt': '(043) 740-0768'},
+  {'name': 'Traffic Management Division', 'type': 'Traffic', 'number': '(043) 702-6454', 'alt': '(043) 404-9152'},
+  {'name': 'NDRRMC', 'type': 'Disaster', 'number': '(02) 8911-5061'},
 ];
 
 IconData hotlineIcon(String type) {
@@ -23,6 +29,10 @@ IconData hotlineIcon(String type) {
       return Icons.medical_services_outlined;
     case 'Disaster':
       return Icons.thunderstorm_outlined;
+    case 'Rescue':
+      return Icons.health_and_safety_outlined;
+    case 'Traffic':
+      return Icons.traffic_outlined;
     default:
       return Icons.emergency_outlined;
   }
@@ -103,7 +113,10 @@ Future<void> showHotlinesSheet(BuildContext context) {
                     child: Icon(hotlineIcon(h['type']!), color: kBrandRed, size: 20),
                   ),
                   title: Text(h['name']!, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: kInk)),
-                  subtitle: Text(h['number']!, style: const TextStyle(fontSize: 13, color: kMuted)),
+                  subtitle: Text(
+                    h['alt'] == null ? h['number']! : '${h['number']}  ·  ${h['alt']}',
+                    style: const TextStyle(fontSize: 13, color: kMuted),
+                  ),
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [

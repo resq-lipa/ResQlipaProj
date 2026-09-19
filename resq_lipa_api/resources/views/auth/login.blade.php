@@ -61,7 +61,10 @@
 
     <section class="flex items-center justify-center bg-linear-to-br from-white via-white to-slate-100 p-16">
         <div class="w-full max-w-md rounded-3xl bg-white/90 p-8 shadow-2xl backdrop-blur-md ring-1 ring-gray-200">
-            <div class="mb-6 inline-flex rounded-full bg-red-50 px-4 py-2 text-xs font-bold uppercase tracking-wider text-[#6B0013]">Authorized personnel only</div>
+            <div class="mb-6 flex items-center justify-between gap-3">
+                <div class="inline-flex rounded-full bg-red-50 px-4 py-2 text-xs font-bold uppercase tracking-wider text-[#6B0013]">Authorized personnel only</div>
+                <a href="/" class="text-sm font-semibold text-gray-500 transition hover:text-[#6B0013]">&larr; Back to home</a>
+            </div>
 
             <div class="mb-8">
                 <h2 class="mb-2 text-3xl font-black tracking-tight text-gray-900">Welcome back</h2>

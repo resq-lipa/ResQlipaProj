@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
 import 'config.dart';
+import 'widgets/app_ui.dart';
 
 class ForgotPasswordPage extends StatefulWidget {
   const ForgotPasswordPage({super.key});
@@ -72,25 +73,55 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
   }
 
   void _setError(String message) { setState(() => _error = message); }
-  InputDecoration _decoration(String label, {Widget? suffix}) => InputDecoration(labelText: label, suffixIcon: suffix, filled: true, fillColor: const Color(0xFFF8FAFC), border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)), enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: Color(0xFFE2E8F0))), focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: Color(0xFFB42336), width: 2)));
+  InputDecoration _decoration(String label, IconData icon, {Widget? suffix}) => InputDecoration(labelText: label, prefixIcon: Icon(icon), suffixIcon: suffix, filled: true, fillColor: const Color(0xFFF8FAFC), border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)), enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: Color(0xFFE2E8F0))), focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: Color(0xFFB42336), width: 2)));
+
+  // Two-step progress: 1 find the account, 2 set the new password.
+  Widget _stepIndicator() {
+    Widget dot(int step, String label) {
+      final active = (_codeSent ? 2 : 1) >= step;
+      return Row(mainAxisSize: MainAxisSize.min, children: [
+        AnimatedContainer(
+          duration: const Duration(milliseconds: 250),
+          width: 26, height: 26,
+          decoration: BoxDecoration(color: active ? kBrandRed : const Color(0xFFE2E8F0), shape: BoxShape.circle),
+          alignment: Alignment.center,
+          child: Text('$step', style: TextStyle(color: active ? Colors.white : kMuted, fontWeight: FontWeight.w800, fontSize: 12)),
+        ),
+        const SizedBox(width: 6),
+        Text(label, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: active ? kInk : kMuted)),
+      ]);
+    }
+
+    return Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+      dot(1, 'Find account'),
+      Container(width: 28, height: 2, margin: const EdgeInsets.symmetric(horizontal: 8), color: _codeSent ? kBrandRed : const Color(0xFFE2E8F0)),
+      dot(2, 'New password'),
+    ]);
+  }
 
   @override
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: const Color(0xFFF7F8FC),
-    appBar: AppBar(backgroundColor: const Color(0xFF9F1D2C), foregroundColor: Colors.white, elevation: 0, title: const Text('Reset password')),
-    body: SafeArea(child: SingleChildScrollView(padding: const EdgeInsets.all(24), child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 480), child: Container(padding: const EdgeInsets.all(28), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(28), boxShadow: [BoxShadow(color: Colors.black.withOpacity(.08), blurRadius: 24)]), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Icon(_codeSent ? Icons.mark_email_read_outlined : Icons.lock_reset_rounded, color: const Color(0xFFB42336), size: 48), const SizedBox(height: 16),
-      Text(_codeSent ? 'Check your email' : 'Forgot your password?', textAlign: TextAlign.center, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800)), const SizedBox(height: 8),
-      Text(_codeSent ? 'Enter the code and choose a new password.' : 'We will send a verification code to your registered email.', textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFF64748B))), const SizedBox(height: 26),
-      if (!_codeSent) TextField(controller: _login, textInputAction: TextInputAction.done, decoration: _decoration('Username or email')) else ...[
-        Container(padding: const EdgeInsets.all(12), decoration: BoxDecoration(color: _expired ? const Color(0xFFFFF1F2) : const Color(0xFFF8FAFC), borderRadius: BorderRadius.circular(14)), child: Text(_expired ? 'Code expired — resend a new code.' : 'Code expires in $_time', textAlign: TextAlign.center, style: TextStyle(color: _expired ? const Color(0xFFB42336) : const Color(0xFF475569), fontWeight: FontWeight.w700))), const SizedBox(height: 16),
-        TextField(controller: _otp, enabled: !_expired, keyboardType: TextInputType.number, maxLength: 6, decoration: _decoration('Verification code').copyWith(counterText: '')), const SizedBox(height: 14),
-        TextField(controller: _password, enabled: !_expired, obscureText: _hidePassword, decoration: _decoration('New password', suffix: IconButton(onPressed: () => setState(() => _hidePassword = !_hidePassword), icon: Icon(_hidePassword ? Icons.visibility_off_outlined : Icons.visibility_outlined)))), const SizedBox(height: 14),
-        TextField(controller: _confirm, enabled: !_expired, obscureText: _hideConfirm, decoration: _decoration('Confirm new password', suffix: IconButton(onPressed: () => setState(() => _hideConfirm = !_hideConfirm), icon: Icon(_hideConfirm ? Icons.visibility_off_outlined : Icons.visibility_outlined)))), const SizedBox(height: 8), const Text('Use at least 8 characters, including letters and numbers.', style: TextStyle(fontSize: 12, color: Color(0xFF64748B))),
-      ],
-      if (_error != null) ...[const SizedBox(height: 16), Text(_error!, textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFFB42336), fontWeight: FontWeight.w600))], const SizedBox(height: 24),
-      SizedBox(height: 54, child: FilledButton(onPressed: _loading || (_codeSent && _expired) ? null : (_codeSent ? _resetPassword : _sendCode), style: FilledButton.styleFrom(backgroundColor: const Color(0xFFB42336), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))), child: _loading ? const CircularProgressIndicator(color: Colors.white) : Text(_codeSent ? 'Reset password' : 'Send verification code'))),
-      if (_codeSent) TextButton(onPressed: _loading ? null : _sendCode, child: const Text('Resend code')),
-    ]))))),
-  ));
+    appBar: gradientAppBar(title: 'Reset Password'),
+    body: Stack(children: [
+      // Gradient band behind the card, same treatment as the login screen.
+      Container(height: 150, decoration: const BoxDecoration(gradient: kBrandGradient)),
+      SafeArea(top: false, child: SingleChildScrollView(padding: const EdgeInsets.fromLTRB(20, 24, 20, 24), child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 480), child: Container(padding: const EdgeInsets.all(26), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(28), boxShadow: [BoxShadow(color: const Color(0xFF1D2533).withOpacity(.14), blurRadius: 30, offset: const Offset(0, 12))]), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        _stepIndicator(), const SizedBox(height: 22),
+        Center(child: Container(width: 72, height: 72, decoration: const BoxDecoration(color: Color(0xFFFFE9EC), shape: BoxShape.circle), child: Icon(_codeSent ? Icons.mark_email_read_outlined : Icons.lock_reset_rounded, color: kBrandRed, size: 36))), const SizedBox(height: 16),
+        Text(_codeSent ? 'Check your email' : 'Forgot your password?', textAlign: TextAlign.center, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: Color(0xFF1F2937))), const SizedBox(height: 8),
+        Text(_codeSent ? 'Enter the 6-digit code we sent, then choose a new password.' : 'Enter your username or email and we will send a verification code to your registered email.', textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFF64748B), height: 1.4)), const SizedBox(height: 26),
+        if (!_codeSent) TextField(controller: _login, textInputAction: TextInputAction.done, onSubmitted: (_) => _loading ? null : _sendCode(), decoration: _decoration('Username or email', Icons.person_outline_rounded)) else ...[
+          Container(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12), decoration: BoxDecoration(color: _expired ? const Color(0xFFFFF1F2) : const Color(0xFFF8FAFC), borderRadius: BorderRadius.circular(14), border: Border.all(color: _expired ? const Color(0xFFFECACA) : const Color(0xFFE2E8F0))), child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [Icon(_expired ? Icons.timer_off_outlined : Icons.timer_outlined, size: 18, color: _expired ? kBrandRed : const Color(0xFF64748B)), const SizedBox(width: 8), Text(_expired ? 'Code expired. Resend a new code.' : 'Code expires in $_time', style: TextStyle(color: _expired ? kBrandRed : const Color(0xFF475569), fontWeight: FontWeight.w700))])), const SizedBox(height: 16),
+          TextField(controller: _otp, enabled: !_expired, keyboardType: TextInputType.number, maxLength: 6, decoration: _decoration('Verification code', Icons.pin_outlined).copyWith(counterText: '')), const SizedBox(height: 14),
+          TextField(controller: _password, enabled: !_expired, obscureText: _hidePassword, decoration: _decoration('New password', Icons.lock_outline_rounded, suffix: IconButton(onPressed: () => setState(() => _hidePassword = !_hidePassword), icon: Icon(_hidePassword ? Icons.visibility_off_outlined : Icons.visibility_outlined)))), const SizedBox(height: 14),
+          TextField(controller: _confirm, enabled: !_expired, obscureText: _hideConfirm, decoration: _decoration('Confirm new password', Icons.lock_outline_rounded, suffix: IconButton(onPressed: () => setState(() => _hideConfirm = !_hideConfirm), icon: Icon(_hideConfirm ? Icons.visibility_off_outlined : Icons.visibility_outlined)))), const SizedBox(height: 8), const Text('Use at least 8 characters, including letters and numbers.', style: TextStyle(fontSize: 12, color: Color(0xFF64748B))),
+        ],
+        if (_error != null) ...[const SizedBox(height: 16), Container(padding: const EdgeInsets.all(12), decoration: BoxDecoration(color: const Color(0xFFFFF1F2), borderRadius: BorderRadius.circular(14)), child: Row(children: [const Icon(Icons.error_outline_rounded, color: kBrandRed, size: 20), const SizedBox(width: 8), Expanded(child: Text(_error!, style: const TextStyle(color: kBrandRed, fontWeight: FontWeight.w600, fontSize: 13)))]))], const SizedBox(height: 24),
+        SizedBox(height: 54, child: FilledButton(onPressed: _loading || (_codeSent && _expired) ? null : (_codeSent ? _resetPassword : _sendCode), style: FilledButton.styleFrom(backgroundColor: kBrandRed, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))), child: _loading ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2.5)) : Text(_codeSent ? 'Reset password' : 'Send verification code', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)))),
+        if (_codeSent) TextButton(onPressed: _loading ? null : _sendCode, style: TextButton.styleFrom(foregroundColor: kBrandRed), child: const Text('Resend code')),
+        if (!_codeSent) TextButton(onPressed: () => Navigator.pop(context), style: TextButton.styleFrom(foregroundColor: const Color(0xFF64748B)), child: const Text('Back to sign in')),
+      ])))))),
+    ]),
+  );
 }

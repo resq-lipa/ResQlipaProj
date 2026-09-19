@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'config.dart';
 import 'forgot_password_page.dart';
 import 'home_page.dart';
+import 'hotlines.dart';
 import 'official_home_page.dart';
 import 'register_page.dart';
 import 'services/push_notification_service.dart';
@@ -159,7 +160,21 @@ class _LoginPageState extends State<LoginPage> with SingleTickerProviderStateMix
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           const _LoginBrandHeader(),
-                          const SizedBox(height: 30),
+                          const SizedBox(height: 18),
+                          // Reachable without an account, for anyone in an emergency.
+                          OutlinedButton.icon(
+                            onPressed: () => showHotlinesSheet(context),
+                            icon: const Icon(Icons.phone_in_talk_rounded, size: 18),
+                            label: const Text('Emergency? Call a hotline', style: TextStyle(fontWeight: FontWeight.w700)),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: Colors.white,
+                              backgroundColor: const Color(0x26FFFFFF),
+                              side: const BorderSide(color: Color(0x80FFFFFF)),
+                              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                              shape: const StadiumBorder(),
+                            ),
+                          ),
+                          const SizedBox(height: 22),
                           FadeTransition(
                             opacity: _fadeAnimation,
                             child: _AuthCard(

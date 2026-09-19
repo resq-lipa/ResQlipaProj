@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'hotlines.dart';
 import 'login_page.dart';
 import '../services/user_service.dart';
 import 'services/session_service.dart';
@@ -59,13 +60,7 @@ class _ProfilePageState extends State<ProfilePage> {
   final GlobalKey _hotlinesKey = GlobalKey();
 
   // ─── Hotlines data ────────────────────────────────────────────────────────
-  final List<Map<String, String>> _hotlines = const [
-    {'name': 'Emergency Hotline', 'type': 'National', 'number': '911'},
-    {'name': 'Lipa City Fire Station', 'type': 'Fire', 'number': '(043) 756-1234'},
-    {'name': 'Lipa City Police', 'type': 'Police', 'number': '(043) 756-5678'},
-    {'name': 'Lipa Medical Center', 'type': 'Medical', 'number': '(043) 756-9012'},
-    {'name': 'NDRRMC', 'type': 'Disaster', 'number': '(02) 911-5061'},
-  ];
+  final List<Map<String, String>> _hotlines = kHotlines;
 
   @override
   void initState() {

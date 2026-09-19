@@ -18,8 +18,22 @@ use App\Services\DashboardReportExportService;
 |--------------------------------------------------------------------------
 */
 
+// Public landing page. Numbers are live but the page still loads if the
+// database is unavailable.
 Route::get('/', function () {
-    return view('auth.login');
+    $stats = ['reports' => 0, 'resolved' => 0, 'barangays' => 0];
+
+    try {
+        $stats['reports'] = IncidentReport::count();
+        $stats['resolved'] = IncidentReport::where('status', 'resolved')->count();
+        $stats['barangays'] = IncidentReport::query()
+            ->selectRaw('COUNT(DISTINCT COALESCE(assigned_barangay, barangay)) as total')
+            ->value('total') ?? 0;
+    } catch (\Throwable $e) {
+        report($e);
+    }
+
+    return view('landing', compact('stats'));
 });
 
 Route::get('/login', [UserController::class, 'loginPage']);

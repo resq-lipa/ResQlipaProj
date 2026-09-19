@@ -64,7 +64,7 @@
 @endunless
 
 <div class="mb-5 grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
-    <div class="rounded-xl bg-[#6B0013] p-6 text-white shadow-lg">
+    <div class="rounded-xl bg-linear-to-br from-[#9d1830] to-[#5a0011] p-6 text-white shadow-lg">
         <div class="mb-4 flex h-9 w-9 items-center justify-center rounded-full border-2 border-white/80">
             <i data-feather="cpu" class="h-4 w-4"></i>
         </div>
@@ -73,7 +73,7 @@
         <small class="mt-2 block font-semibold text-white/75">Overall correct classifications</small>
     </div>
 
-    <div class="rounded-xl bg-blue-700 p-6 text-white shadow-lg">
+    <div class="rounded-xl bg-linear-to-br from-[#2f5bd8] to-[#1b3a9e] p-6 text-white shadow-lg">
         <div class="mb-4 flex h-9 w-9 items-center justify-center rounded-full border-2 border-white/80">
             <i data-feather="target" class="h-4 w-4"></i>
         </div>
@@ -82,7 +82,7 @@
         <small class="mt-2 block font-semibold text-white/75">Weighted average</small>
     </div>
 
-    <div class="rounded-xl bg-emerald-700 p-6 text-white shadow-lg">
+    <div class="rounded-xl bg-linear-to-br from-emerald-600 to-emerald-800 p-6 text-white shadow-lg">
         <div class="mb-4 flex h-9 w-9 items-center justify-center rounded-full border-2 border-white/80">
             <i data-feather="check-circle" class="h-4 w-4"></i>
         </div>
@@ -91,7 +91,7 @@
         <small class="mt-2 block font-semibold text-white/75">Weighted average</small>
     </div>
 
-    <div class="rounded-xl bg-amber-600 p-6 text-white shadow-lg">
+    <div class="rounded-xl bg-linear-to-br from-amber-500 to-orange-700 p-6 text-white shadow-lg">
         <div class="mb-4 flex h-9 w-9 items-center justify-center rounded-full border-2 border-white/80">
             <i data-feather="bar-chart-2" class="h-4 w-4"></i>
         </div>
@@ -133,8 +133,8 @@
     </div>
 </div>
 
-<div class="grid grid-cols-1 gap-5 xl:grid-cols-[1.25fr_0.75fr]">
-    <section class="rounded-xl border border-slate-100 bg-white p-6 shadow-lg shadow-slate-200/60">
+<div class="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,0.75fr)]">
+    <section class="min-w-0 rounded-xl border border-slate-100 bg-white p-6 shadow-lg shadow-slate-200/60">
         <div class="mb-5 flex items-center justify-between gap-3">
             <h2 class="text-lg font-black text-slate-900">Performance by Category</h2>
             <span class="rounded-full bg-slate-100 px-3 py-1.5 text-xs font-extrabold text-slate-600">
@@ -214,8 +214,9 @@
     </section>
 </div>
 
-<div class="mt-5 grid grid-cols-1 gap-5 xl:grid-cols-[1.25fr_0.75fr]">
-    <section class="rounded-xl border border-slate-100 bg-white p-6 shadow-lg shadow-slate-200/60">
+<div class="mt-5 grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_20rem]">
+    {{-- min-w-0 lets the wide matrix scroll inside its card instead of pushing the side card off the edge. --}}
+    <section class="min-w-0 rounded-xl border border-slate-100 bg-white p-6 shadow-lg shadow-slate-200/60">
         <div class="mb-5 flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
             <h2 class="text-lg font-black text-slate-900">Confusion Matrix</h2>
             <span class="text-sm font-semibold text-slate-500">Rows are actual categories, columns are predicted categories.</span>

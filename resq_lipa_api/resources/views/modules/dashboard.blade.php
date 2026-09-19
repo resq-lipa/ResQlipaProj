@@ -27,7 +27,7 @@
                 name="date_from"
                 value="{{ $selectedFilters['date_from'] }}"
                 max="{{ $selectedFilters['date_to'] }}"
-                class="rounded-xl border border-slate-200 px-3 py-2.5 font-bold text-slate-700 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                class="rounded-xl border border-slate-200 px-3 py-2.5 font-bold text-slate-700 outline-none focus:border-[#B42336] focus:ring-2 focus:ring-red-100"
             >
         </label>
 
@@ -38,13 +38,13 @@
                 name="date_to"
                 value="{{ $selectedFilters['date_to'] }}"
                 min="{{ $selectedFilters['date_from'] }}"
-                class="rounded-xl border border-slate-200 px-3 py-2.5 font-bold text-slate-700 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                class="rounded-xl border border-slate-200 px-3 py-2.5 font-bold text-slate-700 outline-none focus:border-[#B42336] focus:ring-2 focus:ring-red-100"
             >
         </label>
 
         <label class="grid gap-1.5 text-sm font-extrabold text-slate-600">
             Category
-            <select name="category" class="rounded-xl border border-slate-200 px-3 py-2.5 font-bold text-slate-700 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100">
+            <select name="category" class="rounded-xl border border-slate-200 px-3 py-2.5 font-bold text-slate-700 outline-none focus:border-[#B42336] focus:ring-2 focus:ring-red-100">
                 <option value="">All categories</option>
                 @foreach ($filterOptions['categories'] as $category)
                     <option value="{{ $category }}" @selected($selectedFilters['category'] === $category)>{{ $category }}</option>
@@ -54,7 +54,7 @@
 
         <label class="grid gap-1.5 text-sm font-extrabold text-slate-600">
             Barangay
-            <select name="barangay" class="rounded-xl border border-slate-200 px-3 py-2.5 font-bold text-slate-700 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100">
+            <select name="barangay" class="rounded-xl border border-slate-200 px-3 py-2.5 font-bold text-slate-700 outline-none focus:border-[#B42336] focus:ring-2 focus:ring-red-100">
                 <option value="">All barangays</option>
                 @foreach ($filterOptions['barangays'] as $barangay)
                     <option value="{{ $barangay }}" @selected($selectedFilters['barangay'] === $barangay)>{{ $barangay }}</option>
@@ -64,7 +64,7 @@
 
         <label class="grid gap-1.5 text-sm font-extrabold text-slate-600">
             Status
-            <select name="status" class="rounded-xl border border-slate-200 px-3 py-2.5 font-bold text-slate-700 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100">
+            <select name="status" class="rounded-xl border border-slate-200 px-3 py-2.5 font-bold text-slate-700 outline-none focus:border-[#B42336] focus:ring-2 focus:ring-red-100">
                 <option value="">All statuses</option>
                 @foreach ($filterOptions['statuses'] as $status)
                     <option value="{{ $status }}" @selected($selectedFilters['status'] === $status)>{{ ucwords($status) }}</option>
@@ -73,7 +73,7 @@
         </label>
 
         <div class="flex items-end gap-2">
-            <button type="submit" class="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 text-sm font-black text-white shadow-sm transition hover:bg-blue-700">
+            <button type="submit" class="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-[#6B0013] px-4 text-sm font-black text-white shadow-sm transition hover:bg-[#50000f]">
                 <i data-feather="filter" class="h-4 w-4"></i>
                 Apply
             </button>
@@ -106,7 +106,7 @@
 
     <div class="rounded-2xl border border-slate-100 bg-white p-6 shadow-lg shadow-slate-200/60">
         <div class="mb-6 flex items-center justify-between">
-            <div class="flex h-11 w-11 items-center justify-center rounded-full border-[3px] border-blue-500 text-blue-500">
+            <div class="flex h-11 w-11 items-center justify-center rounded-full border-[3px] border-[#B42336] text-[#B42336]">
                 <i data-feather="file-text" class="h-5 w-5"></i>
             </div>
             <span class="flex items-center gap-1 text-sm font-extrabold {{ $dashboardStats['total_reports_trend']['class'] }}">
@@ -184,10 +184,10 @@
                 </g>
                 <polyline
                     points="{{ $dashboardStats['trend_points'] }}"
-                    style="fill:none; stroke:#4f8cff; stroke-width:3; stroke-linecap:round; stroke-linejoin:round;">
+                    style="fill:none; stroke:#B42336; stroke-width:3; stroke-linecap:round; stroke-linejoin:round;">
                 </polyline>
                 @foreach ($dashboardStats['trend_markers'] as $marker)
-                    <circle cx="{{ $marker['x'] }}" cy="{{ $marker['y'] }}" r="3.5" style="fill:#4f8cff;"></circle>
+                    <circle cx="{{ $marker['x'] }}" cy="{{ $marker['y'] }}" r="3.5" style="fill:#B42336;"></circle>
                 @endforeach
                 <g style="fill:#667085; font-size:13px;">
                     @foreach ($dashboardStats['trend_labels'] as $label)
@@ -195,8 +195,8 @@
                     @endforeach
                 </g>
             </svg>
-            <div class="mt-2 flex items-center justify-center gap-2 font-bold text-blue-500">
-                <span class="h-3 w-3 bg-blue-500"></span> Incidents
+            <div class="mt-2 flex items-center justify-center gap-2 font-bold text-[#B42336]">
+                <span class="h-3 w-3 rounded-sm bg-[#B42336]"></span> Incidents
             </div>
         </div>
     </section>
@@ -230,9 +230,9 @@
         <div class="grid min-h-65 grid-cols-5 items-end gap-5 border-b-2 border-l-2 border-slate-300 px-6 pb-2 pt-5">
             @forelse ($dashboardStats['barangay_chart'] as $barangay)
                 <div class="grid items-end justify-items-center gap-2 text-center font-bold text-slate-500">
-                    <span class="w-full rounded-t bg-blue-500" style="height: {{ $barangay['height'] }}px;"></span>
+                    <span class="w-full rounded-t bg-linear-to-t from-[#7F1024] to-[#d0404f]" style="height: {{ $barangay['height'] }}px;"></span>
                     <strong class="max-w-full truncate">{{ $barangay['label'] }}</strong>
-                    <small class="font-black text-blue-500">{{ number_format($barangay['count']) }}</small>
+                    <small class="font-black text-[#B42336]">{{ number_format($barangay['count']) }}</small>
                 </div>
             @empty
                 <div class="col-span-5 flex min-h-52 items-center justify-center text-center font-bold text-slate-500">
@@ -246,7 +246,7 @@
     <section class="rounded-2xl border border-slate-100 bg-white p-6 shadow-lg shadow-slate-200/60">
         <div class="mb-5 flex items-center justify-between">
             <h2 class="text-lg font-black text-slate-900">Recent Incidents</h2>
-            <a href="/incidents" class="text-sm font-extrabold text-blue-600 hover:text-blue-700">View All</a>
+            <a href="/incidents" class="text-sm font-extrabold text-[#B42336] hover:text-[#6B0013]">View All</a>
         </div>
         <div class="grid gap-3">
 

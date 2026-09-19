@@ -126,7 +126,7 @@
                         <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
                     </svg>
                 </span>
-                <a href="/incidents" onclick="event.stopPropagation()" class="text-xs font-extrabold text-blue-600 hover:text-blue-700">View List</a>
+                <a href="/incidents" onclick="event.stopPropagation()" class="text-xs font-extrabold text-[#B42336] hover:text-[#6B0013]">View List</a>
             </button>
 
             <div id="incidentsPanel-content" class="hidden flex min-h-0 flex-1 flex-col">

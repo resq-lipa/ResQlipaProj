@@ -10,7 +10,7 @@
 @endphp
 
 <div class="pt-8">
-    <a href="{{ route('incidents.index') }}" class="mb-4 inline-flex items-center gap-2 text-sm font-bold text-blue-600 transition hover:text-blue-700">
+    <a href="{{ route('incidents.index') }}" class="mb-4 inline-flex items-center gap-2 text-sm font-bold text-[#B42336] transition hover:text-[#6B0013]">
         <span aria-hidden="true">&larr;</span>
         Back to Incidents
     </a>

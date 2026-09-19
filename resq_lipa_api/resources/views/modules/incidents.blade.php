@@ -80,7 +80,7 @@
                     @endphp
                     <tr class="divide-x divide-slate-100 hover:bg-slate-50">
                         <td class="px-5 py-4">
-                            <a href="{{ route('incidents.show', $incident) }}" class="font-semibold text-blue-600 hover:text-blue-700 hover:underline">{{ $reportId }}</a>
+                            <a href="{{ route('incidents.show', $incident) }}" class="font-semibold text-[#B42336] hover:text-[#6B0013] hover:underline">{{ $reportId }}</a>
                         </td>
                         <td class="px-5 py-4 font-semibold text-slate-800">{{ $incident->ai_category ?: $incident->category }}</td>
                         <td class="px-5 py-4">

@@ -7,3 +7,142 @@
 body {
     font-family: Inter, "Instrument Sans", sans-serif;
 }
+
+/*
+|--------------------------------------------------------------------------
+| Portal theme (admin + official pages)
+|--------------------------------------------------------------------------
+| Applied only when <body> has the `portal` class (layouts/app.blade.php),
+| so the landing and login pages are unaffected. These rules sit outside
+| Tailwind's layers on purpose: unlayered CSS wins over utility classes,
+| which lets one file restyle every module without touching its markup.
+| Only colors, type and depth change here; layout stays in the views.
+*/
+
+body.portal {
+    --brand: #6B0013;
+    --brand-mid: #9d1830;
+    --brand-bright: #B42336;
+    --ink: #2a0009;
+    --line: #efe5e6;
+    --tint: #fbf5f6;
+
+    font-family: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+    background: #f6f2f1;
+    color: #334155;
+}
+
+body.portal ::selection { background: rgba(180, 35, 54, .18); }
+
+/* Sticky page headers (Users, Incidents) were painted with the old page gray. */
+body.portal main .sticky.bg-slate-100 { background-color: #f6f2f1; }
+
+/* Headings use the same display face as the landing page. */
+body.portal main h1,
+body.portal main h2,
+body.portal #current-date,
+body.portal #sidebar-brand h1 {
+    font-family: "Bricolage Grotesque", "Plus Jakarta Sans", ui-sans-serif, sans-serif;
+    letter-spacing: -0.015em;
+    color: var(--ink);
+}
+body.portal #sidebar-brand h1 { color: #fff; }
+body.portal main h1 { font-weight: 800; }
+body.portal main h2 { font-weight: 700; }
+
+/* Sidebar: deeper gradient with a soft glow, active link gets a brand accent bar. */
+body.portal #sidebar {
+    background:
+        radial-gradient(120% 60% at 0% 0%, rgba(255, 90, 110, .22), transparent 60%),
+        linear-gradient(180deg, #4d000f 0%, #6B0013 45%, #7F1024 100%);
+    box-shadow: 4px 0 24px -12px rgba(42, 0, 9, .5);
+}
+body.portal .sidebar-link { font-weight: 500; }
+body.portal .sidebar-link.bg-white {
+    color: var(--brand);
+    box-shadow: 0 10px 24px -12px rgba(0, 0, 0, .45), inset 4px 0 0 var(--brand-bright);
+}
+
+/* Top bar */
+body.portal header.sticky {
+    background: rgba(255, 255, 255, .86);
+    border-color: var(--line);
+    box-shadow: 0 1px 0 var(--line);
+}
+body.portal header.sticky .rounded-full.bg-\[\#6B0013\] {
+    background: linear-gradient(135deg, var(--brand-bright), var(--brand));
+    box-shadow: 0 8px 18px -8px rgba(107, 0, 19, .6);
+}
+
+/* Cards: warmer border and a softer, deeper shadow instead of flat gray. */
+body.portal main .bg-white.shadow-lg,
+body.portal main .bg-white.shadow-sm,
+body.portal main .bg-white.shadow-md {
+    border-color: var(--line);
+    box-shadow: 0 1px 2px rgba(42, 0, 9, .04), 0 12px 32px -18px rgba(42, 0, 9, .22);
+}
+
+/* Tables */
+body.portal main table thead,
+body.portal main table thead tr {
+    background: var(--tint);
+}
+body.portal main table thead th {
+    color: #8a4a55;
+    font-weight: 700;
+    letter-spacing: .05em;
+    border-color: var(--line);
+}
+body.portal main table tbody tr { transition: background-color .15s ease; }
+body.portal main table tbody tr:hover > td,
+body.portal main table tbody tr:hover > th:not([style]) {
+    background-color: #fff6f7;
+}
+body.portal main table td,
+body.portal main table th { border-color: var(--line); }
+body.portal main .divide-slate-100 > :not(:last-child) { border-color: var(--line); }
+
+/* Form fields: brand focus ring everywhere (overrides the old blue focus classes). */
+body.portal main input:not([type="checkbox"]):not([type="radio"]),
+body.portal main select,
+body.portal main textarea,
+body.portal .modal-backdrop input:not([type="checkbox"]):not([type="radio"]),
+body.portal .modal-backdrop select,
+body.portal .modal-backdrop textarea {
+    border-color: #e6dcdd;
+    background-color: #fff;
+    color: #1f2937;
+    transition: border-color .15s ease, box-shadow .15s ease;
+}
+body.portal main input:not([type="checkbox"]):not([type="radio"]):hover,
+body.portal main select:hover,
+body.portal main textarea:hover { border-color: #d6c4c7; }
+body.portal main input:focus,
+body.portal main select:focus,
+body.portal main textarea:focus,
+body.portal .modal-backdrop input:focus,
+body.portal .modal-backdrop select:focus,
+body.portal .modal-backdrop textarea:focus {
+    outline: none;
+    border-color: var(--brand-bright);
+    box-shadow: 0 0 0 4px rgba(180, 35, 54, .12);
+}
+body.portal input[type="checkbox"],
+body.portal input[type="radio"] { accent-color: var(--brand); }
+
+/* Primary brand buttons get a subtle gradient and lift. */
+body.portal main .bg-\[\#6B0013\],
+body.portal .modal-backdrop .bg-\[\#6B0013\] {
+    background-image: linear-gradient(135deg, var(--brand-mid), var(--brand));
+    box-shadow: 0 8px 18px -10px rgba(107, 0, 19, .7);
+}
+body.portal main button,
+body.portal main a { transition: all .15s ease; }
+
+/* Modals */
+body.portal .modal-backdrop > div { box-shadow: 0 30px 80px -20px rgba(42, 0, 9, .45); }
+
+/* Thin, warm scrollbars */
+body.portal * { scrollbar-width: thin; scrollbar-color: #d9c7ca transparent; }
+body.portal *::-webkit-scrollbar { width: 10px; height: 10px; }
+body.portal *::-webkit-scrollbar-thumb { background: #d9c7ca; border-radius: 999px; border: 3px solid transparent; background-clip: content-box; }

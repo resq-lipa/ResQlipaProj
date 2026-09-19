@@ -29,6 +29,16 @@
             .float-slow, .float-slower { animation: none; }
         }
 
+        /* Header sits on the maroon hero (white text) until the page scrolls. */
+        #site-header:not(.is-solid) .hdr-brand { color: #fff; }
+        #site-header:not(.is-solid) .hdr-pill { background: rgba(255,255,255,.1); color: rgba(255,255,255,.9); --tw-ring-color: rgba(255,255,255,.2); }
+        #site-header:not(.is-solid) .hdr-pill a:hover { background: rgba(255,255,255,.15); color: #fff; }
+        #site-header:not(.is-solid) .hdr-getapp { color: #fff; }
+        #site-header:not(.is-solid) .hdr-getapp:hover { background: rgba(255,255,255,.12); }
+        #site-header:not(.is-solid) .hdr-login { background: #fff; color: #6B0013; }
+        #site-header:not(.is-solid) .hdr-menu { color: #fff; --tw-ring-color: rgba(255,255,255,.35); }
+        #site-header.is-solid { background: rgba(255,255,255,.88); backdrop-filter: blur(16px); box-shadow: 0 1px 2px rgba(15,23,42,.06); }
+
         .tab-btn[aria-selected="true"] { background: #6B0013; color: #fff; box-shadow: 0 10px 25px -10px rgba(107, 0, 19, .6); }
         .no-scrollbar::-webkit-scrollbar { display: none; }
         .no-scrollbar { scrollbar-width: none; }
@@ -77,10 +87,10 @@
     <nav class="mx-auto flex max-w-7xl items-center justify-between gap-4 px-5 py-3.5 sm:px-8">
         <a href="#top" class="flex shrink-0 items-center gap-2.5">
             <img src="{{ asset('images/resq-lipa-logo.png') }}" alt="" class="h-10 w-10 rounded-xl shadow-md">
-            <span class="font-display text-xl font-extrabold text-[#2a0009]">ResQ-Lipa</span>
+            <span class="hdr-brand font-display text-xl font-extrabold text-[#2a0009] transition-colors">ResQ-Lipa</span>
         </a>
 
-        <div class="hidden items-center gap-1 rounded-full bg-white/70 p-1 text-sm font-semibold text-slate-600 shadow-sm ring-1 ring-slate-200/70 backdrop-blur lg:flex">
+        <div class="hdr-pill hidden items-center gap-1 rounded-full bg-white/70 p-1 text-sm font-semibold text-slate-600 shadow-sm ring-1 ring-slate-200/70 backdrop-blur lg:flex">
             <a href="#features" class="rounded-full px-4 py-2 transition hover:bg-white hover:text-[#6B0013]">Features</a>
             <a href="#tour" class="rounded-full px-4 py-2 transition hover:bg-white hover:text-[#6B0013]">App tour</a>
             <a href="#how" class="rounded-full px-4 py-2 transition hover:bg-white hover:text-[#6B0013]">How it works</a>
@@ -88,9 +98,9 @@
         </div>
 
         <div class="flex items-center gap-2">
-            <a href="#download" class="hidden rounded-full px-4 py-2.5 text-sm font-bold text-[#6B0013] transition hover:bg-red-50 sm:inline-flex">Get the app</a>
-            <a href="{{ $portalUrl }}" class="rounded-full bg-[#6B0013] px-5 py-2.5 text-sm font-bold text-white shadow-lg shadow-red-900/20 transition hover:-translate-y-0.5 hover:bg-[#50000f]">{{ $portalLabel }}</a>
-            <button id="menu-toggle" type="button" class="inline-flex h-10 w-10 items-center justify-center rounded-full text-slate-700 ring-1 ring-slate-200 lg:hidden" aria-expanded="false" aria-controls="mobile-menu" aria-label="Open menu">
+            <a href="#download" class="hdr-getapp hidden rounded-full px-4 py-2.5 text-sm font-bold text-[#6B0013] transition hover:bg-red-50 sm:inline-flex">Get the app</a>
+            <a href="{{ $portalUrl }}" class="hdr-login rounded-full bg-[#6B0013] px-5 py-2.5 text-sm font-bold text-white shadow-lg shadow-red-900/20 transition hover:-translate-y-0.5 hover:bg-[#50000f]">{{ $portalLabel }}</a>
+            <button id="menu-toggle" type="button" class="hdr-menu inline-flex h-10 w-10 items-center justify-center rounded-full text-slate-700 ring-1 ring-slate-200 lg:hidden" aria-expanded="false" aria-controls="mobile-menu" aria-label="Open menu">
                 <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M4 7h16M4 12h16M4 17h16"/></svg>
             </button>
         </div>
@@ -111,39 +121,39 @@
 <main id="top">
 
 <!-- ================= Hero ================= -->
-<section class="relative overflow-hidden pt-28 sm:pt-32">
+<section class="relative overflow-hidden bg-linear-to-br from-[#3d000d] via-[#6B0013] to-[#a3162f] pt-28 text-white sm:pt-32">
     <div class="pointer-events-none absolute inset-0">
-        <div class="absolute -top-40 right-[-10%] h-[36rem] w-[36rem] rounded-full bg-[#B42336]/15 blur-3xl"></div>
-        <div class="absolute left-[-15%] top-40 h-[28rem] w-[28rem] rounded-full bg-orange-300/20 blur-3xl"></div>
-        <div class="absolute inset-0 bg-[radial-gradient(#6B0013_1px,transparent_1px)] opacity-[0.05] [background-size:22px_22px]"></div>
+        <img src="{{ asset('images/lipa-city.jpg') }}" alt="" class="absolute inset-0 h-full w-full object-cover opacity-[0.12] mix-blend-luminosity">
+        <div class="absolute -top-40 right-[-10%] h-[36rem] w-[36rem] rounded-full bg-[#ff5a6e]/25 blur-3xl"></div>
+        <div class="absolute bottom-[-10rem] left-[-15%] h-[28rem] w-[28rem] rounded-full bg-orange-400/20 blur-3xl"></div>
+        <div class="absolute inset-0 bg-[radial-gradient(#ffffff_1px,transparent_1px)] opacity-[0.06] [background-size:22px_22px]"></div>
     </div>
 
     <div class="relative mx-auto grid max-w-7xl items-center gap-12 px-5 pb-20 sm:px-8 lg:grid-cols-[1.05fr_0.95fr] lg:gap-8 lg:pb-28">
         <div class="reveal text-center lg:text-left">
-            <p class="mb-6 inline-flex items-center gap-2 rounded-full bg-white px-4 py-1.5 text-xs font-bold uppercase tracking-widest text-[#6B0013] shadow-sm ring-1 ring-red-100">
+            <p class="mb-6 inline-flex items-center gap-2 rounded-full bg-white/10 px-4 py-1.5 text-xs font-bold uppercase tracking-widest text-white/90 ring-1 ring-white/20 backdrop-blur">
                 <span class="relative flex h-2 w-2"><span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75"></span><span class="relative inline-flex h-2 w-2 rounded-full bg-emerald-500"></span></span>
                 Serving Lipa City, Batangas
             </p>
-            <h1 class="font-display mb-6 text-[2.6rem] font-extrabold leading-[1.02] text-[#2a0009] sm:text-6xl lg:text-7xl">
-                Report it.<br>
-                Pin it.<br>
-                <span class="bg-linear-to-r from-[#B42336] to-[#e0582f] bg-clip-text text-transparent">Get help there.</span>
+            <h1 class="font-display mb-6 text-[2.5rem] font-extrabold leading-[1.05] text-white sm:text-[3.4rem] lg:text-[3.9rem]">
+                Report emergencies in seconds.
+                <span class="block bg-linear-to-r from-[#ffc2cb] to-[#ffb07a] bg-clip-text text-transparent">Help knows exactly where.</span>
             </h1>
-            <p class="mx-auto mb-9 max-w-xl text-lg leading-8 text-slate-600 lg:mx-0">
+            <p class="mx-auto mb-9 max-w-xl text-lg leading-8 text-white/75 lg:mx-0">
                 ResQ-Lipa lets residents report emergencies and incidents from their phone with photos and an exact map pin. Each report goes straight to the barangay where it happened, officials track it until it is resolved, and the city sees every incident on one live map.
             </p>
             <div class="flex flex-col items-center gap-3 sm:flex-row sm:justify-center lg:justify-start">
-                <a href="#download" class="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-[#6B0013] px-7 py-4 font-bold text-white shadow-xl shadow-red-900/25 transition hover:-translate-y-0.5 hover:bg-[#50000f] sm:w-auto">
+                <a href="#download" class="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-white px-7 py-4 font-bold text-[#6B0013] shadow-xl shadow-black/20 transition hover:-translate-y-0.5 hover:bg-[#fff1f3] sm:w-auto">
                     {!! $icon('download', 'h-5 w-5') !!} Download the app
                 </a>
-                <a href="{{ $portalUrl }}" class="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-white px-7 py-4 font-bold text-[#6B0013] shadow-md ring-1 ring-slate-200 transition hover:-translate-y-0.5 hover:ring-[#6B0013]/30 sm:w-auto">
+                <a href="{{ $portalUrl }}" class="inline-flex w-full items-center justify-center gap-2 rounded-2xl px-7 py-4 font-bold text-white ring-1 ring-white/40 transition hover:-translate-y-0.5 hover:bg-white/10 sm:w-auto">
                     {{ $loggedIn ? 'Go to dashboard' : 'Staff portal log in' }} {!! $icon('arrow', 'h-4 w-4') !!}
                 </a>
             </div>
-            <ul class="mt-8 flex flex-wrap justify-center gap-x-6 gap-y-2 text-sm font-semibold text-slate-500 lg:justify-start">
-                <li class="flex items-center gap-1.5"><span class="text-emerald-600">{!! $icon('check', 'h-4 w-4') !!}</span>Free for residents</li>
-                <li class="flex items-center gap-1.5"><span class="text-emerald-600">{!! $icon('check', 'h-4 w-4') !!}</span>No approval wait</li>
-                <li class="flex items-center gap-1.5"><span class="text-emerald-600">{!! $icon('check', 'h-4 w-4') !!}</span>Covers all of Lipa City</li>
+            <ul class="mt-8 flex flex-wrap justify-center gap-x-6 gap-y-2 text-sm font-semibold text-white/70 lg:justify-start">
+                <li class="flex items-center gap-1.5"><span class="text-emerald-300">{!! $icon('check', 'h-4 w-4') !!}</span>Free for residents</li>
+                <li class="flex items-center gap-1.5"><span class="text-emerald-300">{!! $icon('check', 'h-4 w-4') !!}</span>No approval wait</li>
+                <li class="flex items-center gap-1.5"><span class="text-emerald-300">{!! $icon('check', 'h-4 w-4') !!}</span>Covers all of Lipa City</li>
             </ul>
         </div>
 
@@ -176,8 +186,8 @@
 
 <!-- ================= Live numbers ================= -->
 @if($stats['reports'] > 0)
-<section class="px-5 sm:px-8">
-    <div class="reveal mx-auto grid max-w-5xl grid-cols-3 overflow-hidden rounded-3xl bg-[#2a0009] text-white shadow-2xl shadow-red-950/20">
+<section class="relative z-10 -mt-10 px-5 sm:-mt-12 sm:px-8">
+    <div class="reveal mx-auto grid max-w-5xl grid-cols-3 overflow-hidden rounded-3xl bg-[#2a0009] ring-4 ring-[#fbf8f7] text-white shadow-2xl shadow-red-950/20">
         @foreach([
             [$stats['reports'], 'Incidents reported'],
             [$stats['resolved'], 'Resolved'],
@@ -443,10 +453,9 @@
         // Header gets a solid background after scrolling a little.
         const header = document.getElementById('site-header');
         const onScroll = () => {
-            const solid = window.scrollY > 10;
-            header.classList.toggle('bg-white/85', solid);
-            header.classList.toggle('backdrop-blur-lg', solid);
-            header.classList.toggle('shadow-sm', solid);
+            // Solid white once scrolled, or while the mobile menu is open.
+            const solid = window.scrollY > 10 || !document.getElementById('mobile-menu').classList.contains('hidden');
+            header.classList.toggle('is-solid', solid);
         };
         window.addEventListener('scroll', onScroll, { passive: true });
         onScroll();
@@ -457,6 +466,7 @@
         toggle.addEventListener('click', () => {
             const open = menu.classList.toggle('hidden') === false;
             toggle.setAttribute('aria-expanded', String(open));
+            onScroll();
         });
         menu.querySelectorAll('a').forEach(a => a.addEventListener('click', () => {
             menu.classList.add('hidden');

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'report_detail_page.dart';
 import '../services/incident_report_service.dart';
+import 'widgets/app_ui.dart';
 
 class MyReportsPage extends StatefulWidget {
   // Required so the API can filter down to just this user's own reports.
@@ -111,16 +112,12 @@ class _MyReportsPageState extends State<MyReportsPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFFF2F2F2),
-      appBar: AppBar(
-        backgroundColor: const Color(0xFFB71C1C),
-        foregroundColor: Colors.white,
-        elevation: 0,
+      appBar: gradientAppBar(
+        title: 'My Reports',
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
           onPressed: () => Navigator.pop(context),
         ),
-        title: const Text('My Reports',
-            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
         actions: [
           IconButton(
             onPressed: () => Navigator.popUntil(context, (route) => route.isFirst),

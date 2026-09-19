@@ -1,11 +1,13 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'profile_page.dart';
 import 'report_detail_page.dart';
 import 'notifications_page.dart';
 import 'live_map_page.dart';
 import '../services/incident_report_service.dart';
 import '../services/notification_service.dart';
+import 'widgets/app_ui.dart';
 
 class OfficialHomePage extends StatefulWidget {
   const OfficialHomePage({
@@ -39,6 +41,8 @@ class _OfficialHomePageState extends State<OfficialHomePage> {
   late String? _profilePhotoUrl;
 
   String _selectedIncidentType = 'All Types';
+  // null = all statuses; otherwise one of pending/reviewing/resolved.
+  String? _selectedStatus;
   int _incidentPage = 0;
   static const int _rowsPerPage = 10;
 
@@ -51,8 +55,11 @@ class _OfficialHomePageState extends State<OfficialHomePage> {
 
   List<Map<String, dynamic>> get _filteredIncidents {
     return _allIncidents.where((incident) {
-      return _selectedIncidentType == 'All Types' ||
+      final typeOk = _selectedIncidentType == 'All Types' ||
           incident['type'] == _selectedIncidentType;
+      final statusOk = _selectedStatus == null ||
+          incident['status'].toString().toLowerCase() == _selectedStatus;
+      return typeOk && statusOk;
     }).toList();
   }
 
@@ -78,6 +85,26 @@ class _OfficialHomePageState extends State<OfficialHomePage> {
   int get _incidentPageCount {
     if (_filteredIncidents.isEmpty) return 1;
     return ((_filteredIncidents.length - 1) ~/ _rowsPerPage) + 1;
+  }
+
+  int _countWithStatus(String status) => _allIncidents
+      .where((i) => i['status'].toString().toLowerCase() == status)
+      .length;
+
+  // Pending and reviewing reports still need someone to act on them.
+  // Pending first, then oldest first, so the longest-waiting report is on top.
+  List<Map<String, dynamic>> get _needsAction {
+    final list = _allIncidents.where((i) {
+      final s = i['status'].toString().toLowerCase();
+      return s == 'pending' || s == 'reviewing';
+    }).toList();
+    list.sort((a, b) {
+      final aPending = a['status'].toString().toLowerCase() == 'pending' ? 0 : 1;
+      final bPending = b['status'].toString().toLowerCase() == 'pending' ? 0 : 1;
+      if (aPending != bPending) return aPending - bPending;
+      return (a['createdAt'] as DateTime).compareTo(b['createdAt'] as DateTime);
+    });
+    return list;
   }
 
   // --- Fetch from API ---
@@ -119,13 +146,14 @@ class _OfficialHomePageState extends State<OfficialHomePage> {
       return fallback;
     }
 
+    final createdAt =
+        DateTime.tryParse(field(['created_at', 'submitted_at', 'datetime'], ''))?.toLocal();
+
     String timeAgo() {
-      final raw = field(['created_at', 'submitted_at', 'datetime'], '');
-      final dt = DateTime.tryParse(raw)?.toLocal();
-      if (dt == null) return '';
-      final diff = DateTime.now().difference(dt);
+      if (createdAt == null) return '';
+      final diff = DateTime.now().difference(createdAt);
       if (diff.inMinutes < 1) return 'Just now';
-      if (diff.inMinutes < 60) return '${diff.inMinutes} mins ago';
+      if (diff.inMinutes < 60) return '${diff.inMinutes} min${diff.inMinutes == 1 ? '' : 's'} ago';
       if (diff.inHours < 24) return '${diff.inHours} hour${diff.inHours == 1 ? '' : 's'} ago';
       return '${diff.inDays} day${diff.inDays == 1 ? '' : 's'} ago';
     }
@@ -137,6 +165,7 @@ class _OfficialHomePageState extends State<OfficialHomePage> {
       'barangay': field(['assigned_barangay', 'barangay', 'manual_location'], widget.currentUserBarangay),
       'reporter': field(['reporter_name'], 'Anonymous'),
       'time': timeAgo(),
+      'createdAt': createdAt ?? DateTime.fromMillisecondsSinceEpoch(0),
       'status': field(['status'], 'pending'),
       'report': r,
     };
@@ -184,6 +213,18 @@ class _OfficialHomePageState extends State<OfficialHomePage> {
     }
   }
 
+  // Same icon/color language as the resident's Emergency Categories grid.
+  ({IconData icon, Color color}) _categoryStyle(String type) {
+    final t = type.toLowerCase();
+    if (t.contains('fire')) return (icon: Icons.local_fire_department, color: const Color(0xFFE53935));
+    if (t.contains('accident')) return (icon: Icons.car_crash, color: const Color(0xFFF9A825));
+    if (t.contains('medical')) return (icon: Icons.favorite, color: const Color(0xFFE91E8C));
+    if (t.contains('crime') || t.contains('theft')) return (icon: Icons.remove_moderator, color: const Color(0xFF7B1FA2));
+    if (t.contains('traffic')) return (icon: Icons.traffic, color: const Color(0xFFE64A19));
+    if (t.contains('disaster') || t.contains('flood')) return (icon: Icons.thunderstorm, color: const Color(0xFF1976D2));
+    return (icon: Icons.report_outlined, color: kMuted);
+  }
+
   // ─── Live Map ───────────────────────────────────────────────────────────
   // Shows every incident currently loaded for this official's barangay
   // (unfiltered by the type dropdown — the map is meant to give the full
@@ -200,6 +241,22 @@ class _OfficialHomePageState extends State<OfficialHomePage> {
         ),
       ),
     );
+  }
+
+  void _openProfile({bool scrollToHotlines = false}) {
+    Navigator.push(context, MaterialPageRoute(builder: (_) => ProfilePage(
+      userId: widget.currentUserId,
+      fullName: widget.currentUserName,
+      username: widget.currentUserUsername,
+      email: widget.currentUserEmail,
+      phoneNumber: widget.currentUserPhone,
+      barangay: widget.currentUserBarangay,
+      accountStatus: widget.currentAccountStatus,
+      profilePhotoUrl: _profilePhotoUrl,
+      roleLabel: 'Barangay Official',
+      scrollToHotlines: scrollToHotlines,
+      onPhotoUpdated: (url) => setState(() => _profilePhotoUrl = url),
+    )));
   }
 
   // ─── Notifications ──────────────────────────────────────────────────────
@@ -240,6 +297,7 @@ class _OfficialHomePageState extends State<OfficialHomePage> {
     );
     // Refresh the badge in case notifications were read on that screen.
     _pollNotifications();
+    _fetchIncidents();
   }
 
   @override
@@ -272,39 +330,49 @@ class _OfficialHomePageState extends State<OfficialHomePage> {
 
   @override
   Widget build(BuildContext context) {
-    return WillPopScope(
-      onWillPop: _confirmExit,
-      child: Scaffold(
-      backgroundColor: const Color(0xFFF2F2F2),
-      body: SafeArea(
-        child: Column(
-          children: [
-            _buildHeader(),
-            Expanded(
-              child: RefreshIndicator(
-                onRefresh: _refreshHome,
-                color: const Color(0xFFB71C1C),
-                child: SingleChildScrollView(
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      _buildInfoCards(),
-                      const SizedBox(height: 16),
-                      _buildFilterCard(),
-                      const SizedBox(height: 16),
-                      _buildIncidentList(),
-                      const SizedBox(height: 16),
-                    ],
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      // Same as the resident home: the header gradient runs under the status bar.
+      value: const SystemUiOverlayStyle(
+        statusBarColor: Colors.transparent,
+        statusBarIconBrightness: Brightness.light,
+        statusBarBrightness: Brightness.dark,
+      ),
+      // ignore: deprecated_member_use
+      child: WillPopScope(
+        onWillPop: _confirmExit,
+        child: Scaffold(
+          backgroundColor: kPageBg,
+          body: Column(
+            children: [
+              _buildHeader(),
+              Expanded(
+                child: SafeArea(
+                  top: false,
+                  child: RefreshIndicator(
+                    onRefresh: _refreshHome,
+                    color: kBrandRed,
+                    child: SingleChildScrollView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _buildInfoCards(),
+                          const SizedBox(height: 16),
+                          _buildStatusOverview(),
+                          const SizedBox(height: 20),
+                          _buildIncidentList(),
+                          const SizedBox(height: 20),
+                        ],
+                      ),
+                    ),
                   ),
                 ),
               ),
-            ),
-            _buildBottomBar(),
-          ],
+              _buildBottomBar(),
+            ],
+          ),
         ),
-      ),
       ),
     );
   }
@@ -312,13 +380,13 @@ class _OfficialHomePageState extends State<OfficialHomePage> {
   // ─── Header ────────────────────────────────────────────────────────────────
   Widget _buildHeader() {
     return Container(
-      decoration: const BoxDecoration(gradient: LinearGradient(colors: [Color(0xFF7F1024), Color(0xFFB42336)])),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      decoration: const BoxDecoration(gradient: LinearGradient(colors: [kBrandDark, kBrandRed])),
+      padding: EdgeInsets.fromLTRB(16, MediaQuery.of(context).padding.top + 12, 16, 12),
       child: Row(
         children: [
           Container(width: 40, height: 40, padding: const EdgeInsets.all(2), decoration: const BoxDecoration(color: Color(0x33FFFFFF), shape: BoxShape.circle), child: ClipOval(child: Image.asset('assets/images/LC_logo.jpg', fit: BoxFit.cover))),
           const SizedBox(width: 8),
-          const Text('ResQ-Lipa', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800)),
+          const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('ResQ-Lipa', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800)), Text('Barangay official portal', style: TextStyle(color: Color(0xFFEFCAD0), fontSize: 11))]),
           const Spacer(),
           IconButton(
             onPressed: _openNotificationsPage,
@@ -354,20 +422,7 @@ class _OfficialHomePageState extends State<OfficialHomePage> {
             ),
           ),
           IconButton(
-            onPressed: () {
-              Navigator.push(context, MaterialPageRoute(builder: (_) => ProfilePage(
-                userId: widget.currentUserId,
-                fullName: widget.currentUserName,
-                username: widget.currentUserUsername,
-                email: widget.currentUserEmail,
-                phoneNumber: widget.currentUserPhone,
-                barangay: widget.currentUserBarangay,
-                accountStatus: widget.currentAccountStatus,
-                profilePhotoUrl: _profilePhotoUrl,
-                roleLabel: 'Barangay Official',
-                onPhotoUpdated: (url) => setState(() => _profilePhotoUrl = url),
-              )));
-            },
+            onPressed: _openProfile,
             icon: const Icon(Icons.person_outline, color: Colors.white, size: 26),
           ),
         ],
@@ -376,118 +431,101 @@ class _OfficialHomePageState extends State<OfficialHomePage> {
   }
 
   // ─── Info Cards ────────────────────────────────────────────────────────────
+  // Styled like the resident's "Current Location" card.
   Widget _buildInfoCards() {
-    return Column(
-      children: [
-        _infoCard(
-          icon: Icons.assignment_ind_outlined,
-          label: 'Assigned Barangay',
-          value: widget.currentUserBarangay.isEmpty
-                  ? 'No assigned barangay'
-                  : widget.currentUserBarangay,
-        ),
-      ],
-    );
-  }
+    final barangay = widget.currentUserBarangay.trim();
+    final display = barangay.isEmpty
+        ? 'No assigned barangay'
+        : '${barangay.toLowerCase().startsWith('barangay') ? barangay : 'Barangay $barangay'}, Lipa City';
 
-  Widget _infoCard({
-    required IconData icon,
-    required String label,
-    required String value,
-  }) {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      decoration: BoxDecoration(
-        color: const Color(0xFFB71C1C).withOpacity(0.85),
-        borderRadius: BorderRadius.circular(12),
-      ),
+      decoration: heroCardDecoration(),
       child: Row(
         children: [
-          Icon(icon, color: Colors.white70, size: 18),
+          const Icon(Icons.assignment_ind_outlined, color: Colors.white70, size: 18),
           const SizedBox(width: 8),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(label,
-                  style: const TextStyle(
-                      color: Colors.white70,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w500)),
-              const SizedBox(height: 2),
-              Text(value,
-                  style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 14,
-                      fontWeight: FontWeight.bold)),
-            ],
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Assigned Barangay',
+                    style: TextStyle(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.w500)),
+                const SizedBox(height: 2),
+                Text(display,
+                    style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.bold)),
+              ],
+            ),
+          ),
+          IconButton(
+            onPressed: _isLoadingIncidents ? null : _refreshHome,
+            icon: const Icon(Icons.refresh, color: Colors.white70, size: 18),
+            tooltip: 'Refresh incidents',
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(),
           ),
         ],
       ),
     );
   }
 
-  // ─── Filter Card ───────────────────────────────────────────────────────────
-  Widget _buildFilterCard() {
-    final filtered = _filteredIncidents;
-    final total = _allIncidents.length;
+  // ─── Status overview ───────────────────────────────────────────────────────
+  // Tapping a tile filters the incident list to that status; tapping it again clears it.
+  Widget _buildStatusOverview() {
+    Widget tile(String status, IconData icon) {
+      final color = _statusColor(status);
+      final selected = _selectedStatus == status;
+      return Expanded(
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: () => setState(() {
+            _selectedStatus = selected ? null : status;
+            _incidentPage = 0;
+          }),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 150),
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            decoration: BoxDecoration(
+              color: selected ? color.withOpacity(0.12) : Colors.transparent,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: selected ? color : Colors.transparent),
+            ),
+            child: Column(
+              children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(color: color.withOpacity(0.15), shape: BoxShape.circle),
+                  child: Icon(icon, color: color, size: 20),
+                ),
+                const SizedBox(height: 6),
+                Text('${_countWithStatus(status)}',
+                    style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: kInk)),
+                Text(_statusLabel(status), style: const TextStyle(fontSize: 12, color: Color(0xFF333333))),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
 
     return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-      ),
+      padding: const EdgeInsets.all(16),
+      decoration: cardDecoration(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text('Filter Incident Type',
-                      style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 14,
-                          color: Color(0xFF1A2B4A))),
-                  Text(
-                    widget.currentUserBarangay.isEmpty
-                            ? 'Assigned barangay'
-                            : widget.currentUserBarangay,
-                    style: TextStyle(fontSize: 12, color: Colors.grey[600]),
-                  ),
-                ],
-              ),
-              const Icon(Icons.filter_list, color: Colors.grey),
-            ],
-          ),
+          const Text('Incident Overview',
+              style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: kInk)),
           const SizedBox(height: 12),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text('Incident Type',
-                  style: TextStyle(fontSize: 12, color: Colors.grey)),
-              const SizedBox(height: 4),
-              _filterDropdown(
-                value: _selectedIncidentType,
-                items: _incidentTypeOptions,
-                onChanged: (val) => setState(() {
-                  _selectedIncidentType = val!;
-                  _incidentPage = 0;
-                }),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Text(
-            'Showing ${filtered.length} of $total incidents',
-            style: const TextStyle(
-                fontSize: 12,
-                color: Color(0xFF1976D2),
-                fontWeight: FontWeight.w500),
-          ),
+          Row(children: [
+            tile('pending', Icons.hourglass_top_outlined),
+            const SizedBox(width: 8),
+            tile('reviewing', Icons.rate_review_outlined),
+            const SizedBox(width: 8),
+            tile('resolved', Icons.check_circle_outline),
+          ]),
         ],
       ),
     );
@@ -499,11 +537,11 @@ class _OfficialHomePageState extends State<OfficialHomePage> {
     required ValueChanged<String?> onChanged,
   }) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 12),
       decoration: BoxDecoration(
-        border: Border.all(color: const Color(0xFFE0E0E0)),
-        borderRadius: BorderRadius.circular(8),
-        color: const Color(0xFFF5F5F5),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+        borderRadius: BorderRadius.circular(12),
+        color: const Color(0xFFF8FAFC),
       ),
       child: DropdownButtonHideUnderline(
         child: DropdownButton<String>(
@@ -524,80 +562,94 @@ class _OfficialHomePageState extends State<OfficialHomePage> {
   Widget _buildIncidentList() {
     final incidents = _filteredIncidents;
     final pagedIncidents = _pagedIncidents;
+    final hasFilter = _selectedStatus != null || _selectedIncidentType != 'All Types';
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            const Text('Barangay Incidents',
-                style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.bold,
-                    color: Color(0xFF1A2B4A))),
-            Row(
-              children: [
-                IconButton(
-                  tooltip: 'Refresh reports',
-                  onPressed: _isLoadingIncidents ? null : _refreshHome,
-                  icon: const Icon(Icons.refresh, color: Color(0xFF1976D2)),
-                  visualDensity: VisualDensity.compact,
-                ),
-                GestureDetector(
-                  onTap: _openLiveMap,
-                  child: const Text('View Map',
-                      style: TextStyle(
-                          fontSize: 13,
-                          color: Color(0xFF1976D2),
-                          fontWeight: FontWeight.w500)),
-                ),
-              ],
-            ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        if (_isLoadingIncidents)
-          const Center(
-            child: Padding(
-              padding: EdgeInsets.symmetric(vertical: 30),
-              child: CircularProgressIndicator(color: Color(0xFFB71C1C)),
-            ),
-          )
-        else if (incidents.isEmpty)
-          const Center(
-            child: Padding(
-              padding: EdgeInsets.symmetric(vertical: 30),
-              child: Text('No incidents found.',
-                  style: TextStyle(color: Colors.grey)),
-            ),
-          )
-        else
-          Column(
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: cardDecoration(),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              ListView.separated(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                itemCount: pagedIncidents.length,
-                separatorBuilder: (_, __) => const SizedBox(height: 10),
-                itemBuilder: (context, index) =>
-                    _buildIncidentCard(pagedIncidents[index]),
+              const Text('Barangay Incidents',
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: kInk)),
+              GestureDetector(
+                onTap: _openLiveMap,
+                child: const Text('View Map',
+                    style: TextStyle(fontSize: 13, color: Color(0xFFB71C1C), fontWeight: FontWeight.w500)),
               ),
-              const SizedBox(height: 12),
+            ],
+          ),
+          const SizedBox(height: 12),
+          _filterDropdown(
+            value: _selectedIncidentType,
+            items: _incidentTypeOptions,
+            onChanged: (val) => setState(() {
+              _selectedIncidentType = val!;
+              _incidentPage = 0;
+            }),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Showing ${incidents.length} of ${_allIncidents.length} incidents'
+                  '${_selectedStatus != null ? ' · ${_statusLabel(_selectedStatus!)}' : ''}',
+                  style: const TextStyle(fontSize: 12, color: kMuted),
+                ),
+              ),
+              if (hasFilter)
+                GestureDetector(
+                  onTap: () => setState(() {
+                    _selectedStatus = null;
+                    _selectedIncidentType = 'All Types';
+                    _incidentPage = 0;
+                  }),
+                  child: const Text('Clear filters',
+                      style: TextStyle(fontSize: 12, color: Color(0xFFB71C1C), fontWeight: FontWeight.w600)),
+                ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          if (_isLoadingIncidents)
+            const Center(
+              child: Padding(
+                padding: EdgeInsets.symmetric(vertical: 30),
+                child: CircularProgressIndicator(color: Color(0xFFB71C1C)),
+              ),
+            )
+          else if (incidents.isEmpty)
+            const Center(
+              child: Padding(
+                padding: EdgeInsets.symmetric(vertical: 30),
+                child: Text('No incidents found.', style: TextStyle(color: Colors.grey)),
+              ),
+            )
+          else ...[
+            ListView.separated(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: pagedIncidents.length,
+              separatorBuilder: (_, __) => const Divider(height: 1),
+              itemBuilder: (context, index) => _buildIncidentRow(pagedIncidents[index]),
+            ),
+            if (_incidentPageCount > 1) ...[
+              const Divider(height: 1),
               _buildPaginationControls(
                 totalRows: incidents.length,
                 currentPage: _incidentPage,
                 pageCount: _incidentPageCount,
-                onPrevious: _incidentPage == 0
-                    ? null
-                    : () => setState(() => _incidentPage--),
-                onNext: _incidentPage >= _incidentPageCount - 1
-                    ? null
-                    : () => setState(() => _incidentPage++),
+                onPrevious: _incidentPage == 0 ? null : () => setState(() => _incidentPage--),
+                onNext: _incidentPage >= _incidentPageCount - 1 ? null : () => setState(() => _incidentPage++),
               ),
             ],
-          ),
-      ],
+          ],
+        ],
+      ),
     );
   }
 
@@ -612,187 +664,219 @@ class _OfficialHomePageState extends State<OfficialHomePage> {
     final pageEnd = currentPage * _rowsPerPage + _rowsPerPage;
     final end = pageEnd > totalRows ? totalRows : pageEnd;
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-      ),
+    return Padding(
+      padding: const EdgeInsets.only(top: 4),
       child: Row(
         children: [
           Expanded(
-            child: Text(
-              'Rows $start-$end of $totalRows',
-              style: const TextStyle(fontSize: 12, color: Colors.grey),
-            ),
+            child: Text('$start–$end of $totalRows', style: const TextStyle(fontSize: 12, color: Colors.grey)),
           ),
-          IconButton(
-            tooltip: 'Previous page',
-            onPressed: onPrevious,
-            icon: const Icon(Icons.chevron_left),
-          ),
-          Text(
-            '${currentPage + 1} / $pageCount',
-            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-          ),
-          IconButton(
-            tooltip: 'Next page',
-            onPressed: onNext,
-            icon: const Icon(Icons.chevron_right),
-          ),
+          IconButton(tooltip: 'Previous page', onPressed: onPrevious, icon: const Icon(Icons.chevron_left)),
+          Text('${currentPage + 1} / $pageCount', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+          IconButton(tooltip: 'Next page', onPressed: onNext, icon: const Icon(Icons.chevron_right)),
         ],
       ),
     );
   }
 
-  Widget _buildIncidentCard(Map<String, dynamic> incident) {
+  // List row in the same style as the resident's "My Recent Reports".
+  Widget _buildIncidentRow(Map<String, dynamic> incident) {
     final status = incident['status']?.toString() ?? 'pending';
     final statusColor = _statusColor(status);
+    final style = _categoryStyle(incident['type'].toString());
 
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.04),
-            blurRadius: 6,
-            offset: const Offset(0, 2),
-          ),
-        ],
+    return InkWell(
+      onTap: () => _openReportDetails(incident),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        child: Row(
+          children: [
+            Container(
+              width: 42,
+              height: 42,
+              decoration: BoxDecoration(color: style.color.withOpacity(0.15), shape: BoxShape.circle),
+              child: Icon(style.icon, color: style.color, size: 20),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(incident['type'],
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: kInk)),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: statusColor.withOpacity(0.12),
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(_statusLabel(status),
+                            style: TextStyle(color: statusColor, fontSize: 11, fontWeight: FontWeight.w800)),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Row(
+                    children: [
+                      Text(incident['code'], style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                      const SizedBox(width: 6),
+                      const Icon(Icons.location_on_outlined, size: 12, color: Colors.grey),
+                      const SizedBox(width: 2),
+                      Expanded(
+                        child: Text(incident['barangay'],
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 2),
+                  Text('${incident['reporter']}  •  ${incident['time']}',
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 11, color: Colors.grey)),
+                ],
+              ),
+            ),
+            const SizedBox(width: 4),
+            const Icon(Icons.chevron_right, color: Color(0xFFCBD5E1)),
+          ],
+        ),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Row 1: incident type
-          Row(
+    );
+  }
+
+  // ─── Respond queue (center button) ─────────────────────────────────────────
+  // The official's main action: jump straight to the reports that still need a response.
+  Future<void> _openRespondQueue() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (sheetContext) {
+        final queue = _needsAction;
+        return DraggableScrollableSheet(
+          expand: false,
+          initialChildSize: queue.isEmpty ? 0.35 : 0.6,
+          minChildSize: 0.3,
+          maxChildSize: 0.9,
+          builder: (context, controller) => Column(
             children: [
+              const SizedBox(height: 10),
+              Container(width: 40, height: 4, decoration: BoxDecoration(color: const Color(0xFFE2E8F0), borderRadius: BorderRadius.circular(2))),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 40,
+                      height: 40,
+                      decoration: const BoxDecoration(color: Color(0xFFFFE9EC), shape: BoxShape.circle),
+                      child: const Icon(Icons.emergency_share_rounded, color: kBrandRed, size: 22),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text('Needs Response', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: kInk)),
+                          Text(
+                            queue.isEmpty
+                                ? 'Nothing waiting right now'
+                                : '${queue.length} report${queue.length == 1 ? '' : 's'} · longest-waiting first',
+                            style: const TextStyle(fontSize: 12, color: kMuted),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Divider(height: 20),
               Expanded(
-                child: Text(incident['type'],
-                    style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 15,
-                        color: Color(0xFF1A2B4A))),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                decoration: BoxDecoration(
-                  color: statusColor.withOpacity(0.12),
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                child: Text(
-                  _statusLabel(status),
-                  style: TextStyle(
-                    color: statusColor,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
+                child: queue.isEmpty
+                    ? const Center(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.verified_outlined, color: Color(0xFF388E3C), size: 40),
+                            SizedBox(height: 8),
+                            Text('All caught up.', style: TextStyle(color: kMuted, fontWeight: FontWeight.w600)),
+                          ],
+                        ),
+                      )
+                    : ListView.separated(
+                        controller: controller,
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        itemCount: queue.length,
+                        separatorBuilder: (_, __) => const Divider(height: 1),
+                        itemBuilder: (_, i) => _buildIncidentRow(queue[i]),
+                      ),
               ),
             ],
           ),
-          const SizedBox(height: 6),
-          // Row 2: code + location
-          Row(
-            children: [
-              Text(incident['code'],
-                  style: const TextStyle(fontSize: 12, color: Colors.grey)),
-              const SizedBox(width: 6),
-              const Icon(Icons.location_on_outlined,
-                  size: 12, color: Colors.grey),
-              const SizedBox(width: 2),
-              Text(incident['barangay'],
-                  style: const TextStyle(fontSize: 12, color: Colors.grey)),
-            ],
-          ),
-          const SizedBox(height: 6),
-          // Row 3: reporter + time + update button
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                'Reporter: ${incident['reporter']}  •  ${incident['time']}',
-                style: const TextStyle(fontSize: 11, color: Colors.grey),
-              ),
-              SizedBox(
-                height: 32,
-                child: ElevatedButton.icon(
-                  onPressed: () => _openReportDetails(incident),
-                  icon: const Icon(Icons.visibility_outlined, size: 13),
-                  label: const Text('View',
-                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF1976D2),
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8)),
-                    elevation: 0,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
+        );
+      },
     );
   }
 
-  // ─── Bottom Bar ────────────────────────────────────────────────────────────
+  // ─── Bottom Bar — same layout as the resident's, with Respond in the middle ─
   Widget _buildBottomBar() {
+    final pendingCount = _needsAction.length;
     return Container(
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(top: BorderSide(color: Color(0xFFE0E0E0))),
-      ),
-      padding: const EdgeInsets.symmetric(vertical: 10),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-        children: [
-          _bottomBarItem(
-            icon: Icons.map_outlined,
-            label: 'Live Map',
-            sublabel: 'Track incidents',
-            onTap: _openLiveMap,
+      height: 78,
+      decoration: const BoxDecoration(color: Colors.white, border: Border(top: BorderSide(color: Color(0xFFE2E8F0)))),
+      child: Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+        IconButton(tooltip: 'Live Map', icon: const Icon(Icons.map_outlined, color: kMuted), onPressed: _openLiveMap),
+        Transform.translate(
+          offset: const Offset(0, -20),
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Material(
+                color: kBrandRed,
+                elevation: 6,
+                shape: const CircleBorder(),
+                child: IconButton(
+                  tooltip: 'Respond to reports',
+                  iconSize: 30,
+                  padding: const EdgeInsets.all(18),
+                  icon: const Icon(Icons.emergency_share_rounded, color: Colors.white),
+                  onPressed: _openRespondQueue,
+                ),
+              ),
+              if (pendingCount > 0)
+                Positioned(
+                  top: -2,
+                  right: -2,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                    constraints: const BoxConstraints(minWidth: 20, minHeight: 20),
+                    decoration: BoxDecoration(
+                      color: Colors.orange,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: Colors.white, width: 2),
+                    ),
+                    child: Text(
+                      pendingCount > 99 ? '99+' : '$pendingCount',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800),
+                    ),
+                  ),
+                ),
+            ],
           ),
-          _bottomBarItem(
-            icon: Icons.phone_outlined,
-            label: 'Hotlines',
-            sublabel: 'Emergency contacts',
-            iconColor: const Color(0xFF388E3C),
-            onTap: () {
-              // TODO: Navigator.push to HotlinesPage
-            },
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _bottomBarItem({
-    required IconData icon,
-    required String label,
-    required String sublabel,
-    required VoidCallback onTap,
-    Color iconColor = const Color(0xFF1A2B4A),
-  }) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, color: iconColor, size: 28),
-          const SizedBox(height: 4),
-          Text(label,
-              style: const TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFF1A2B4A))),
-          Text(sublabel,
-              style: const TextStyle(fontSize: 10, color: Color(0xFF5B8DB8))),
-        ],
-      ),
+        ),
+        IconButton(
+          tooltip: 'Hotlines',
+          icon: const Icon(Icons.phone_in_talk_outlined, color: kMuted),
+          onPressed: () => _openProfile(scrollToHotlines: true),
+        ),
+      ]),
     );
   }
 }

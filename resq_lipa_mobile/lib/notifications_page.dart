@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../services/notification_service.dart';
 import '../services/incident_report_service.dart';
 import 'report_detail_page.dart';
+import 'widgets/app_ui.dart';
 
 class NotificationsPage extends StatefulWidget {
   const NotificationsPage({
@@ -151,60 +152,129 @@ class _NotificationsPageState extends State<NotificationsPage> {
 
   @override
   Widget build(BuildContext context) {
+    final unread = _notifications.where((n) => n['is_read'] != true).length;
     return Scaffold(
-      backgroundColor: const Color(0xFFF2F2F2),
-      appBar: AppBar(
-        backgroundColor: const Color(0xFFB42336),
-        foregroundColor: Colors.white,
-        title: const Text('Notifications'),
+      backgroundColor: kPageBg,
+      appBar: gradientAppBar(
+        title: 'Notifications',
         actions: [
           TextButton(
-            onPressed: _notifications.isEmpty ? null : _clearAll,
-            child: const Text('Clear All',
-                style: TextStyle(color: Colors.white)),
+            onPressed: _notifications.isEmpty ? null : _confirmClearAll,
+            child: Text('Clear All',
+                style: TextStyle(color: _notifications.isEmpty ? Colors.white38 : Colors.white)),
           ),
         ],
       ),
       body: _isLoading
           ? const Center(
               child: CircularProgressIndicator(color: Color(0xFFB71C1C)))
-          : _notifications.isEmpty
-              ? const Center(
-                  child: Text('No notifications yet.',
-                      style: TextStyle(color: Colors.grey)))
-              : RefreshIndicator(
-                  onRefresh: _load,
-                  child: ListView(
-                    padding: const EdgeInsets.all(12),
-                    children: [
-                      ..._pagedNotifications.map(_buildNotificationTile),
-                      const SizedBox(height: 12),
-                      _buildPaginationControls(),
-                    ],
-                  ),
-                ),
+          : RefreshIndicator(
+              onRefresh: _load,
+              color: kBrandRed,
+              child: _notifications.isEmpty
+                  ? ListView(
+                      children: [
+                        const SizedBox(height: 120),
+                        Center(
+                          child: Container(
+                            width: 72,
+                            height: 72,
+                            decoration: const BoxDecoration(color: Color(0xFFFFE9EC), shape: BoxShape.circle),
+                            child: const Icon(Icons.notifications_none_rounded, color: kBrandRed, size: 36),
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        const Center(
+                          child: Text("You're all caught up",
+                              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: kInk)),
+                        ),
+                        const SizedBox(height: 4),
+                        const Center(
+                          child: Text('New report updates will show up here.',
+                              style: TextStyle(color: kMuted, fontSize: 13)),
+                        ),
+                      ],
+                    )
+                  : ListView(
+                      padding: const EdgeInsets.all(16),
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.only(left: 4, bottom: 10),
+                          child: Text(
+                            unread == 0 ? 'All read' : '$unread unread',
+                            style: const TextStyle(fontSize: 12, color: kMuted, fontWeight: FontWeight.w600),
+                          ),
+                        ),
+                        ..._pagedNotifications.map(_buildNotificationTile),
+                        if (_pageCount > 1) ...[
+                          const SizedBox(height: 4),
+                          _buildPaginationControls(),
+                        ],
+                      ],
+                    ),
+            ),
     );
+  }
+
+  Future<void> _confirmClearAll() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        title: const Text('Clear all notifications?'),
+        content: const Text('This removes every notification from this list.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            style: FilledButton.styleFrom(backgroundColor: kBrandRed),
+            child: const Text('Clear'),
+          ),
+        ],
+      ),
+    );
+    if (ok == true) _clearAll();
+  }
+
+  // Picks an icon/color from the notification text so status changes read at a glance.
+  ({IconData icon, Color color}) _notificationStyle(Map<String, dynamic> n) {
+    final text = '${n['title'] ?? ''} ${n['message'] ?? ''}'.toLowerCase();
+    if (text.contains('resolved')) return (icon: Icons.check_circle_outline, color: const Color(0xFF388E3C));
+    if (text.contains('dismissed')) return (icon: Icons.cancel_outlined, color: const Color(0xFF757575));
+    if (text.contains('reviewing')) return (icon: Icons.rate_review_outlined, color: const Color(0xFF1976D2));
+    return (icon: Icons.warning_amber_rounded, color: kBrandRed);
   }
 
   Widget _buildNotificationTile(Map<String, dynamic> n) {
     final isRead = n['is_read'] == true;
+    final style = _notificationStyle(n);
     return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.only(bottom: 10),
       child: GestureDetector(
         onTap: () => _openNotification(n),
         child: Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: isRead ? Colors.white : const Color(0xFFFFF3F3),
-            borderRadius: BorderRadius.circular(12),
-            border: isRead ? null : Border.all(color: const Color(0xFFFFC9CF)),
+            color: isRead ? Colors.white : const Color(0xFFFFF5F6),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: isRead ? Colors.transparent : const Color(0xFFFFC9CF)),
+            boxShadow: [
+              BoxShadow(color: Colors.black.withOpacity(0.04), blurRadius: 10, offset: const Offset(0, 3)),
+            ],
           ),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(Icons.warning_amber_rounded,
-                  color: isRead ? Colors.grey : const Color(0xFFB42336)),
-              const SizedBox(width: 10),
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: (isRead ? Colors.grey : style.color).withOpacity(0.12),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(style.icon, color: isRead ? Colors.grey : style.color, size: 20),
+              ),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -253,7 +323,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)),
+      decoration: cardDecoration(radius: 16),
       child: Row(
         children: [
           Expanded(

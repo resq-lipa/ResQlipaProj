@@ -313,11 +313,18 @@ class _RegisterPageState extends State<RegisterPage> {
       _idBack != null ||
       _acceptedPolicy;
 
-  void _openSystemPolicy() {
-    Navigator.push(
+  Future<void> _openSystemPolicy() async {
+    final agreed = await Navigator.push<bool>(
       context,
-      MaterialPageRoute(builder: (_) => const SystemPolicyPage()),
+      MaterialPageRoute(builder: (_) => const SystemPolicyPage(requireAcceptance: true)),
     );
+    // Tapping "I Agree" on the policy page ticks the checkbox for them.
+    if (agreed == true && mounted) {
+      setState(() {
+        _acceptedPolicy = true;
+        _fieldErrors.remove('policy');
+      });
+    }
   }
 
   Future<bool> _confirmLeaveRegistration() async {

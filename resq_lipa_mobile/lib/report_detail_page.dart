@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../services/incident_report_service.dart';
+import 'widgets/app_ui.dart';
 
 const double _lipaNorthLat = 14.0200;
 const double _lipaSouthLat = 13.8750;
@@ -313,7 +314,7 @@ class _ReportDetailPageState extends State<ReportDetailPage> {
                         style: TextStyle(fontWeight: FontWeight.bold),
                       ),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFFB71C1C),
+                        backgroundColor: kBrandRed,
                         foregroundColor: Colors.white,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12),
@@ -398,16 +399,13 @@ class _ReportDetailPageState extends State<ReportDetailPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF2F2F2),
-      appBar: AppBar(
-        backgroundColor: const Color(0xFFB71C1C),
-        foregroundColor: Colors.white,
-        elevation: 0,
+      backgroundColor: kPageBg,
+      appBar: gradientAppBar(
+        title: 'Report Details',
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
           onPressed: () => Navigator.pop(context),
         ),
-        title: const Text('Report Details', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
         actions: [
           IconButton(
             onPressed: () => Navigator.popUntil(context, (route) => route.isFirst),
@@ -441,34 +439,46 @@ class _ReportDetailPageState extends State<ReportDetailPage> {
   }
 
   Widget _buildHeaderCard() {
+    final color = _statusColor(_status);
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: const Color(0xFFB71C1C),
-        borderRadius: BorderRadius.circular(16),
-      ),
+      decoration: heroCardDecoration(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('Report', style: TextStyle(color: Colors.white70, fontSize: 12)),
-          const SizedBox(height: 8),
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Expanded(
-                child: Text(_code,
-                    style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold),
-                    overflow: TextOverflow.ellipsis),
+              const Text('Report', style: TextStyle(color: Colors.white70, fontSize: 12)),
+              const Spacer(),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(999)),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(_statusIcon(_status), color: color, size: 13),
+                    const SizedBox(width: 4),
+                    Text(_statusLabel(_status),
+                        style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.w800)),
+                  ],
+                ),
               ),
             ],
           ),
+          const SizedBox(height: 6),
+          Text(_code,
+              style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold),
+              overflow: TextOverflow.ellipsis),
           const SizedBox(height: 10),
           Row(
             children: [
               const Icon(Icons.category_outlined, color: Colors.white70, size: 15),
               const SizedBox(width: 4),
-              Text(_category, style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600)),
+              Expanded(
+                child: Text(_category,
+                    style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600)),
+              ),
             ],
           ),
           const SizedBox(height: 6),
@@ -484,6 +494,22 @@ class _ReportDetailPageState extends State<ReportDetailPage> {
     );
   }
 
+  // Card title with a small tinted icon, shared by every section below.
+  Widget _sectionTitle(IconData icon, String title) {
+    return Row(
+      children: [
+        Container(
+          width: 30,
+          height: 30,
+          decoration: const BoxDecoration(color: Color(0xFFFFE9EC), shape: BoxShape.circle),
+          child: Icon(icon, color: kBrandRed, size: 16),
+        ),
+        const SizedBox(width: 10),
+        Text(title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: kInk)),
+      ],
+    );
+  }
+
   Widget _buildStatusCard(BuildContext context) {
     final color = _statusColor(_status);
     final canChange = widget.canUpdateStatus &&
@@ -495,10 +521,7 @@ class _ReportDetailPageState extends State<ReportDetailPage> {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-      ),
+      decoration: cardDecoration(radius: 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -604,7 +627,7 @@ class _ReportDetailPageState extends State<ReportDetailPage> {
                   style: const TextStyle(fontWeight: FontWeight.bold),
                 ),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF1976D2),
+                  backgroundColor: kBrandRed,
                   foregroundColor: Colors.white,
                   disabledBackgroundColor: const Color(0xFF90A4AE),
                   shape: RoundedRectangleBorder(
@@ -623,13 +646,12 @@ class _ReportDetailPageState extends State<ReportDetailPage> {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
+      decoration: cardDecoration(radius: 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('Description',
-              style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Color(0xFF1A2B4A))),
-          const SizedBox(height: 8),
+          _sectionTitle(Icons.notes_rounded, 'Description'),
+          const SizedBox(height: 10),
           Text(_description, style: const TextStyle(fontSize: 13, color: Color(0xFF444444), height: 1.4)),
         ],
       ),
@@ -647,12 +669,11 @@ class _ReportDetailPageState extends State<ReportDetailPage> {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
+      decoration: cardDecoration(radius: 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('Location',
-              style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Color(0xFF1A2B4A))),
+          _sectionTitle(Icons.place_outlined, 'Location'),
           const SizedBox(height: 10),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -715,7 +736,7 @@ class _ReportDetailPageState extends State<ReportDetailPage> {
                         shape: const CircleBorder(),
                         elevation: 2,
                         child: IconButton(
-                          icon: const Icon(Icons.fullscreen, color: Color(0xFF1976D2)),
+                          icon: const Icon(Icons.fullscreen, color: kBrandRed),
                           tooltip: 'Open full map',
                           onPressed: () => _openMap(context),
                         ),
@@ -737,7 +758,7 @@ class _ReportDetailPageState extends State<ReportDetailPage> {
                   style: const TextStyle(fontWeight: FontWeight.bold),
                 ),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF1976D2),
+                  backgroundColor: kBrandRed,
                   foregroundColor: Colors.white,
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                 ),
@@ -755,8 +776,8 @@ class _ReportDetailPageState extends State<ReportDetailPage> {
                   style: const TextStyle(fontWeight: FontWeight.bold),
                 ),
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: const Color(0xFF1976D2),
-                  side: const BorderSide(color: Color(0xFF1976D2)),
+                  foregroundColor: kBrandRed,
+                  side: const BorderSide(color: kBrandRed),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                 ),
               ),
@@ -786,12 +807,11 @@ class _ReportDetailPageState extends State<ReportDetailPage> {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
+      decoration: cardDecoration(radius: 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Photos (${urls.length})',
-              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Color(0xFF1A2B4A))),
+          _sectionTitle(Icons.photo_library_outlined, 'Photos (${urls.length})'),
           const SizedBox(height: 12),
           GridView.builder(
             shrinkWrap: true,
@@ -841,12 +861,11 @@ class _ReportDetailPageState extends State<ReportDetailPage> {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
+      decoration: cardDecoration(radius: 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('Reporter Info',
-              style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Color(0xFF1A2B4A))),
+          _sectionTitle(Icons.person_outline, 'Reporter Info'),
           const SizedBox(height: 10),
           Row(
             children: [
@@ -1069,10 +1088,8 @@ class _ReportLocationMapPageState extends State<ReportLocationMapPage> {
     final hasRoute = _routePoints.length >= 2;
 
     return Scaffold(
-      appBar: AppBar(
-        backgroundColor: const Color(0xFFB71C1C),
-        foregroundColor: Colors.white,
-        title: Text(widget.title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+      appBar: gradientAppBar(
+        title: widget.title,
         actions: [
           if (widget.enableRouting)
             IconButton(

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'report_detail_page.dart';
+import 'widgets/app_ui.dart';
 
 // Falls back to the Lipa City center when there are no located incidents yet.
 const double _lipaNorthLat = 14.0200;
@@ -127,14 +128,8 @@ class _LiveMapPageState extends State<LiveMapPage> {
     final missingCount = _filteredIncidents.length - points.length;
 
     return Scaffold(
-      appBar: AppBar(
-        backgroundColor: const Color(0xFFB42336),
-        foregroundColor: Colors.white,
-        elevation: 0,
-        title: Text(
-          widget.barangay.isEmpty ? 'Live Map' : 'Live Map · ${widget.barangay}',
-          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-        ),
+      appBar: gradientAppBar(
+        title: widget.barangay.isEmpty ? 'Live Map' : 'Live Map · ${widget.barangay}',
       ),
       body: Stack(
         children: [

@@ -1,0 +1,162 @@
+# Deploying ResQ-Lipa to Namecheap Stellar Plus (resqlipa.online)
+
+Run these in order. Each step says whether it happens in **cPanel** (browser)
+or **SSH** (terminal, once SSH access is enabled on the hosting account).
+
+## 0. Prerequisites
+- Domain `resqlipa.online` and Stellar Plus hosting are active (same Namecheap account).
+- SSH access enabled for the hosting account (cPanel > Manage Shell, or ask
+  Namecheap support to enable it if you don't see the option).
+- You have: a Gemini API key, Firebase service-account JSON, and either an
+  SMTP provider or Namecheap Private Email for sending OTP mail.
+
+## 1. Create the PostgreSQL database (cPanel)
+cPanel > **PostgreSQL Databases**:
+1. Create a database (e.g. `resqlipa`) — cPanel will name it `cpaneluser_resqlipa`.
+2. Create a database user with a strong password.
+3. Add the user to the database with **All Privileges**.
+4. Note the final database name, username, and password — you'll need them in step 5.
+
+## 2. Upload the code
+**Recommended: zip upload via File Manager** (simpler, no GitHub token
+needed). Locally, zip just the `resq_lipa_api` folder's contents —
+excluding `vendor/`, `node_modules/`, `.venv/`, `.git/`, and `.env` (these
+get rebuilt/recreated on the server, no need to upload them). In cPanel
+File Manager: create a folder named `resq_lipa_api` in your home directory,
+enter it, Upload the zip, then Extract it there, so you end up with
+`~/resq_lipa_api/app`, `~/resq_lipa_api/public`, etc.
+
+**Alternative: git clone (SSH)**, if you'd rather pull from GitHub:
+```bash
+cd ~
+git clone https://<YOUR_GITHUB_TOKEN>@github.com/Vanjobee/ResQlipaProj.git
+mv ResQlipaProj/resq_lipa_api resq_lipa_api
+rm -rf ResQlipaProj   # drops the mobile app folder, not needed on the server
+```
+(The repo is a monorepo and private, so a plain `git clone <url>` won't
+work as-is — generate a GitHub Personal Access Token first: GitHub >
+Settings > Developer settings > Personal access tokens > Tokens (classic) >
+Generate new token, scope `repo` — and use it in place of
+`<YOUR_GITHUB_TOKEN>` above.)
+
+Either way, you should end up with a folder at exactly `~/resq_lipa_api`,
+which every path further down this guide assumes.
+
+## 3. Point the domain at Laravel's `public/` folder
+Laravel's entry point is `public/index.php`; everything else (`app/`, `.env`,
+`vendor/`, `storage/`) must stay **outside** the web root.
+
+On this account, cPanel > **Domains** doesn't allow editing the document
+root for the primary domain ("No configuration options currently exist" —
+this is locked on some shared plans). Use a symlink instead, once step 2 is
+done:
+```bash
+cd ~
+mv public_html public_html_backup   # keep the old parking page as backup
+ln -s resq_lipa_api/public public_html
+```
+`cgi-bin` and other top-level folders are untouched by this — only
+`public_html` itself becomes a symlink. Apache serves through it exactly as
+if the files were really there.
+
+## 4. Install dependencies and build assets (SSH)
+```bash
+composer install --no-dev --optimize-autoloader
+npm install
+npm run build
+```
+`npm run build` produces `public/build/` — this is git-ignored and must be
+built on the server (or built locally and uploaded, if `npm`/Node isn't
+available in the SSH environment).
+
+## 5. Configure environment (SSH)
+```bash
+cp .env.production.example .env
+php artisan key:generate
+```
+Then edit `.env` and fill in every `REPLACE_ME` / `REPLACE_CPANEL_USER`
+placeholder: DB credentials from step 1, SMTP credentials, Gemini API key.
+Leave `NLP_PYTHON_PATH` for now — it gets set in step 7.
+
+## 6. Upload the git-ignored files the app needs
+These exist locally but are intentionally not in git (secrets / large
+binary) — upload them via SFTP or cPanel File Manager to the **same relative
+paths** on the server:
+- `storage/app/firebase-service-account.json`
+- `storage/app/ml/predict.py`
+- `storage/app/ml/model.pkl`
+
+## 7. Set up the Python ML environment (cPanel + SSH)
+cPanel > **Setup Python App**:
+1. Create an app — Python version 3.x, application root `resq_lipa_api/ml`,
+   application URL not needed (this isn't served over HTTP, PHP just shells
+   out to the venv's python binary directly).
+2. cPanel shows you a command to enter the venv, e.g.
+   `source /home/resqepaq/virtualenv/resq_lipa_api/ml/3.x/bin/activate`.
+3. With that venv active:
+   ```bash
+   pip install -r ~/resq_lipa_api/ml/requirements.txt
+   ```
+   (installs `scikit-learn` and `pandas`).
+4. Copy the venv's python binary path (shown in the Setup Python App page,
+   ends in `/bin/python`) into `.env` as `NLP_PYTHON_PATH`.
+
+## 8. Enable subprocess execution (cPanel)
+cPanel > **Select PHP Version** > **Options** (or **MultiPHP INI Editor**):
+remove `exec`, `shell_exec`, and `proc_open` from the `disable_functions`
+list, then save. Without this, `NlpClassifierService` can't spawn the Python
+classifier and will silently fall back to Gemini/keyword matching every time.
+
+## 9. Migrate, link storage, cache config (SSH)
+```bash
+php artisan migrate --force
+php artisan storage:link
+php artisan config:cache
+php artisan route:cache
+```
+
+## 10. Enable HTTPS (cPanel)
+cPanel > **SSL/TLS Status** > run **AutoSSL** for `resqlipa.online` (free).
+Confirm `https://resqlipa.online` loads without a certificate warning before
+moving on — the mobile app will only talk to `https://`.
+
+## 11. Verify the deployment
+- Visit `https://resqlipa.online` — the dashboard login page should load.
+- Log in and check the incidents/map/analytics pages render.
+- Submit a test incident report (via the dashboard or a quick `curl`/Postman
+  call to `/api/incident-reports`) and confirm it gets classified. If it
+  always comes back as a Gemini/keyword fallback instead of the trained
+  model, check `storage/logs/laravel.log` for the Python process error —
+  usually a wrong `NLP_PYTHON_PATH` or `exec()` still disabled.
+
+## 12. Build and test the mobile app against production
+```bash
+cd resq_lipa_mobile
+flutter build apk --release --dart-define=API_BASE_URL=https://resqlipa.online
+```
+Install the APK on a physical device **over mobile data, not your home
+Wi-Fi/LAN** — this confirms it's actually reaching the public domain and not
+a cached LAN address from a previous dev build. Test login, submitting a
+report with a photo, and push notifications.
+
+## Rollback / troubleshooting notes
+- App errors: `storage/logs/laravel.log` on the server.
+- Server-level errors (500s before Laravel even loads): cPanel > **Errors**
+  log, or `~/logs/resqlipa.online/error_log` depending on server layout.
+- If something's broken and you want to abandon the trial: cancel/disable
+  auto-renew in the Namecheap billing dashboard **before** the 30-day trial
+  ends, so you're not charged. Check the exact trial end date on the order
+  confirmation email.
+
+## Swapping to a permanent domain later
+`resqlipa.online` is a cheap placeholder for now. When you buy the real
+domain, these are the only things that reference it and need updating:
+- `.env` on the server: `APP_URL`, `MAIL_FROM_ADDRESS`
+- Re-create the `public_html` symlink pointed at the new project location, same idea as step 3
+- cPanel > SSL/TLS Status: run AutoSSL for the new domain
+- Rebuild the mobile app with the new `--dart-define=API_BASE_URL=https://yournewdomain`
+  and re-release it (existing installs keep working against the old domain
+  until they update — plan for some overlap, or keep `resqlipa.online`
+  pointed at the same server as a redirect)
+- If you registered `resqlipa.online` only to test hosting fit and don't
+  plan to keep it, remember to turn off its own auto-renew too.

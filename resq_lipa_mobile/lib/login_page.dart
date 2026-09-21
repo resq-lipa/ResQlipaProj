@@ -83,8 +83,10 @@ class _LoginPageState extends State<LoginPage> with SingleTickerProviderStateMix
       } else {
         _showErrorDialog(body['message']?.toString() ?? 'Login failed.');
       }
-    } catch (_) {
-      if (mounted) _showErrorDialog('Could not connect. Check your network.');
+    } catch (e) {
+      // TEMP DEBUG: show the real error instead of a generic message so we
+      // can diagnose the "unable to connect" report. Revert once resolved.
+      if (mounted) _showErrorDialog('DEBUG: $e');
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }

@@ -30,7 +30,7 @@ class GeminiIncidentClassifierService
             return null;
         }
 
-        $model = config('services.gemini.model', 'gemini-2.0-flash');
+        $model = config('services.gemini.model', 'gemini-3.6-flash');
         $endpoint = "https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent";
 
         $prompt = $this->buildPrompt($text, $mlResult);
@@ -52,6 +52,11 @@ class GeminiIncidentClassifierService
                         'topP' => 0.8,
                         'maxOutputTokens' => 220,
                         'responseMimeType' => 'application/json',
+                        // Newer Gemini models "think" before answering by
+                        // default, which was eating the entire token budget
+                        // and truncating the JSON output. This is a simple
+                        // classification task, so thinking is unnecessary.
+                        'thinkingConfig' => ['thinkingBudget' => 0],
                     ],
                 ]);
         } catch (\Throwable $e) {

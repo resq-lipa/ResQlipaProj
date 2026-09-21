@@ -9,6 +9,7 @@ class IncidentReport extends Model
 {
     protected $fillable = [
         'user_id',
+        'client_request_id',
         'reference_number',
         'category', 'description', 'location_mode',
         'latitude', 'longitude', 'manual_location',
@@ -19,6 +20,7 @@ class IncidentReport extends Model
         'resolution_note', 'dismissal_reason',
         'ai_category', 'ai_confidence', 'is_flagged_false',
         'ai_source', 'ai_reason', 'ml_category', 'ml_confidence',
+        'gemini_status', 'gemini_attempts',
     ];
 
     protected $casts = [
@@ -29,6 +31,7 @@ class IncidentReport extends Model
         'ai_confidence'    => 'float',
         'ml_confidence'    => 'float',
         'is_flagged_false' => 'boolean',
+        'gemini_attempts'  => 'integer',
     ];
 
     public function user(): BelongsTo

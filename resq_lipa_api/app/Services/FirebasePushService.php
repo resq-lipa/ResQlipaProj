@@ -106,7 +106,7 @@ class FirebasePushService
 
     private function credentials(): ?array
     {
-        $path = env('FIREBASE_CREDENTIALS');
+        $path = config('services.firebase.credentials');
         if (! $path || ! is_file($path)) {
             return null;
         }
@@ -117,7 +117,7 @@ class FirebasePushService
 
     private function projectId(): ?string
     {
-        return $this->credentials()['project_id'] ?? env('FIREBASE_PROJECT_ID');
+        return $this->credentials()['project_id'] ?? config('services.firebase.project_id');
     }
 
     private function accessToken(): ?string

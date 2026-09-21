@@ -2,24 +2,6 @@
 
 @section('content')
 
-@php
-    $filteredIncidents = $incidents;
-
-    if (request('search')) {
-        $search = strtolower(request('search'));
-        $filteredIncidents = $filteredIncidents->filter(function ($incident) use ($search) {
-            $reportId = 'rql-' . ($incident->created_at?->format('Y') ?? now()->format('Y')) . '-' . str_pad($incident->id, 4, '0', STR_PAD_LEFT);
-            $location = strtolower($incident->place_name ?: $incident->manual_location ?: '');
-
-            return str_contains($reportId, $search)
-                || str_contains(strtolower($incident->category), $search)
-                || str_contains(strtolower($incident->ai_category ?: ''), $search)
-                || str_contains($location, $search);
-        });
-    }
-
-    $totalIncidents = $filteredIncidents->count();
-@endphp
 
 <div class="sticky top-0 z-20 -mx-8 bg-slate-100 px-8 pt-8 pb-5">
 
@@ -40,7 +22,7 @@
                     type="text"
                     name="search"
                     class="w-full rounded-xl border border-slate-300 py-2.5 pl-11 pr-4 text-sm text-slate-700 shadow-sm transition focus:border-[#6B0013] focus:outline-none focus:ring-4 focus:ring-red-100"
-                    placeholder="Search by ID, type, or location..."
+                    placeholder="Search by reference no., type, location, or reporter..."
                     value="{{ request('search') }}"
                 >
             </div>
@@ -50,8 +32,22 @@
             </button>
         </form>
 
-        <div class="mt-4 flex flex-wrap gap-5 text-sm text-slate-700">
-            <span>Total: <strong class="font-extrabold">{{ $totalIncidents }}</strong> incidents</span>
+        <div class="mt-4 flex flex-wrap items-center gap-5 text-sm text-slate-700">
+            <span>Total: <strong class="font-extrabold">{{ $incidents->total() }}</strong> incidents</span>
+
+            <div class="ml-auto flex items-center gap-2">
+                <label for="perPageSelect" class="text-xs font-semibold text-slate-500">Show</label>
+                <select
+                    id="perPageSelect"
+                    onchange="changePerPage(this.value)"
+                    class="rounded-lg border border-slate-300 px-2 py-1.5 text-xs font-semibold text-slate-600 focus:border-[#6B0013] focus:outline-none focus:ring-4 focus:ring-red-100"
+                >
+                    <option value="10" {{ request('per_page', 10) == 10 ? 'selected' : '' }}>10</option>
+                    <option value="25" {{ request('per_page') == 25 ? 'selected' : '' }}>25</option>
+                    <option value="50" {{ request('per_page') == 50 ? 'selected' : '' }}>50</option>
+                    <option value="100" {{ request('per_page') == 100 ? 'selected' : '' }}>100</option>
+                </select>
+            </div>
         </div>
     </div>
 
@@ -72,17 +68,17 @@
                 </tr>
             </thead>
             <tbody class="divide-y divide-slate-100">
-                @forelse($filteredIncidents as $incident)
+                @forelse($incidents as $incident)
                     @php
                         $locationName = $incident->place_name ?: $incident->manual_location ?: 'GPS location';
                         $score = $incident->ai_confidence ? number_format($incident->ai_confidence * 100, 1) . '%' : 'N/A';
-                        $reportId = 'RQL-' . ($incident->created_at?->format('Y') ?? now()->format('Y')) . '-' . str_pad($incident->id, 4, '0', STR_PAD_LEFT);
+                        $reportId = $incident->reference_number ?: 'RQL-' . ($incident->created_at?->format('Y') ?? now()->format('Y')) . '-' . str_pad($incident->id, 4, '0', STR_PAD_LEFT);
                     @endphp
                     <tr class="divide-x divide-slate-100 hover:bg-slate-50">
                         <td class="px-5 py-4">
                             <a href="{{ route('incidents.show', $incident) }}" class="font-semibold text-[#B42336] hover:text-[#6B0013] hover:underline">{{ $reportId }}</a>
                         </td>
-                        <td class="px-5 py-4 font-semibold text-slate-800">{{ $incident->ai_category ?: $incident->category }}</td>
+                        <td class="px-5 py-4 font-semibold text-slate-800">{{ $incident->category ?: $incident->ai_category }}</td>
                         <td class="px-5 py-4">
                             <div class="flex items-start gap-2">
                                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="mt-0.5 h-4 w-4 shrink-0 text-slate-400">
@@ -129,5 +125,20 @@
         </table>
     </div>
 </div>
+
+@if($incidents->hasPages())
+    <div class="mt-6 rounded-2xl border border-slate-100 bg-white p-4 shadow-lg shadow-slate-200/60">
+        {{ $incidents->links('vendor.pagination.resq-lipa') }}
+    </div>
+@endif
+
+<script>
+    function changePerPage(value) {
+        const url = new URL(window.location.href);
+        url.searchParams.set('per_page', value);
+        url.searchParams.delete('page'); // reset to first page when page size changes
+        window.location.href = url.toString();
+    }
+</script>
 
 @endsection

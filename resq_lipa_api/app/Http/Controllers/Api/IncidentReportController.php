@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Models\AiTrainingSample;
 use App\Models\IncidentStatusLog;
 use App\Models\Notification;
 use App\Models\IncidentReport;
@@ -11,7 +10,9 @@ use App\Models\User;
 use App\Services\NlpClassifierService;
 use App\Services\BarangayRoutingService;
 use App\Services\FirebasePushService;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 
 class IncidentReportController extends Controller
 {
@@ -91,6 +92,7 @@ class IncidentReportController extends Controller
     {
         $validated = $request->validate([
             'user_id'          => 'required|integer|exists:users,id',
+            'client_request_id' => 'nullable|string|max:64',
             'category'         => 'nullable|string',
             'description'      => 'required|string|min:5',
             'location_mode'    => 'required|in:GPS,Manual',
@@ -105,6 +107,14 @@ class IncidentReportController extends Controller
             'photos.*.mimes' => 'Each photo must be a JPEG or PNG file.',
             'photos.*.max'   => 'Each photo must not exceed 10MB.',
         ]);
+
+        $clientRequestId = $validated['client_request_id'] ?? null;
+
+        // The app resends with the same ID after a timeout; hand back the
+        // report that was already saved instead of creating a duplicate.
+        if ($existing = $this->findResubmittedReport($validated['user_id'], $clientRequestId)) {
+            return $this->submittedResponse($existing);
+        }
 
         $lat = isset($validated['latitude']) ? (float) $validated['latitude'] : null;
         $lng = isset($validated['longitude']) ? (float) $validated['longitude'] : null;
@@ -127,8 +137,10 @@ class IncidentReportController extends Controller
             ], 422);
         }
 
+        // Gemini is skipped here so the resident isn't kept waiting; low
+        // confidence reports are finished by ai:classify-pending instead.
         $nlp    = new NlpClassifierService();
-        $result = $nlp->classify($request->description);
+        $result = $nlp->classify($request->description, allowGemini: false);
 
         $isFalseReport = $result['category'] === 'False Report';
         $isHighConfidenceFalseReport = $isFalseReport && ($result['confidence'] ?? 0) >= 0.8;
@@ -165,8 +177,9 @@ class IncidentReportController extends Controller
             $lng
         );
 
-        $report = IncidentReport::create([
+        $attributes = [
             'user_id'           => $validated['user_id'],
+            'client_request_id' => $clientRequestId,
             'category'          => $finalCategory,
             'description'       => $validated['description'],
             'location_mode'     => $validated['location_mode'],
@@ -190,19 +203,22 @@ class IncidentReportController extends Controller
             'ml_category'       => $result['ml_category'] ?? $result['model_category'] ?? null,
             'ml_confidence'     => $result['ml_confidence'] ?? $result['model_confidence'] ?? null,
             'is_flagged_false'  => $isFalseReport,
-        ]);
+            'gemini_status'     => ! empty($result['needs_gemini']) ? 'pending' : null,
+        ];
 
-        if (($result['source'] ?? null) === 'gemini_fallback') {
-            AiTrainingSample::create([
-                'incident_report_id' => $report->id,
-                'report_text' => $validated['description'],
-                'ml_category' => $result['ml_category'] ?? $result['model_category'] ?? null,
-                'ml_confidence' => $result['ml_confidence'] ?? $result['model_confidence'] ?? null,
-                'ai_category' => $result['category'],
-                'ai_confidence' => $result['confidence'] ?? null,
-                'ai_reason' => $result['reason'] ?? null,
-                'status' => 'pending_review',
-            ]);
+        try {
+            $report = IncidentReport::create($attributes);
+        } catch (UniqueConstraintViolationException $e) {
+            // The resend arrived while the first request was still running
+            // and the first one won. Drop this copy's photos and return it.
+            $existing = $this->findResubmittedReport($validated['user_id'], $clientRequestId);
+            if (! $existing) {
+                throw $e;
+            }
+
+            Storage::disk('public')->delete($photoPaths);
+
+            return $this->submittedResponse($existing);
         }
 
         if ($isHighConfidenceFalseReport) {
@@ -215,10 +231,25 @@ class IncidentReportController extends Controller
             ]);
         }
 
+        return $this->submittedResponse($report);
+    }
+
+    private function findResubmittedReport(int $userId, ?string $clientRequestId): ?IncidentReport
+    {
+        if ($clientRequestId === null || $clientRequestId === '') {
+            return null;
+        }
+
+        return IncidentReport::where('user_id', $userId)
+            ->where('client_request_id', $clientRequestId)
+            ->first();
+    }
+
+    private function submittedResponse(IncidentReport $report)
+    {
         return response()->json([
-            'message'   => 'Report submitted successfully.',
-            'data'      => $report,
-            'ai_result' => $result,
+            'message' => 'Report submitted successfully.',
+            'data'    => $report,
         ], 201);
     }
 

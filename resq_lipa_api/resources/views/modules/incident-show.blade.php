@@ -3,7 +3,7 @@
 @section('content')
 
 @php
-    $reportId = 'RQL-' . ($incident->created_at?->format('Y') ?? now()->format('Y')) . '-' . str_pad($incident->id, 4, '0', STR_PAD_LEFT);
+    $reportId = $incident->reference_number ?: 'RQL-' . ($incident->created_at?->format('Y') ?? now()->format('Y')) . '-' . str_pad($incident->id, 4, '0', STR_PAD_LEFT);
     $score = $incident->ai_confidence ? number_format($incident->ai_confidence * 100, 1) . '%' : 'N/A';
     $locationName = $incident->place_name ?: $incident->manual_location ?: 'GPS location';
     $photos = $incident->photos ?: [];
@@ -23,7 +23,7 @@
                 </div>
                 <div>
                     <h1 class="mb-1 text-3xl font-black">{{ $reportId }}</h1>
-                    <p class="font-semibold text-white/85">{{ $incident->ai_category ?: $incident->category }}</p>
+                    <p class="font-semibold text-white/85">{{ $incident->category ?: $incident->ai_category }}</p>
                 </div>
             </div>
         </div>

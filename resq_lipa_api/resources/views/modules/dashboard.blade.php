@@ -109,9 +109,6 @@
             <div class="flex h-11 w-11 items-center justify-center rounded-full border-[3px] border-[#B42336] text-[#B42336]">
                 <i data-feather="file-text" class="h-5 w-5"></i>
             </div>
-            <span class="flex items-center gap-1 text-sm font-extrabold {{ $dashboardStats['total_reports_trend']['class'] }}">
-                <i data-feather="{{ $dashboardStats['total_reports_trend']['icon'] }}" class="h-4 w-4"></i> {{ $dashboardStats['total_reports_trend']['label'] }}
-            </span>
         </div>
         <strong class="block text-3xl font-black leading-none text-slate-900">{{ number_format($dashboardStats['total_reports']) }}</strong>
         <p class="mt-1.5 font-semibold text-slate-500">Total Reports</p>
@@ -122,9 +119,6 @@
             <div class="flex h-11 w-11 items-center justify-center rounded-full border-[3px] border-rose-500 text-rose-500">
                 <i data-feather="alert-octagon" class="h-5 w-5"></i>
             </div>
-            <span class="flex items-center gap-1 text-sm font-extrabold {{ $dashboardStats['active_incidents_trend']['class'] }}">
-                <i data-feather="{{ $dashboardStats['active_incidents_trend']['icon'] }}" class="h-4 w-4"></i> {{ $dashboardStats['active_incidents_trend']['label'] }}
-            </span>
         </div>
         <strong class="block text-3xl font-black leading-none text-slate-900">{{ number_format($dashboardStats['active_incidents']) }}</strong>
         <p class="mt-1.5 font-semibold text-slate-500">Active Incidents</p>
@@ -135,9 +129,6 @@
             <div class="flex h-11 w-11 items-center justify-center rounded-full border-[3px] border-slate-500 text-slate-500">
                 <i data-feather="clock" class="h-5 w-5"></i>
             </div>
-            <span class="flex items-center gap-1 text-sm font-extrabold {{ $dashboardStats['avg_resolution_time_trend']['class'] }}">
-                <i data-feather="{{ $dashboardStats['avg_resolution_time_trend']['icon'] }}" class="h-4 w-4"></i> {{ $dashboardStats['avg_resolution_time_trend']['label'] }}
-            </span>
         </div>
         <strong class="block text-3xl font-black leading-none text-slate-900">{{ $dashboardStats['avg_resolution_time'] }}</strong>
         <p class="mt-1.5 font-semibold text-slate-500">Avg Resolution Time</p>
@@ -148,9 +139,6 @@
             <div class="flex h-11 w-11 items-center justify-center rounded-full border-[3px] border-emerald-500 text-emerald-500">
                 <i data-feather="check-circle" class="h-5 w-5"></i>
             </div>
-            <span class="flex items-center gap-1 text-sm font-extrabold {{ $dashboardStats['resolved_reports_trend']['class'] }}">
-                <i data-feather="{{ $dashboardStats['resolved_reports_trend']['icon'] }}" class="h-4 w-4"></i> {{ $dashboardStats['resolved_reports_trend']['label'] }}
-            </span>
         </div>
         <strong class="block text-3xl font-black leading-none text-slate-900">{{ number_format($dashboardStats['resolved_reports']) }}</strong>
         <p class="mt-1.5 font-semibold text-slate-500">Resolved Reports</p>

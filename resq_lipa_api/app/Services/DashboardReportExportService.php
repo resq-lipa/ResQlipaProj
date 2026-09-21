@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\IncidentReport;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -144,50 +145,31 @@ class DashboardReportExportService
 
     public function pdf(array $data): string
     {
-        $lines = $this->pdfLines($data);
-        $pages = array_chunk($lines, 46);
-        $objects = [];
-        $pagesObjectNumber = 2;
-        $fontObjectNumber = 3;
-        $contentStartNumber = 4;
-        $pageObjectStartNumber = $contentStartNumber + count($pages);
+        $pdf = Pdf::loadView('exports.incident-report-pdf', [
+            'data' => $data,
+            'statusCounts' => $data['reports']->countBy(fn (IncidentReport $report) => $report->status ?: 'pending'),
+            // JPEG copies: dompdf needs the GD extension for PNG images.
+            'logo' => $this->imageDataUri(resource_path('pdf/resq-lipa-logo.jpg')),
+            'seal' => $this->imageDataUri(resource_path('pdf/lipa-city-seal.jpg')),
+            'residentName' => fn (IncidentReport $report) => $this->residentName($report),
+            'category' => fn (IncidentReport $report) => $this->category($report),
+            'barangay' => fn (IncidentReport $report) => $this->barangay($report),
+        ])->setPaper('a4', 'portrait');
 
-        $objects[1] = '<< /Type /Catalog /Pages 2 0 R >>';
+        // dompdf can't print the total page count from CSS, so the page
+        // numbers are drawn onto each page after layout.
+        $dompdf = $pdf->getDomPDF();
+        $dompdf->render();
+        $canvas = $dompdf->getCanvas();
+        $font = $dompdf->getFontMetrics()->getFont('DejaVu Serif');
+        $canvas->page_text($canvas->get_width() - 104, $canvas->get_height() - 28, 'Page {PAGE_NUM} of {PAGE_COUNT}', $font, 7, [0.27, 0.27, 0.27]);
 
-        $kids = [];
-        foreach ($pages as $index => $pageLines) {
-            $pageObjectNumber = $pageObjectStartNumber + $index;
-            $kids[] = "{$pageObjectNumber} 0 R";
-        }
-        $objects[$pagesObjectNumber] = '<< /Type /Pages /Kids [' . implode(' ', $kids) . '] /Count ' . count($pages) . ' >>';
-        $objects[$fontObjectNumber] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>';
+        return $dompdf->output();
+    }
 
-        foreach ($pages as $index => $pageLines) {
-            $contentObjectNumber = $contentStartNumber + $index;
-            $pageObjectNumber = $pageObjectStartNumber + $index;
-            $stream = $this->pdfPageStream($pageLines);
-            $objects[$contentObjectNumber] = "<< /Length " . strlen($stream) . " >>\nstream\n{$stream}\nendstream";
-            $objects[$pageObjectNumber] = "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents {$contentObjectNumber} 0 R >>";
-        }
-
-        ksort($objects);
-        $pdf = "%PDF-1.4\n";
-        $offsets = [0];
-
-        foreach ($objects as $number => $object) {
-            $offsets[$number] = strlen($pdf);
-            $pdf .= "{$number} 0 obj\n{$object}\nendobj\n";
-        }
-
-        $xrefOffset = strlen($pdf);
-        $pdf .= "xref\n0 " . (count($objects) + 1) . "\n";
-        $pdf .= "0000000000 65535 f \n";
-        for ($i = 1; $i <= count($objects); $i++) {
-            $pdf .= str_pad((string) $offsets[$i], 10, '0', STR_PAD_LEFT) . " 00000 n \n";
-        }
-        $pdf .= "trailer\n<< /Size " . (count($objects) + 1) . " /Root 1 0 R >>\nstartxref\n{$xrefOffset}\n%%EOF";
-
-        return $pdf;
+    private function imageDataUri(string $path): string
+    {
+        return 'data:image/jpeg;base64,' . base64_encode((string) file_get_contents($path));
     }
 
     private function summarize(Collection $reports): array
@@ -233,76 +215,6 @@ class DashboardReportExportService
                 ? 'No barangay data'
                 : $barangayCounts->keys()->first() . ' (' . $barangayCounts->first() . ')',
         ];
-    }
-
-    private function pdfLines(array $data): array
-    {
-        $lines = [
-            'ResQ Lipa Incident Reports',
-            'Period: ' . $data['range_label'],
-            'Generated: ' . $data['generated_at']->format('M d, Y h:i A'),
-            '',
-            'Filters:',
-        ];
-
-        foreach ($data['filters'] as $label => $value) {
-            $lines[] = "  {$label}: {$value}";
-        }
-
-        $lines[] = '';
-        $lines[] = 'Reports by Resident:';
-        $lines[] = 'Ref | Resident | Category | Barangay | Status | Submitted';
-
-        foreach ($data['reports'] as $report) {
-            $lines[] = $this->clip(implode(' | ', [
-                $report->reference_number ?: $report->id,
-                $this->residentName($report),
-                $this->category($report),
-                $this->barangay($report),
-                ucwords($report->status ?: 'pending'),
-                $report->created_at?->format('M d, Y h:i A') ?: '-',
-            ]), 115);
-        }
-
-        $lines[] = '';
-        $lines[] = 'Summary:';
-        $lines[] = 'Total Reports: ' . $data['summary']['total'];
-        $lines[] = 'Highest Category in Lipa City: ' . $data['summary']['highest_category'];
-        $lines[] = 'Overall Hotspot Barangay: ' . $data['summary']['overall_hotspot'];
-        $lines[] = '';
-        $lines[] = 'Category Breakdown, Hotspots, and Recommendations:';
-
-        foreach ($data['summary']['category_rows'] as $row) {
-            $lines[] = $this->clip("{$row['category']}: {$row['count']} reports ({$row['percentage']}%)", 115);
-            $lines[] = $this->clip("  Hotspot: {$row['hotspot']}", 115);
-            $lines[] = $this->clip("  Recommendation: {$row['recommendation']}", 115);
-        }
-
-        if ($data['summary']['total'] === 0) {
-            $lines[] = 'No reports found for the selected filters.';
-        }
-
-        return $lines;
-    }
-
-    private function pdfPageStream(array $lines): string
-    {
-        $stream = "BT\n/F1 9 Tf\n40 752 Td\n12 TL\n";
-        foreach ($lines as $line) {
-            $stream .= '(' . $this->escapePdfText($line) . ") Tj\nT*\n";
-        }
-        return $stream . "ET";
-    }
-
-    private function escapePdfText(string $text): string
-    {
-        $text = iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $text) ?: $text;
-        return str_replace(['\\', '(', ')'], ['\\\\', '\\(', '\\)'], $text);
-    }
-
-    private function clip(string $text, int $length): string
-    {
-        return strlen($text) <= $length ? $text : substr($text, 0, $length - 3) . '...';
     }
 
     private function residentName(IncidentReport $report): string

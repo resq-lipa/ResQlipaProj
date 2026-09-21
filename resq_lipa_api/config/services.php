@@ -26,7 +26,19 @@ return [
         'enabled' => env('GEMINI_FALLBACK_ENABLED', false),
         'api_key' => env('GEMINI_API_KEY'),
         'model' => env('GEMINI_MODEL', 'gemini-3.6-flash'),
-        'timeout' => env('GEMINI_TIMEOUT', 12),
+        'timeout' => env('GEMINI_TIMEOUT', 30),
+    ],
+
+    // Read through config() rather than env() so these keep working after
+    // `php artisan config:cache` on the server (env() returns null then).
+    'nlp' => [
+        'python_path' => env('NLP_PYTHON_PATH'),
+        'gemini_fallback_threshold' => (float) env('NLP_GEMINI_FALLBACK_THRESHOLD', 0.60),
+    ],
+
+    'firebase' => [
+        'credentials' => env('FIREBASE_CREDENTIALS'),
+        'project_id' => env('FIREBASE_PROJECT_ID'),
     ],
 
     'ses' => [

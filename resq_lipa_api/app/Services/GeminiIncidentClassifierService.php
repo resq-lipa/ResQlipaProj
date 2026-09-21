@@ -22,11 +22,23 @@ class GeminiIncidentClassifierService
         'Traffic Obstruction',
     ];
 
+    // Why the last classify() call returned null, for logs and ai:gemini-test.
+    public ?string $lastError = null;
+
+    public function isEnabled(): bool
+    {
+        return (bool) config('services.gemini.enabled')
+            && trim((string) config('services.gemini.api_key')) !== '';
+    }
+
     public function classify(string $text, array $mlResult = []): ?array
     {
+        $this->lastError = null;
         $apiKey = trim((string) config('services.gemini.api_key'));
 
-        if ($apiKey === '' || ! config('services.gemini.enabled')) {
+        if (! $this->isEnabled()) {
+            $this->lastError = 'Gemini fallback is disabled or GEMINI_API_KEY is empty.';
+
             return null;
         }
 
@@ -36,9 +48,11 @@ class GeminiIncidentClassifierService
         $prompt = $this->buildPrompt($text, $mlResult);
 
         try {
-            $response = Http::timeout((int) config('services.gemini.timeout', 12))
-                ->retry(1, 300)
-                ->post($endpoint . '?key=' . $apiKey, [
+            // Key goes in a header, not the URL: cURL errors echo the URL,
+            // which used to write the key into laravel.log.
+            $response = Http::timeout((int) config('services.gemini.timeout', 30))
+                ->withHeaders(['x-goog-api-key' => $apiKey])
+                ->post($endpoint, [
                     'contents' => [
                         [
                             'role' => 'user',
@@ -60,6 +74,7 @@ class GeminiIncidentClassifierService
                     ],
                 ]);
         } catch (\Throwable $e) {
+            $this->lastError = 'Request failed: ' . $e->getMessage();
             Log::warning('Gemini fallback classifier request failed.', [
                 'error' => $e->getMessage(),
             ]);
@@ -68,6 +83,8 @@ class GeminiIncidentClassifierService
         }
 
         if (! $response->successful()) {
+            $this->lastError = 'Gemini returned HTTP ' . $response->status() . ': '
+                . ($response->json('error.message') ?? $response->body());
             Log::warning('Gemini fallback classifier returned an error.', [
                 'status' => $response->status(),
                 'body' => $response->body(),
@@ -80,6 +97,7 @@ class GeminiIncidentClassifierService
         $payload = $this->decodeJson((string) $textOutput);
 
         if (! is_array($payload)) {
+            $this->lastError = 'Gemini returned invalid JSON: ' . $textOutput;
             Log::warning('Gemini fallback classifier returned invalid JSON.', [
                 'output' => $textOutput,
             ]);
@@ -89,6 +107,7 @@ class GeminiIncidentClassifierService
 
         $category = trim((string) ($payload['category'] ?? ''));
         if (! in_array($category, self::ALLOWED_CATEGORIES, true)) {
+            $this->lastError = "Gemini returned an unsupported category: {$category}";
             Log::warning('Gemini fallback classifier returned unsupported category.', [
                 'category' => $category,
             ]);

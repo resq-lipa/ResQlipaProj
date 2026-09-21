@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>ResQ-Lipa Forgot Password</title>
+    <link rel="icon" type="image/png" href="{{ asset('images/resq-lipa-logo.png') }}">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="min-h-screen bg-linear-to-br from-[#4f0010] via-[#7b071e] to-gray-900">
@@ -25,8 +26,8 @@
 
         <div class="relative z-10">
             <div class="mb-8">
-                <img src="{{ asset('images/LC_logo.jpg') }}" alt="Lipa City Logo"
-                    class="h-28 w-28 rounded-full object-cover ring-4 ring-white/20 shadow-2xl">
+                <img src="{{ asset('images/resq-lipa-logo.png') }}" alt="ResQ-Lipa"
+                    class="h-28 w-28 rounded-3xl object-cover ring-4 ring-white/20 shadow-2xl">
             </div>
             <p class="mb-3 text-xs font-bold uppercase tracking-widest text-white/70">City Government of Lipa</p>
             <h1 class="mb-6 text-6xl font-black leading-tight">ResQ-Lipa Admin Portal</h1>

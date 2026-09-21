@@ -23,7 +23,7 @@
         ->values();
 
     $categoryOptions = $mapIncidents
-        ->map(fn ($incident) => $incident->ai_category ?: $incident->category)
+        ->map(fn ($incident) => $incident->category ?: $incident->ai_category)
         ->unique()
         ->values();
 
@@ -34,17 +34,17 @@
     }
 
     if (request('category')) {
-        $filteredIncidents = $filteredIncidents->filter(fn ($incident) => strtolower($incident->ai_category ?: $incident->category) === strtolower(request('category')));
+        $filteredIncidents = $filteredIncidents->filter(fn ($incident) => strtolower($incident->category ?: $incident->ai_category) === strtolower(request('category')));
     }
 
     $mapIncidentsData = $filteredIncidents->values()->map(function ($incident) {
         return [
             'id' => $incident->id,
-            'category' => $incident->ai_category ?: $incident->category,
+            'category' => $incident->category ?: $incident->ai_category,
             'location' => $incident->manual_location ?: ($incident->place_name ?? 'GPS location'),
             'lat' => (float) $incident->latitude,
             'lng' => (float) $incident->longitude,
-            'reportId' => 'RQL-' . ($incident->created_at?->format('Y') ?? now()->format('Y')) . '-' . str_pad($incident->id, 4, '0', STR_PAD_LEFT),
+            'reportId' => $incident->reference_number ?: 'RQL-' . ($incident->created_at?->format('Y') ?? now()->format('Y')) . '-' . str_pad($incident->id, 4, '0', STR_PAD_LEFT),
             'url' => route('incidents.show', $incident->id),
         ];
     });
@@ -108,8 +108,8 @@
 
                     <div class="mt-4 flex flex-wrap gap-3 text-xs text-slate-700">
                         <span>Visible: <strong class="font-extrabold">{{ $filteredIncidents->count() }}</strong></span>
-                        <span class="text-red-600">Fire: <strong class="font-extrabold">{{ $filteredIncidents->filter(fn ($incident) => str_contains(strtolower($incident->ai_category ?: $incident->category), 'fire'))->count() }}</strong></span>
-                        <span class="text-blue-600">Traffic/Accident: <strong class="font-extrabold">{{ $filteredIncidents->filter(fn ($incident) => str_contains(strtolower($incident->ai_category ?: $incident->category), 'traffic') || str_contains(strtolower($incident->ai_category ?: $incident->category), 'accident'))->count() }}</strong></span>
+                        <span class="text-red-600">Fire: <strong class="font-extrabold">{{ $filteredIncidents->filter(fn ($incident) => str_contains(strtolower($incident->category ?: $incident->ai_category), 'fire'))->count() }}</strong></span>
+                        <span class="text-blue-600">Traffic/Accident: <strong class="font-extrabold">{{ $filteredIncidents->filter(fn ($incident) => str_contains(strtolower($incident->category ?: $incident->ai_category), 'traffic') || str_contains(strtolower($incident->category ?: $incident->ai_category), 'accident'))->count() }}</strong></span>
                     </div>
                 </div>
             </div>
@@ -133,9 +133,9 @@
                 <div class="grid gap-3 overflow-y-auto pr-1">
                     @forelse($filteredIncidents as $incident)
                         @php
-                            $category = $incident->ai_category ?: $incident->category;
+                            $category = $incident->category ?: $incident->ai_category;
                             $location = $incident->manual_location ?: $incident->place_name ?? 'GPS location';
-                            $reportId = 'RQL-' . ($incident->created_at?->format('Y') ?? now()->format('Y')) . '-' . str_pad($incident->id, 4, '0', STR_PAD_LEFT);
+                            $reportId = $incident->reference_number ?: 'RQL-' . ($incident->created_at?->format('Y') ?? now()->format('Y')) . '-' . str_pad($incident->id, 4, '0', STR_PAD_LEFT);
                             $pinColor = $categoryClass($category);
                         @endphp
                         <div class="grid grid-cols-[auto_1fr_auto] items-start gap-3 rounded-xl border border-slate-100 bg-slate-50 p-3.5">

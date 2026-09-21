@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:io';
+import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:geocoding/geocoding.dart';
@@ -100,6 +102,15 @@ class _ReportIncidentPageState extends State<ReportIncidentPage> {
   // carried over from their profile" when deciding whether to warn on exit.
   late final String _initialReporterName;
   late final String _initialReporterContact;
+
+  // One ID per report form. Resending after a timeout reuses it, so the
+  // server returns the report it already saved instead of making a duplicate.
+  final String _clientRequestId = _newClientRequestId();
+
+  static String _newClientRequestId() {
+    final random = Random.secure();
+    return List.generate(16, (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0')).join();
+  }
 
   @override
   void initState() {
@@ -474,6 +485,7 @@ class _ReportIncidentPageState extends State<ReportIncidentPage> {
   try {
     await IncidentReportService.submitReport(
       userId:          widget.currentUserId!,
+      clientRequestId: _clientRequestId,
       category:        _selectedCategory,
       description:     _descriptionController.text.trim(),
       locationMode:    _locationMode,
@@ -495,62 +507,16 @@ class _ReportIncidentPageState extends State<ReportIncidentPage> {
     if (!mounted) return;
     _showSnackBar('Report submitted successfully!', isError: false);
     Navigator.pop(context);
+  } on TimeoutException {
+    if (!mounted) return;
+    _showSnackBar('The connection is slow and we could not confirm your report. '
+        'Tap Submit again - it will not create a duplicate.');
   } catch (e) {
     if (!mounted) return;
-    final msg = e.toString();
-    // Show friendly message for false report rejection
-    if (msg.contains('does not appear to describe')) {
-      _showFalseReportDialog();
-    } else {
-      _showSnackBar('Failed to submit report: $e');
-    }
+    _showSnackBar('Failed to submit report: ${e.toString().replaceFirst('Exception: ', '')}');
   } finally {
     if (mounted) setState(() => _isSubmitting = false);
   }
-}
-
-void _showFalseReportDialog() {
-  showDialog(
-    context: context,
-    builder: (ctx) => AlertDialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      title: const Row(
-        children: [
-          Icon(Icons.warning_amber_rounded, color: Color(0xFFF9A825), size: 28),
-          SizedBox(width: 8),
-          Text('Invalid Report', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-        ],
-      ),
-      content: const Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Our system could not detect a valid emergency in your description.',
-            style: TextStyle(fontSize: 13),
-          ),
-          SizedBox(height: 10),
-          Text('Please make sure to:', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-          SizedBox(height: 6),
-          Text('• Describe the actual emergency clearly', style: TextStyle(fontSize: 12)),
-          Text('• Include what is happening and where', style: TextStyle(fontSize: 12)),
-          Text('• Use real incident details, not test messages', style: TextStyle(fontSize: 12)),
-          SizedBox(height: 10),
-          Text(
-            'Submitting false reports is a violation of the system policy.',
-            style: TextStyle(fontSize: 11, color: Color(0xFFB71C1C)),
-          ),
-        ],
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(ctx),
-          child: const Text('I Understand',
-              style: TextStyle(color: Color(0xFFB71C1C), fontWeight: FontWeight.bold)),
-        ),
-      ],
-    ),
-  );
 }
 
   void _showSnackBar(String message, {bool isError = true}) {

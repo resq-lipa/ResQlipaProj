@@ -115,6 +115,21 @@ php artisan config:cache
 php artisan route:cache
 ```
 
+### 9b. Cron job for the Gemini fallback (cPanel)
+Reports the local model isn't sure about are sent to Gemini in the
+background, so residents don't wait on it. That needs Laravel's scheduler to
+run every minute. cPanel > **Cron Jobs** > add, with "Once Per Minute":
+```
+cd ~/resq_lipa_api && php artisan schedule:run >> /dev/null 2>&1
+```
+(`~/resq_lipa_api` is the folder from step 2). Check it with:
+```bash
+php artisan ai:gemini-test      # sends one test report, shows answer + time
+php artisan ai:classify-pending # processes waiting reports right now
+```
+The Analytics page's **Gemini Fallback** panel shows "Needs attention" if
+reports wait more than 5 minutes (cron not running, or Gemini failing).
+
 ## 10. Enable HTTPS (cPanel)
 cPanel > **SSL/TLS Status** > run **AutoSSL** for `resqlipa.online` (free).
 Confirm `https://resqlipa.online` loads without a certificate warning before

@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>ResQ-Lipa Admin Portal</title>
+    <link rel="icon" type="image/png" href="{{ asset('images/resq-lipa-logo.png') }}">
 
     <link rel="preconnect" href="https://fonts.bunny.net">
     <link href="https://fonts.bunny.net/css?family=bricolage-grotesque:600,700,800|plus-jakarta-sans:400,500,600,700,800&display=swap" rel="stylesheet">
@@ -24,7 +25,7 @@
         <div class="border-b border-white/10 p-6">
             <div id="sidebar-header" class="flex items-center gap-4 transition-all duration-300">
 
-                <img src="{{ asset('images/LC_logo.jpg') }}" class="h-14 w-14 shrink-0 rounded-full object-cover ring-2 ring-white/20">
+                <img src="{{ asset('images/resq-lipa-logo.png') }}" alt="ResQ-Lipa" class="h-14 w-14 shrink-0 rounded-xl object-cover shadow-md ring-2 ring-white/20">
                 <div id="sidebar-brand">
                     <h1 class="text-xl font-bold">ResQ-Lipa</h1>
                     <p class="text-sm text-white/70">Admin Portal</p>
@@ -53,6 +54,12 @@
                     {{ request()->is('incidents') ? 'bg-white text-[#6B0013] shadow-lg font-semibold' : 'hover:bg-white/10' }}">
                     <i data-feather="alert-triangle"></i>
                     <span class="sidebar-text">Incident Reports</span>
+                </a>
+
+                <a href="/dismissed-reports" class="sidebar-link flex items-center gap-3 rounded-lg px-4 py-3 transition
+                    {{ request()->is('dismissed-reports') ? 'bg-white text-[#6B0013] shadow-lg font-semibold' : 'hover:bg-white/10' }}">
+                    <i data-feather="slash"></i>
+                    <span class="sidebar-text">Dismissed Reports</span>
                 </a>
 
                 <a href="/map" class="sidebar-link flex items-center gap-3 rounded-lg px-4 py-3 transition

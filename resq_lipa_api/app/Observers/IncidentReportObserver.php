@@ -19,7 +19,9 @@ class IncidentReportObserver
             return;
         }
 
-        $type = $report->category ?? 'Incident';
+        // 'Other' is often just the interim category while Gemini finishes
+        // classifying in the background; "New Other" reads badly in alerts.
+        $type = in_array($report->category, [null, '', 'Other'], true) ? 'Incident' : $report->category;
 
         $officials = User::where('role', 'official')
             ->where('account_status', 'active')

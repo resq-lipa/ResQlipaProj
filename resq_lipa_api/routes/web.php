@@ -94,36 +94,6 @@ Route::middleware('auth.session')->group(function () {
         }
 
         $rangeDays = (int) max(1, $rangeStart->copy()->startOfDay()->diffInDays($rangeEnd->copy()->startOfDay()) + 1);
-        $previousStart = $rangeStart->copy()->subDays($rangeDays);
-        $previousEnd = $rangeStart->copy()->subSecond();
-
-        $percentageTrend = function (int|float|null $current, int|float|null $previous, bool $lowerIsBetter = false): array {
-            if ($current === null || $previous === null || (float) $previous === 0.0) {
-                return [
-                    'label' => 'No data',
-                    'class' => 'text-slate-500',
-                    'icon' => 'minus',
-                ];
-            }
-
-            $change = (($current - $previous) / $previous) * 100;
-
-            if (abs($change) < 0.1) {
-                return [
-                    'label' => '0%',
-                    'class' => 'text-slate-500',
-                    'icon' => 'minus',
-                ];
-            }
-
-            $isGood = $lowerIsBetter ? $change < 0 : $change > 0;
-
-            return [
-                'label' => ($change > 0 ? '+' : '') . number_format($change, 0) . '%',
-                'class' => $isGood ? 'text-emerald-500' : 'text-rose-500',
-                'icon' => $change > 0 ? 'trending-up' : 'trending-down',
-            ];
-        };
 
         $applyFilters = function ($query, array $filters) {
             return $query
@@ -182,7 +152,6 @@ Route::middleware('auth.session')->group(function () {
         );
 
         $totalInRange = $baseQuery($rangeStart, $rangeEnd)->count();
-        $totalPreviousRange = $baseQuery($previousStart, $previousEnd)->count();
 
         $activeIncidents = $baseQuery($rangeStart, $rangeEnd)
             ->whereIn('status', ['pending', 'reviewing'])
@@ -191,12 +160,8 @@ Route::middleware('auth.session')->group(function () {
         $resolvedInRange = $baseQuery($rangeStart, $rangeEnd)
             ->where('status', 'resolved')
             ->count();
-        $resolvedPreviousRange = $baseQuery($previousStart, $previousEnd)
-            ->where('status', 'resolved')
-            ->count();
 
         $avgResolutionInRange = $averageResolutionMinutes($baseQuery($rangeStart, $rangeEnd));
-        $avgResolutionPreviousRange = $averageResolutionMinutes($baseQuery($previousStart, $previousEnd));
 
         $incidentSelectColumns = ['id', 'reference_number', 'category', 'barangay', 'assigned_barangay', 'status', 'created_at'];
         if (Schema::hasColumn('incident_reports', 'priority')) {
@@ -341,17 +306,9 @@ Route::middleware('auth.session')->group(function () {
                 ? $rangeStart->format('M d, Y')
                 : $rangeStart->format('M d, Y') . ' to ' . $rangeEnd->format('M d, Y'),
             'total_reports' => $totalInRange,
-            'total_reports_trend' => $percentageTrend($totalInRange, $totalPreviousRange),
             'active_incidents' => $activeIncidents,
-            'active_incidents_trend' => [
-                'label' => 'Live',
-                'class' => 'text-slate-500',
-                'icon' => 'activity',
-            ],
             'avg_resolution_time' => $formatMinutes($avgResolutionInRange),
-            'avg_resolution_time_trend' => $percentageTrend($avgResolutionInRange, $avgResolutionPreviousRange, true),
             'resolved_reports' => $resolvedInRange,
-            'resolved_reports_trend' => $percentageTrend($resolvedInRange, $resolvedPreviousRange),
             'trend_title' => $isSingleDay ? 'Incident Trends (24 Hours)' : 'Incident Trends by Day',
             'trend_counts' => $trendCounts,
             'trend_markers' => $trendMarkers,
@@ -402,11 +359,84 @@ Route::middleware('auth.session')->group(function () {
         ]);
     })->name('dashboard.export.excel');
 
-    Route::get('/incidents', function () {
-        $incidents = IncidentReport::orderByDesc('created_at')->get();
+    Route::get('/incidents', function (Request $request) {
+        $query = IncidentReport::query();
+
+        if ($request->filled('search')) {
+            $operator = \Illuminate\Support\Facades\DB::connection()->getDriverName() === 'pgsql' ? 'ILIKE' : 'LIKE';
+            $term = '%' . trim((string) $request->search) . '%';
+
+            $query->where(function ($q) use ($operator, $term) {
+                $q->where('reference_number', $operator, $term)
+                    ->orWhere('category', $operator, $term)
+                    ->orWhere('ai_category', $operator, $term)
+                    ->orWhere('manual_location', $operator, $term)
+                    ->orWhere('place_name', $operator, $term)
+                    ->orWhere('barangay', $operator, $term)
+                    ->orWhere('reporter_name', $operator, $term);
+            });
+        }
+
+        // Same page sizes as the Users module.
+        $perPage = (int) $request->input('per_page', 10);
+        $perPage = in_array($perPage, [10, 25, 50, 100], true) ? $perPage : 10;
+
+        $incidents = $query->orderByDesc('created_at')
+            ->paginate($perPage)
+            ->appends($request->query());
 
         return view('modules.incidents', compact('incidents'));
     })->name('incidents.index');
+
+    // Reports taken out of the active queue: dismissed by an official or
+    // automatically, plus anything the AI flagged as a false report.
+    Route::get('/dismissed-reports', function (Request $request) {
+        $validated = $request->validate([
+            'type' => ['nullable', 'in:all,false,dismissed'],
+            'search' => ['nullable', 'string', 'max:255'],
+        ]);
+        $type = $validated['type'] ?? 'all';
+
+        $base = IncidentReport::query()->where(function ($q) {
+            $q->where('status', 'dismissed')->orWhere('is_flagged_false', true);
+        });
+
+        $counts = (clone $base)
+            ->selectRaw('count(*) as total')
+            ->selectRaw('count(*) filter (where is_flagged_false = true) as flagged_false')
+            ->selectRaw("count(*) filter (where status = 'dismissed') as dismissed")
+            ->first();
+
+        $query = (clone $base)
+            ->when($type === 'false', fn ($q) => $q->where('is_flagged_false', true))
+            ->when($type === 'dismissed', fn ($q) => $q->where('status', 'dismissed'));
+
+        if (! empty($validated['search'])) {
+            $operator = \Illuminate\Support\Facades\DB::connection()->getDriverName() === 'pgsql' ? 'ILIKE' : 'LIKE';
+            $term = '%' . trim($validated['search']) . '%';
+
+            $query->where(function ($q) use ($operator, $term) {
+                $q->where('reference_number', $operator, $term)
+                    ->orWhere('category', $operator, $term)
+                    ->orWhere('description', $operator, $term)
+                    ->orWhere('manual_location', $operator, $term)
+                    ->orWhere('barangay', $operator, $term)
+                    ->orWhere('reporter_name', $operator, $term)
+                    ->orWhere('dismissal_reason', $operator, $term)
+                    ->orWhereHas('user', fn ($u) => $u->where('username', $operator, $term));
+            });
+        }
+
+        $perPage = (int) $request->input('per_page', 10);
+        $perPage = in_array($perPage, [10, 25, 50, 100], true) ? $perPage : 10;
+
+        $reports = $query->with('user:id,username')
+            ->orderByDesc('created_at')
+            ->paginate($perPage)
+            ->appends($request->query());
+
+        return view('modules.dismissed-reports', compact('reports', 'counts', 'type'));
+    })->name('dismissed.index');
 
     Route::get('/incidents/{incident}', function (IncidentReport $incident) {
         return view('modules.incident-show', compact('incident'));
@@ -465,8 +495,11 @@ Route::middleware(['auth.session', 'admin.only'])->group(function () {
     Route::get('/analytics', function () {
         $metricsPath = base_path('ml/metrics.json');
         $trainingPath = base_path('ml/training_data.csv');
-        $modelPath = base_path('ml/model.pkl');
-        $threshold = (float) env('NLP_GEMINI_FALLBACK_THRESHOLD', 0.60);
+        // The copy the classifier actually loads (train_model.py copies it here).
+        $modelPath = is_file(storage_path('app/ml/model.pkl'))
+            ? storage_path('app/ml/model.pkl')
+            : base_path('ml/model.pkl');
+        $threshold = (float) config('services.nlp.gemini_fallback_threshold', 0.60);
 
         $metrics = [];
         if (is_file($metricsPath)) {
@@ -483,50 +516,46 @@ Route::middleware(['auth.session', 'admin.only'])->group(function () {
             ->values()
             ->all();
 
+        // Counting ~60k CSV rows on every visit was the slow part of this
+        // page. The count only changes when the file does, so cache it
+        // against the file's size and modification time.
         $datasetRows = null;
-        if (is_file($trainingPath) && ($handle = fopen($trainingPath, 'rb')) !== false) {
-            $datasetRows = 0;
-            $isHeader = true;
+        if (is_file($trainingPath)) {
+            $cacheKey = 'analytics:dataset_rows:' . md5($trainingPath . filesize($trainingPath) . filemtime($trainingPath));
 
-            while (($row = fgetcsv($handle)) !== false) {
-                if ($isHeader) {
-                    $isHeader = false;
-                    continue;
+            $datasetRows = \Illuminate\Support\Facades\Cache::rememberForever($cacheKey, function () use ($trainingPath) {
+                $handle = fopen($trainingPath, 'rb');
+                if ($handle === false) {
+                    return null;
                 }
 
-                if (($row[0] ?? '') !== '' && ($row[1] ?? '') !== '') {
-                    $datasetRows++;
+                $rows = 0;
+                fgetcsv($handle, null, ',', '"', ''); // header
+
+                // Pass $escape explicitly: on PHP 8.4+ leaving it out raises
+                // a deprecation for every row, which took seconds here.
+                while (($row = fgetcsv($handle, null, ',', '"', '')) !== false) {
+                    if (($row[0] ?? '') !== '' && ($row[1] ?? '') !== '') {
+                        $rows++;
+                    }
                 }
-            }
 
-            fclose($handle);
+                fclose($handle);
+
+                return $rows;
+            });
         }
 
-        $aiSamples = [
-            'pending_review' => 0,
-            'approved' => 0,
-            'rejected' => 0,
-            'exported' => 0,
-        ];
+        // One pass over incident_reports for every count on the page.
+        $reportCounts = IncidentReport::query()
+            ->selectRaw("count(*) filter (where ai_source = 'gemini_fallback') as fallback_used")
+            ->selectRaw('count(*) filter (where ml_confidence is not null and ml_confidence < ?) as low_confidence', [$threshold])
+            ->selectRaw('count(*) filter (where category is not null) as classified')
+            ->first();
 
-        if (Schema::hasTable('ai_training_samples')) {
-            $aiSamples['pending_review'] = AiTrainingSample::where('status', 'pending_review')->count();
-            $aiSamples['approved'] = AiTrainingSample::where('status', 'approved')->count();
-            $aiSamples['rejected'] = AiTrainingSample::where('status', 'rejected')->count();
-            $aiSamples['exported'] = AiTrainingSample::whereNotNull('exported_at')->count();
-        }
-
-        $fallbackUsed = Schema::hasColumn('incident_reports', 'ai_source')
-            ? IncidentReport::where('ai_source', 'gemini_fallback')->count()
-            : 0;
-
-        $lowConfidence = Schema::hasColumn('incident_reports', 'ml_confidence')
-            ? IncidentReport::whereNotNull('ml_confidence')->where('ml_confidence', '<', $threshold)->count()
-            : 0;
-
-        $classifiedReports = Schema::hasColumn('incident_reports', 'category')
-            ? IncidentReport::whereNotNull('category')->count()
-            : IncidentReport::count();
+        $fallbackUsed = (int) $reportCounts->fallback_used;
+        $lowConfidence = (int) $reportCounts->low_confidence;
+        $classifiedReports = (int) $reportCounts->classified;
 
         return view('modules.analytics', [
             'mlStats' => [
@@ -547,7 +576,6 @@ Route::middleware(['auth.session', 'admin.only'])->group(function () {
                 'fallbackUsed' => $fallbackUsed,
                 'lowConfidence' => $lowConfidence,
                 'classifiedReports' => $classifiedReports,
-                'aiSamples' => $aiSamples,
             ],
         ]);
     });

@@ -119,3 +119,43 @@ Artisan::command('ml:reject-ai-sample {id}', function () {
 
     return Command::SUCCESS;
 })->purpose('Reject one AI fallback sample so it will not enter the ML dataset');
+
+Artisan::command('ai:classify-pending {--limit=10}', function (\App\Services\PendingGeminiClassificationService $service) {
+    $summary = $service->process((int) $this->option('limit'));
+
+    foreach ($summary['errors'] as $error) {
+        $this->warn($error);
+    }
+
+    $this->info("Gemini classified {$summary['done']}, will retry {$summary['retry']}, gave up on {$summary['failed']}.");
+
+    return Command::SUCCESS;
+})->purpose('Send low-confidence reports to Gemini (runs every minute from the scheduler)');
+
+Artisan::command('ai:gemini-test {text=may nasusunog na bahay malapit sa palengke, makapal ang usok}', function (\App\Services\GeminiIncidentClassifierService $gemini) {
+    if (! $gemini->isEnabled()) {
+        $this->error('Gemini is OFF: set GEMINI_FALLBACK_ENABLED=true and GEMINI_API_KEY in .env, then run php artisan config:clear.');
+        return Command::FAILURE;
+    }
+
+    $this->line('Model: ' . config('services.gemini.model') . ' | timeout: ' . config('services.gemini.timeout') . 's');
+    $started = microtime(true);
+    $result = $gemini->classify($this->argument('text'));
+    $seconds = round(microtime(true) - $started, 1);
+
+    if (! $result) {
+        $this->error("Gemini is NOT working ({$seconds}s): {$gemini->lastError}");
+        return Command::FAILURE;
+    }
+
+    $this->info("Gemini is working ({$seconds}s): {$result['category']} at " . round($result['confidence'] * 100) . '% confidence.');
+    if ($result['reason'] !== '') {
+        $this->line('Reason: ' . $result['reason']);
+    }
+
+    return Command::SUCCESS;
+})->purpose('Send one test report to Gemini and show whether it answered and how long it took');
+
+\Illuminate\Support\Facades\Schedule::command('ai:classify-pending')
+    ->everyMinute()
+    ->withoutOverlapping(10);

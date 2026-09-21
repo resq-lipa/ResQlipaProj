@@ -16,12 +16,12 @@ class NlpClassifierService
     {
         $this->pythonPath = $this->resolvePythonPath();
         $this->scriptPath = storage_path('app/ml/predict.py');
-        $this->fallbackThreshold = (float) env('NLP_GEMINI_FALLBACK_THRESHOLD', 0.60);
+        $this->fallbackThreshold = (float) config('services.nlp.gemini_fallback_threshold', 0.60);
     }
 
     private function resolvePythonPath(): string
     {
-        $configuredPath = trim((string) env('NLP_PYTHON_PATH', ''));
+        $configuredPath = trim((string) config('services.nlp.python_path', ''));
 
         if ($configuredPath !== '') {
             return $configuredPath;
@@ -43,7 +43,10 @@ class NlpClassifierService
         return PHP_OS_FAMILY === 'Windows' ? 'python' : 'python3';
     }
 
-    public function classify(string $text): array
+    // With $allowGemini = false (used while a resident is submitting), a low
+    // confidence result is answered from keywords/ML immediately and marked
+    // 'needs_gemini' so ai:classify-pending can ask Gemini in the background.
+    public function classify(string $text, bool $allowGemini = true): array
     {
         $process = new Process([$this->pythonPath, $this->scriptPath, $text]);
         $process->setTimeout(10);
@@ -55,7 +58,7 @@ class NlpClassifierService
                 'timeout_seconds' => 10,
             ]);
 
-            return $this->fallbackClassify($text, [
+            return $this->fallbackClassify($text, $allowGemini, [
                 'category' => 'Other',
                 'confidence' => 0.0,
                 'source' => 'ml_timeout',
@@ -73,7 +76,7 @@ class NlpClassifierService
                 ]);
             }
 
-            return $this->fallbackClassify($text, [
+            return $this->fallbackClassify($text, $allowGemini, [
                 'category' => 'Other',
                 'confidence' => 0.0,
                 'source' => 'ml_unavailable',
@@ -88,7 +91,7 @@ class NlpClassifierService
                 'output' => trim($output),
             ]);
 
-            return $this->fallbackClassify($text, [
+            return $this->fallbackClassify($text, $allowGemini, [
                 'category' => 'Other',
                 'confidence' => 0.0,
                 'source' => 'ml_invalid_output',
@@ -104,18 +107,28 @@ class NlpClassifierService
             return $result;
         }
 
-        return $this->fallbackClassify($text, $result);
+        return $this->fallbackClassify($text, $allowGemini, $result);
     }
 
-    private function fallbackClassify(string $text, array $mlResult): array
+    private function fallbackClassify(string $text, bool $allowGemini, array $mlResult): array
     {
-        if ($geminiResult = app(GeminiIncidentClassifierService::class)->classify($text, $mlResult)) {
+        $gemini = app(GeminiIncidentClassifierService::class);
+
+        if ($allowGemini && ($geminiResult = $gemini->classify($text, $mlResult))) {
             return array_merge($geminiResult, [
                 'ml_category' => $mlResult['category'] ?? null,
                 'ml_confidence' => $mlResult['confidence'] ?? 0,
             ]);
         }
 
+        $result = $this->quickFallback($text, $mlResult);
+        $result['needs_gemini'] = ! $allowGemini && $gemini->isEnabled();
+
+        return $result;
+    }
+
+    private function quickFallback(string $text, array $mlResult): array
+    {
         if ($quickResult = $this->classifyWithKeywords($text)) {
             $quickResult['source'] = 'keyword_low_confidence_fallback';
             $quickResult['model_category'] = $mlResult['category'] ?? null;

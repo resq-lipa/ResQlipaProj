@@ -27,23 +27,6 @@
             'support' => $report[$label]['support'] ?? null,
         ]);
 
-    $misclassifications = collect($matrix)
-        ->flatMap(function ($row, $actualIndex) use ($labels) {
-            return collect($row)->map(function ($count, $predictedIndex) use ($actualIndex, $labels) {
-                return [
-                    'actual' => $labels[$actualIndex] ?? 'Unknown',
-                    'predicted' => $labels[$predictedIndex] ?? 'Unknown',
-                    'count' => (int) $count,
-                    'same' => $actualIndex === $predictedIndex,
-                ];
-            });
-        })
-        ->reject(fn ($item) => $item['same'] || $item['count'] <= 0)
-        ->sortByDesc('count')
-        ->take(5)
-        ->values();
-
-    $aiSamples = $mlStats['aiSamples'] ?? [];
 @endphp
 
 <div class="mb-6 flex flex-col gap-4 pt-8 md:flex-row md:items-start md:justify-between">
@@ -101,7 +84,7 @@
     </div>
 </div>
 
-<div class="mb-5 grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-5">
+<div class="mb-5 grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
     <div class="rounded-xl border border-slate-100 bg-white p-5 shadow-lg shadow-slate-200/60">
         <p class="text-xs font-bold uppercase tracking-wide text-slate-500">Training Dataset</p>
         <strong class="mt-2 block text-2xl text-slate-900">{{ $formatNumber($mlStats['datasetRows']) }}</strong>
@@ -124,12 +107,6 @@
         <p class="text-xs font-bold uppercase tracking-wide text-slate-500">Low Confidence</p>
         <strong class="mt-2 block text-2xl text-slate-900">{{ $formatNumber($mlStats['lowConfidence']) }}</strong>
         <span class="mt-1 block text-sm font-semibold text-slate-500">below {{ $formatPercent($mlStats['fallbackThreshold']) }}</span>
-    </div>
-
-    <div class="rounded-xl border border-slate-100 bg-white p-5 shadow-lg shadow-slate-200/60">
-        <p class="text-xs font-bold uppercase tracking-wide text-slate-500">Pending Review</p>
-        <strong class="mt-2 block text-2xl text-slate-900">{{ $formatNumber($aiSamples['pending_review'] ?? 0) }}</strong>
-        <span class="mt-1 block text-sm font-semibold text-slate-500">AI training samples</span>
     </div>
 </div>
 
@@ -187,35 +164,12 @@
                 <span class="text-xs font-bold uppercase text-slate-500">Metrics Updated</span>
                 <strong class="text-slate-900">{{ $mlStats['metricsUpdatedAt'] ?? 'N/A' }}</strong>
             </div>
-            <div class="grid gap-1.5 py-3">
-                <span class="text-xs font-bold uppercase text-slate-500">Fallback Threshold</span>
-                <strong class="text-slate-900">{{ $formatPercent($mlStats['fallbackThreshold']) }}</strong>
-            </div>
-        </div>
-
-        <div class="mt-5 grid grid-cols-2 gap-3">
-            <div class="rounded-xl bg-emerald-50 p-4">
-                <span class="text-xs font-bold uppercase text-emerald-700">Approved</span>
-                <strong class="mt-1 block text-xl text-emerald-900">{{ $formatNumber($aiSamples['approved'] ?? 0) }}</strong>
-            </div>
-            <div class="rounded-xl bg-red-50 p-4">
-                <span class="text-xs font-bold uppercase text-red-700">Rejected</span>
-                <strong class="mt-1 block text-xl text-red-900">{{ $formatNumber($aiSamples['rejected'] ?? 0) }}</strong>
-            </div>
-            <div class="rounded-xl bg-blue-50 p-4">
-                <span class="text-xs font-bold uppercase text-blue-700">Exported</span>
-                <strong class="mt-1 block text-xl text-blue-900">{{ $formatNumber($aiSamples['exported'] ?? 0) }}</strong>
-            </div>
-            <div class="rounded-xl bg-amber-50 p-4">
-                <span class="text-xs font-bold uppercase text-amber-700">Pending</span>
-                <strong class="mt-1 block text-xl text-amber-900">{{ $formatNumber($aiSamples['pending_review'] ?? 0) }}</strong>
-            </div>
         </div>
     </section>
 </div>
 
-<div class="mt-5 grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_20rem]">
-    {{-- min-w-0 lets the wide matrix scroll inside its card instead of pushing the side card off the edge. --}}
+<div class="mt-5 grid grid-cols-1 gap-5">
+    {{-- min-w-0 lets the wide matrix scroll inside its card. --}}
     <section class="min-w-0 rounded-xl border border-slate-100 bg-white p-6 shadow-lg shadow-slate-200/60">
         <div class="mb-5 flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
             <h2 class="text-lg font-black text-slate-900">Confusion Matrix</h2>
@@ -256,27 +210,6 @@
                     @endforelse
                 </tbody>
             </table>
-        </div>
-    </section>
-
-    <section class="rounded-xl border border-slate-100 bg-white p-6 shadow-lg shadow-slate-200/60">
-        <h2 class="mb-5 text-lg font-black text-slate-900">Top Misclassifications</h2>
-        <div class="grid gap-3">
-            @forelse($misclassifications as $item)
-                <div class="flex items-center justify-between gap-3 rounded-xl bg-red-50 p-4">
-                    <span class="leading-snug text-slate-700">
-                        Actual: <strong>{{ $item['actual'] }}</strong><br>
-                        Predicted: <strong class="text-red-700">{{ $item['predicted'] }}</strong>
-                    </span>
-                    <b class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-red-600 text-white">
-                        {{ number_format($item['count']) }}
-                    </b>
-                </div>
-            @empty
-                <div class="rounded-xl bg-emerald-50 p-4 font-semibold text-emerald-800">
-                    No misclassifications found in the latest metrics.
-                </div>
-            @endforelse
         </div>
     </section>
 </div>

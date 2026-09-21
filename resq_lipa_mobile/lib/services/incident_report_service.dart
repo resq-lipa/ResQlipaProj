@@ -8,6 +8,7 @@ class IncidentReportService {
 
   static Future<Map<String, dynamic>> submitReport({
     required int userId,
+    required String clientRequestId,
     String? category,
     required String description,
     required String locationMode,
@@ -23,6 +24,7 @@ class IncidentReportService {
     final request = http.MultipartRequest('POST', uri);
 
     request.fields['user_id'] = userId.toString();
+    request.fields['client_request_id'] = clientRequestId;
     request.fields['description'] = description;
     request.fields['location_mode'] = locationMode;
 

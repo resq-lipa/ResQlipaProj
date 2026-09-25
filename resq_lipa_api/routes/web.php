@@ -303,10 +303,10 @@ Route::middleware('auth.session')->group(function () {
 
     Route::get('/dashboard/export/excel', function (Request $request, DashboardReportExportService $exporter) {
         $data = $exporter->build($request);
-        $filename = 'resq-lipa-reports-' . now()->format('Ymd-His') . '.xls';
+        $filename = 'resq-lipa-reports-' . now()->format('Ymd-His') . '.xlsx';
 
         return response($exporter->excel($data), 200, [
-            'Content-Type' => 'application/vnd.ms-excel; charset=UTF-8',
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
             'Content-Disposition' => 'attachment; filename="' . $filename . '"',
         ]);
     })->name('dashboard.export.excel');

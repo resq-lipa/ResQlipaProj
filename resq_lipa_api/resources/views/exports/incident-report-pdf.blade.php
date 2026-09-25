@@ -64,6 +64,10 @@
     ol.recs li { margin-bottom: 5px; text-align: justify; }
 
     .end { text-align: center; font-size: 9.5px; font-style: italic; margin-top: 18px; }
+    .small { font-size: 8.5px; color: #444; }
+    .sign { width: 100%; margin-top: 34px; border-collapse: collapse; page-break-inside: avoid; }
+    .sign td { width: 50%; vertical-align: top; padding-right: 30px; }
+    .sign .line { border-top: 0.6px solid #111; margin-top: 30px; padding-top: 3px; font-weight: bold; }
 </style>
 </head>
 <body>
@@ -120,6 +124,22 @@
                 The barangay with the highest number of reports was <strong>{{ preg_replace('/\s*\(\d+\)$/', '', $summary['overall_hotspot']) }}</strong>.
             @endif
         </p>
+        @if($summary['avg_first_action_minutes'] !== null || $summary['avg_resolve_minutes'] !== null)
+            <p>
+                @if($summary['avg_first_action_minutes'] !== null)
+                    On average, officials first acted on a report within <strong>{{ $duration($summary['avg_first_action_minutes']) }}</strong> of it being submitted.
+                @endif
+                @if($summary['avg_resolve_minutes'] !== null)
+                    Resolved reports took an average of <strong>{{ $duration($summary['avg_resolve_minutes']) }}</strong> from submission to resolution.
+                @endif
+            </p>
+        @endif
+        @if($summary['passed_on'] > 0)
+            <p>
+                {{ number_format($summary['passed_on']) }} {{ $summary['passed_on'] === 1 ? 'report was' : 'reports were' }}
+                forwarded to the nearest barangay with an active official because the barangay where the incident happened had none.
+            </p>
+        @endif
     @endif
 
     @if($total > 0)
@@ -155,14 +175,42 @@
             </tfoot>
         </table>
 
-        <h2>III. Recommendations</h2>
+        <h2>III. Reports by Barangay</h2>
+        <table class="grid">
+            <thead>
+                <tr>
+                    <th>Barangay</th>
+                    <th style="width: 9%;">Total</th>
+                    <th style="width: 10%;">Pending</th>
+                    <th style="width: 11%;">Under Review</th>
+                    <th style="width: 10%;">Resolved</th>
+                    <th style="width: 11%;">Dismissed</th>
+                    <th style="width: 22%;">Most Reported</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach($summary['barangay_rows'] as $row)
+                    <tr>
+                        <td>{{ $row['barangay'] }}</td>
+                        <td class="c">{{ number_format($row['total']) }}</td>
+                        <td class="c">{{ $row['pending'] }}</td>
+                        <td class="c">{{ $row['reviewing'] }}</td>
+                        <td class="c">{{ $row['resolved'] }}</td>
+                        <td class="c">{{ $row['dismissed'] }}</td>
+                        <td>{{ $row['top_category'] }}</td>
+                    </tr>
+                @endforeach
+            </tbody>
+        </table>
+
+        <h2>IV. Recommendations</h2>
         <ol class="recs">
             @foreach($rows as $row)
                 <li><strong>{{ $row['category'] }}.</strong> {{ $row['recommendation'] }}</li>
             @endforeach
         </ol>
 
-        <h2>IV. List of Incident Reports</h2>
+        <h2>V. List of Incident Reports</h2>
         <table class="grid">
             <thead>
                 <tr>
@@ -182,7 +230,12 @@
                         <td>{{ $report->reference_number ?: $report->id }}</td>
                         <td>{{ $report->created_at?->format('M j, Y') }}<br>{{ $report->created_at?->format('g:i A') }}</td>
                         <td>{{ $category($report) }}</td>
-                        <td>{{ $barangay($report) }}</td>
+                        <td>
+                            {{ $report->barangay ?: $barangay($report) }}
+                            @if($report->barangay && $report->assigned_barangay && strcasecmp($report->barangay, $report->assigned_barangay) !== 0)
+                                <br><span class="small">sent to {{ $report->assigned_barangay }}</span>
+                            @endif
+                        </td>
                         <td>{{ $residentName($report) }}</td>
                         <td class="c">{{ $report->status === 'reviewing' ? 'Under Review' : ucfirst($report->status ?: 'pending') }}</td>
                     </tr>
@@ -192,6 +245,21 @@
     @endif
 
     <p class="end">&mdash; End of Report &mdash;</p>
+
+    <table class="sign">
+        <tr>
+            <td>
+                Prepared by:
+                <div class="line">{{ $data['prepared_by']['name'] ?? '' }}</div>
+                <div class="small">{{ $data['prepared_by']['role'] ?? '' }}</div>
+            </td>
+            <td>
+                Noted by:
+                <div class="line">&nbsp;</div>
+                <div class="small">Signature over printed name</div>
+            </td>
+        </tr>
+    </table>
 </main>
 
 </body>

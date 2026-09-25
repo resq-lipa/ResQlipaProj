@@ -15,78 +15,22 @@ class DashboardReportExportService
 {
     public function build(Request $request): array
     {
-        $categoryOptions = IncidentReport::whereNotNull('category')
-            ->distinct()
-            ->orderBy('category')
-            ->pluck('category')
-            ->filter()
-            ->values();
+        $filters = app(ReportFilters::class)->fromRequest($request);
 
-        $barangayOptions = IncidentReport::query()
-            ->selectRaw('COALESCE(assigned_barangay, barangay) as barangay_name')
-            ->where(function ($query) {
-                $query->whereNotNull('assigned_barangay')
-                    ->orWhereNotNull('barangay');
-            })
-            ->distinct()
-            ->orderBy('barangay_name')
-            ->pluck('barangay_name')
-            ->filter()
-            ->values();
-
-        $validated = Validator::make($request->query(), [
-            'date_from' => ['nullable', 'date'],
-            'date_to' => ['nullable', 'date'],
-            'category' => ['nullable', 'string', 'max:255', Rule::in($categoryOptions->all())],
-            'barangay' => ['nullable', 'string', 'max:255', Rule::in($barangayOptions->all())],
-            'status' => ['nullable', 'in:pending,reviewing,resolved,dismissed'],
-        ])->validate();
-
-        $defaultDate = now()->toDateString();
-        $dateFrom = $validated['date_from'] ?? $validated['date_to'] ?? $defaultDate;
-        $dateTo = $validated['date_to'] ?? $dateFrom;
-        $rangeStart = Carbon::parse($dateFrom)->startOfDay();
-        $rangeEnd = Carbon::parse($dateTo)->endOfDay();
-
-        if ($rangeStart->gt($rangeEnd)) {
-            throw ValidationException::withMessages([
-                'date_from' => 'The from date must be before or equal to the to date.',
-            ]);
-        }
-
-        $filters = [
-            'category' => $validated['category'] ?? null,
-            'barangay' => $validated['barangay'] ?? null,
-            'status' => $validated['status'] ?? null,
-        ];
-
-        $reports = IncidentReport::query()
+        $reports = $filters->query()
             ->with('user:id,full_name,email,barangay')
-            ->whereBetween('created_at', [$rangeStart, $rangeEnd])
-            ->when($filters['category'], fn ($query, string $category) => $query->where('category', $category))
-            ->when($filters['barangay'], function ($query, string $barangay) {
-                $query->where(function ($barangayQuery) use ($barangay) {
-                    $barangayQuery
-                        ->where('assigned_barangay', $barangay)
-                        ->orWhere('barangay', $barangay);
-                });
-            })
-            ->when($filters['status'], fn ($query, string $status) => $query->where('status', $status))
-            ->orderBy('reporter_name')
             ->orderBy('created_at')
             ->get();
 
         return [
             'generated_at' => now(),
-            'range_label' => $rangeStart->isSameDay($rangeEnd)
-                ? $rangeStart->format('M d, Y')
-                : $rangeStart->format('M d, Y') . ' to ' . $rangeEnd->format('M d, Y'),
+            'range_label' => $filters->rangeLabel(),
             'filters' => [
-                'Date From' => $rangeStart->toDateString(),
-                'Date To' => $rangeEnd->toDateString(),
-                'Category' => $filters['category'] ?: 'All',
-                'Barangay' => $filters['barangay'] ?: 'All',
-                'Status' => $filters['status'] ? ucwords($filters['status']) : 'All',
+                'Date From' => $filters->rangeStart->toDateString(),
+                'Date To' => $filters->rangeEnd->toDateString(),
+                'Category' => $filters->filters['category'] ?: 'All',
+                'Barangay' => $filters->filters['barangay'] ?: (app(ReportScope::class)->barangay() ?? 'All'),
+                'Status' => $filters->filters['status'] ? ucwords($filters->filters['status']) : 'All',
             ],
             'reports' => $reports,
             'summary' => $this->summarize($reports),

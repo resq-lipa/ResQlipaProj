@@ -59,59 +59,14 @@ Route::middleware('auth.session')->group(function () {
     ]));
 
     Route::get('/dashboard', function (Request $request) {
-        $categoryOptions = IncidentReport::whereNotNull('category')
-            ->distinct()
-            ->orderBy('category')
-            ->pluck('category')
-            ->filter()
-            ->values();
-
-        $barangayOptions = IncidentReport::query()
-            ->selectRaw('COALESCE(assigned_barangay, barangay) as barangay_name')
-            ->where(function ($query) {
-                $query->whereNotNull('assigned_barangay')
-                    ->orWhereNotNull('barangay');
-            })
-            ->distinct()
-            ->orderBy('barangay_name')
-            ->pluck('barangay_name')
-            ->filter()
-            ->values();
-
-        $validated = $request->validate([
-            'date_from' => ['nullable', 'date'],
-            'date_to' => ['nullable', 'date'],
-            'category' => ['nullable', 'string', 'max:255', Rule::in($categoryOptions->all())],
-            'barangay' => ['nullable', 'string', 'max:255', Rule::in($barangayOptions->all())],
-            'status' => ['nullable', 'in:pending,reviewing,resolved,dismissed'],
-        ]);
-
-        $defaultDate = now()->toDateString();
-        $dateFrom = $validated['date_from'] ?? $validated['date_to'] ?? $defaultDate;
-        $dateTo = $validated['date_to'] ?? $dateFrom;
-        $rangeStart = \Illuminate\Support\Carbon::parse($dateFrom)->startOfDay();
-        $rangeEnd = \Illuminate\Support\Carbon::parse($dateTo)->endOfDay();
-
-        if ($rangeStart->gt($rangeEnd)) {
-            throw ValidationException::withMessages([
-                'date_from' => 'The from date must be before or equal to the to date.',
-            ]);
-        }
+        $reportFilters = app(\App\Services\ReportFilters::class)->fromRequest($request);
+        $categoryOptions = $reportFilters->categoryOptions;
+        $barangayOptions = $reportFilters->barangayOptions;
+        $rangeStart = $reportFilters->rangeStart;
+        $rangeEnd = $reportFilters->rangeEnd;
 
         $rangeDays = (int) max(1, $rangeStart->copy()->startOfDay()->diffInDays($rangeEnd->copy()->startOfDay()) + 1);
 
-        $applyFilters = function ($query, array $filters) {
-            return $query
-                ->when($filters['category'] ?? null, fn ($q, string $category) => $q->where('category', $category))
-                ->when($filters['barangay'] ?? null, function ($q, string $barangay) {
-                    $q->where(function ($barangayQuery) use ($barangay) {
-                        $barangayQuery
-                            ->where('assigned_barangay', $barangay)
-                            ->orWhere('barangay', $barangay);
-                    });
-                })
-                ->when($filters['status'] ?? null, fn ($q, string $status) => $q->where('status', $status));
-        };
 
         $averageResolutionMinutes = function ($query): ?float {
             $reports = $query
@@ -145,16 +100,8 @@ Route::middleware('auth.session')->group(function () {
             ? ucwords(str_replace(['_', '-'], ' ', $value))
             : 'Unspecified';
 
-        $filters = [
-            'category' => $validated['category'] ?? null,
-            'barangay' => $validated['barangay'] ?? null,
-            'status' => $validated['status'] ?? null,
-        ];
-
-        $baseQuery = fn ($start, $end) => $applyFilters(
-            IncidentReport::whereBetween('created_at', [$start, $end]),
-            $filters
-        );
+        $filters = $reportFilters->filters;
+        $baseQuery = fn ($start, $end) => $reportFilters->query($start, $end);
 
         $totalInRange = $baseQuery($rangeStart, $rangeEnd)->count();
 
@@ -307,9 +254,7 @@ Route::middleware('auth.session')->group(function () {
 
         $dashboardStats = [
             'last_updated' => now()->format('M d, Y h:i A'),
-            'range_label' => $rangeStart->isSameDay($rangeEnd)
-                ? $rangeStart->format('M d, Y')
-                : $rangeStart->format('M d, Y') . ' to ' . $rangeEnd->format('M d, Y'),
+            'range_label' => $reportFilters->rangeLabel(),
             'total_reports' => $totalInRange,
             'active_incidents' => $activeIncidents,
             'avg_resolution_time' => $formatMinutes($avgResolutionInRange),
@@ -334,8 +279,10 @@ Route::middleware('auth.session')->group(function () {
         ];
 
         $selectedFilters = [
-            'date_from' => $dateFrom,
-            'date_to' => $dateTo,
+            'all_dates' => $reportFilters->allDates,
+            'official_barangay' => app(\App\Services\ReportScope::class)->barangay(),
+            'date_from' => $reportFilters->allDates ? '' : $rangeStart->toDateString(),
+            'date_to' => $reportFilters->allDates ? '' : $rangeEnd->toDateString(),
             'category' => $filters['category'],
             'barangay' => $filters['barangay'],
             'status' => $filters['status'],
@@ -365,7 +312,7 @@ Route::middleware('auth.session')->group(function () {
     })->name('dashboard.export.excel');
 
     Route::get('/incidents', function (Request $request) {
-        $query = IncidentReport::query();
+        $query = app(\App\Services\ReportScope::class)->apply(IncidentReport::query());
 
         if ($request->filled('search')) {
             $operator = \Illuminate\Support\Facades\DB::connection()->getDriverName() === 'pgsql' ? 'ILIKE' : 'LIKE';
@@ -402,7 +349,7 @@ Route::middleware('auth.session')->group(function () {
         ]);
         $type = $validated['type'] ?? 'all';
 
-        $base = IncidentReport::query()->where(function ($q) {
+        $base = app(\App\Services\ReportScope::class)->apply(IncidentReport::query())->where(function ($q) {
             $q->where('status', 'dismissed')->orWhere('is_flagged_false', true);
         });
 
@@ -444,10 +391,14 @@ Route::middleware('auth.session')->group(function () {
     })->name('dismissed.index');
 
     Route::get('/incidents/{incident}', function (IncidentReport $incident) {
+        abort_unless(app(\App\Services\ReportScope::class)->allows($incident), 403, 'This report belongs to another barangay.');
+
         return view('modules.incident-show', compact('incident'));
     })->name('incidents.show');
 
     Route::get('/incidents/{incident}/photo/{index}', function (IncidentReport $incident, int $index) {
+        abort_unless(app(\App\Services\ReportScope::class)->allows($incident), 403);
+
         $photos = $incident->photos ?: [];
         $path = $photos[$index] ?? null;
 

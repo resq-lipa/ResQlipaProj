@@ -36,7 +36,10 @@ class IncidentReportController extends Controller
         // Official home page: reports routed to this official's barangay,
         // regardless of whether the official is currently online.
         if ($request->has('official_barangay')) {
-            $officialBarangay = trim((string) $request->query('official_barangay'));
+            // Canonical spelling, in case the app still has an old one
+            // saved from before the barangay names were corrected.
+            $officialBarangay = (string) (app(\App\Services\BarangayRoutingService::class)
+                ->canonicalBarangayName($request->query('official_barangay')) ?? '');
 
             if ($officialBarangay === '') {
                 return response()->json(['data' => []], 200);
@@ -57,8 +60,7 @@ class IncidentReportController extends Controller
                             ->whereHas('user', function ($userQuery) use ($barangayKey) {
                                 $userQuery->whereRaw('LOWER(TRIM(barangay)) = ?', [$barangayKey]);
                             });
-                    })
-                    ->orWhereRaw('LOWER(manual_location) LIKE ?', ["%{$barangayKey}%"]);
+                    });
                     });
         }
 

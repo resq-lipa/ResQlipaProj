@@ -22,7 +22,7 @@
                     {{ strtoupper(substr($incident->category, 0, 1)) }}
                 </div>
                 <div>
-                    <h1 class="mb-1 text-3xl font-black">{{ $reportId }}</h1>
+                    <h1 class="mb-1 text-3xl font-black text-white" style="color:#fff">{{ $reportId }}</h1>
                     <p class="font-semibold text-white/85">{{ $incident->category ?: $incident->ai_category }}</p>
                 </div>
             </div>

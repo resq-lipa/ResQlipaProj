@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ResQ-Lipa Admin Portal</title>
+    <title>ResQ-Lipa {{ session('user_role') === 'official' ? 'Official' : 'Admin' }} Portal</title>
     <link rel="icon" type="image/png" href="{{ asset('images/resq-lipa-logo.png') }}">
 
     <link rel="preconnect" href="https://fonts.bunny.net">
@@ -28,7 +28,7 @@
                 <img src="{{ asset('images/resq-lipa-logo.png') }}" alt="ResQ-Lipa" class="h-14 w-14 shrink-0 rounded-xl object-cover shadow-md ring-2 ring-white/20">
                 <div id="sidebar-brand">
                     <h1 class="text-xl font-bold">ResQ-Lipa</h1>
-                    <p class="text-sm text-white/70">Admin Portal</p>
+                    <p class="text-sm text-white/70">{{ session('user_role') === 'official' ? 'Official' : 'Admin' }} Portal</p>
                 </div>
 
             </div>
@@ -150,7 +150,7 @@
         </div>
         <h2 class="mb-2 text-xl font-bold text-gray-900">Sign out?</h2>
         <p class="mb-6 text-gray-500">Are you sure you want to sign out of the
-            <strong>ResQ-Lipa Admin Portal</strong>?
+            <strong>ResQ-Lipa {{ session('user_role') === 'official' ? 'Official' : 'Admin' }} Portal</strong>?
         </p>
         <div class="flex justify-end gap-3">
             <button id="logout-cancel" class="rounded-lg border cursor-pointer border-gray-300 px-5 py-2.5 font-medium transition hover:bg-gray-100">Cancel</button>
@@ -274,6 +274,41 @@
             document.documentElement.style.cursor = "wait";
             document.body.style.cursor = "wait";
         });
+    });
+
+    // A page restored from the back/forward cache (e.g. Back after logging
+    // out) is fetched again, so the server can send you to the login page.
+    window.addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });
+
+    // Busy feedback: forms show a wait cursor and lock their submit buttons,
+    // and links marked data-busy-label (downloads) show a "Preparing..." label.
+    document.addEventListener('submit', (e) => {
+        if (e.defaultPrevented) return;
+        document.documentElement.style.cursor = 'wait';
+        const buttons = e.target.querySelectorAll('button[type="submit"], button:not([type])');
+        setTimeout(() => buttons.forEach((b) => { b.disabled = true; b.style.opacity = '0.7'; }), 0);
+    });
+    window.setBusy = function (el, busyLabel, ms) {
+        if (!el || el.dataset.busy === '1') return false;
+        el.dataset.busy = '1';
+        el.dataset.idleHtml = el.innerHTML;
+        el.innerHTML = '<svg class="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="3" opacity=".25"/><path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>' + (busyLabel ? '<span>' + busyLabel + '</span>' : '');
+        el.style.pointerEvents = 'none';
+        el.style.opacity = '0.8';
+        document.documentElement.style.cursor = 'progress';
+        const done = () => {
+            el.innerHTML = el.dataset.idleHtml;
+            el.dataset.busy = '';
+            el.style.pointerEvents = '';
+            el.style.opacity = '';
+            document.documentElement.style.cursor = '';
+        };
+        if (ms) setTimeout(done, ms);
+        return done;
+    };
+    document.querySelectorAll('[data-busy-label]').forEach((link) => {
+        // Downloads don't leave the page, so the label clears after a moment.
+        link.addEventListener('click', () => window.setBusy(link, link.dataset.busyLabel, 6000));
     });
 
     // Auto-hide flash messages after 5 seconds

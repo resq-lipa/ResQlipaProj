@@ -13,6 +13,14 @@ class RequireLogin
             return redirect('/login');
         }
 
-        return $next($request);
+        $response = $next($request);
+
+        // Portal pages must not be kept by the browser: after logging out,
+        // Back would otherwise show them again from its cache.
+        $response->headers->set('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
+        $response->headers->set('Pragma', 'no-cache');
+        $response->headers->set('Expires', '0');
+
+        return $response;
     }
 }

@@ -54,12 +54,17 @@
 
         <label class="grid gap-1.5 text-sm font-extrabold text-slate-600">
             Barangay
-            <select name="barangay" class="rounded-xl border border-slate-200 px-3 py-2.5 font-bold text-slate-700 outline-none focus:border-[#B42336] focus:ring-2 focus:ring-red-100">
-                <option value="">All barangays</option>
-                @foreach ($filterOptions['barangays'] as $barangay)
-                    <option value="{{ $barangay }}" @selected($selectedFilters['barangay'] === $barangay)>{{ $barangay }}</option>
-                @endforeach
-            </select>
+            @if ($selectedFilters['official_barangay'] !== null)
+                {{-- Officials only ever see their own barangay's reports. --}}
+                <span class="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 font-bold text-slate-700">{{ $selectedFilters['official_barangay'] ?: 'No barangay assigned' }}</span>
+            @else
+                <select name="barangay" class="rounded-xl border border-slate-200 px-3 py-2.5 font-bold text-slate-700 outline-none focus:border-[#B42336] focus:ring-2 focus:ring-red-100">
+                    <option value="">All barangays</option>
+                    @foreach ($filterOptions['barangays'] as $barangay)
+                        <option value="{{ $barangay }}" @selected($selectedFilters['barangay'] === $barangay)>{{ $barangay }}</option>
+                    @endforeach
+                </select>
+            @endif
         </label>
 
         <label class="grid gap-1.5 text-sm font-extrabold text-slate-600">
@@ -84,8 +89,31 @@
     </div>
 </form>
 
-<div class="mb-6 flex flex-wrap justify-end gap-2">
+@php
+    // Quick date ranges keep the other filters.
+    $keep = array_filter(request()->only(['category', 'barangay', 'status']));
+    $today = now()->toDateString();
+    $quickRanges = [
+        'All dates' => ['url' => url('/dashboard') . ($keep ? '?' . http_build_query($keep) : ''), 'active' => $selectedFilters['all_dates']],
+        'Today' => ['from' => $today, 'to' => $today],
+        'Last 7 days' => ['from' => now()->subDays(6)->toDateString(), 'to' => $today],
+        'Last 30 days' => ['from' => now()->subDays(29)->toDateString(), 'to' => $today],
+    ];
+@endphp
+<div class="mb-6 flex flex-wrap items-center justify-between gap-3">
+    <div class="flex flex-wrap items-center gap-2">
+        @foreach ($quickRanges as $label => $range)
+            @php
+                $url = $range['url'] ?? url('/dashboard') . '?' . http_build_query($keep + ['date_from' => $range['from'], 'date_to' => $range['to']]);
+                $active = $range['active'] ?? ($selectedFilters['date_from'] === $range['from'] && $selectedFilters['date_to'] === $range['to']);
+            @endphp
+            <a href="{{ $url }}" class="rounded-full px-3.5 py-1.5 text-xs font-black transition {{ $active ? 'bg-[#6B0013] text-white' : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50' }}">{{ $label }}</a>
+        @endforeach
+        <span class="ml-1 text-xs font-bold text-slate-500">Showing {{ $dashboardStats['range_label'] }}</span>
+    </div>
+    <div class="flex flex-wrap gap-2">
     <a
+        data-busy-label="Preparing PDF..."
         href="{{ route('dashboard.export.pdf', request()->query()) }}"
         class="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-rose-600 px-4 text-sm font-black text-white shadow-sm transition hover:bg-rose-700"
     >
@@ -93,12 +121,14 @@
         Export PDF
     </a>
     <a
+        data-busy-label="Preparing Excel..."
         href="{{ route('dashboard.export.excel', request()->query()) }}"
         class="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 text-sm font-black text-white shadow-sm transition hover:bg-emerald-700"
     >
         <i data-feather="download" class="h-4 w-4"></i>
         Export Excel
     </a>
+    </div>
 </div>
 
 <!-- Stat cards -->

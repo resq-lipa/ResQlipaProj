@@ -10,6 +10,8 @@ class MapIncidentService
     /** @return array<int, array<string, mixed>> */
     public function all(): array
     {
+        $scope = app(ReportScope::class);
+
         return IncidentReport::orderByDesc('created_at')
             ->get()
             ->map(fn (IncidentReport $incident) => [
@@ -24,6 +26,9 @@ class MapIncidentService
                 'lng' => $incident->longitude !== null ? (float) $incident->longitude : null,
                 'createdAt' => $incident->created_at?->toIso8601String(),
                 'url' => route('incidents.show', $incident->id),
+                // Officials see the whole city on the map but can only open
+                // reports routed to their own barangay.
+                'mine' => $scope->allows($incident),
             ])
             ->all();
     }

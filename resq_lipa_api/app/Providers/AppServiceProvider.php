@@ -13,7 +13,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // One lookup of the logged-in user per request.
+        $this->app->scoped(\App\Services\ReportScope::class);
     }
 
     /**

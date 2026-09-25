@@ -18,6 +18,10 @@ class UserController extends Controller
 {
     public function loginPage()
     {
+        if (session()->has('user_id')) {
+            return redirect('/dashboard');
+        }
+
         return view('auth.login');
     }
 

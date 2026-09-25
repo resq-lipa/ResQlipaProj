@@ -98,6 +98,8 @@
     const DATA_URL = @json(route('map.data'));
     const BOUNDARIES_URL = @json(asset('geo/lipa-barangays.geojson'));
     const VIEW_KEY = 'map-view';
+    // Officials: their own barangay is outlined on the map.
+    const OWN_BARANGAY = @json(app(\App\Services\ReportScope::class)->barangay());
 
     const CATEGORIES = [
         { key: 'fire', label: 'Fire', color: '#dc2626', icon: '🔥' },
@@ -218,8 +220,10 @@
             <div class="text-slate-500">${esc(i.location)}</div>
             <div class="mb-2 text-xs text-slate-400">${timeAgo(i.createdAt)}</div>
             <div class="flex gap-2">
-                <a href="${i.url}" class="map-btn bg-[#6B0013] text-white" style="color:#fff">View report</a>
-                <button type="button" class="map-btn bg-slate-100 text-slate-700" onclick="window.routeTo(${i.id})">Directions</button>
+                ${i.mine
+                    ? `<a href="${i.url}" class="map-btn bg-[#6B0013] text-white" style="color:#fff">View report</a>`
+                    : `<span class="text-xs font-bold text-slate-400">Handled by Barangay ${esc(i.barangay || '?')}</span>`}
+                <button type="button" class="map-btn bg-slate-100 text-slate-700" onclick="window.routeTo(${i.id}, this)">Directions</button>
             </div>
         </div>`;
     }
@@ -311,16 +315,20 @@
     }
 
     $('locateBtn').addEventListener('click', async () => {
+        const done = window.setBusy ? window.setBusy($('locateBtn'), '') : null;
+        if (done === false) return;
         try {
             const here = await locate();
             if (!LIPA_BOUNDS.contains(here)) alert('You appear to be outside Lipa City, so the map cannot center on you.');
             else map.setView(here, 16);
-        } catch (e) { alert(e.message); }
+        } catch (e) { alert(e.message); } finally { if (done) done(); }
     });
 
-    window.routeTo = async function (id) {
+    window.routeTo = async function (id, button) {
         const target = incidents.find((i) => i.id === id);
         if (!target) return;
+        const done = window.setBusy ? window.setBusy(button, 'Getting route...') : null;
+        if (done === false) return; // already working on it
         try {
             const from = me || await locate();
             const url = `https://router.project-osrm.org/route/v1/driving/${from.lng},${from.lat};${target.lng},${target.lat}?overview=full&geometries=geojson`;
@@ -342,6 +350,8 @@
             $('routeCard').classList.remove('hidden');
         } catch (e) {
             alert(e.message || 'Could not get directions right now.');
+        } finally {
+            if (done) done();
         }
     };
 
@@ -356,7 +366,10 @@
         const name = String(feature.properties.name || '').toLowerCase();
         const count = barangayCounts[name] || 0;
         const fill = count === 0 ? '#ffffff' : count < 3 ? '#fecaca' : count < 6 ? '#f87171' : '#b91c1c';
-        return { color: '#6B0013', weight: 1.2, opacity: 0.7, fillColor: fill, fillOpacity: count ? 0.35 : 0.05 };
+        const own = OWN_BARANGAY && name === OWN_BARANGAY.toLowerCase();
+        return own
+            ? { color: '#B42336', weight: 3.5, opacity: 1, dashArray: null, fillColor: count ? fill : '#B42336', fillOpacity: count ? 0.4 : 0.12 }
+            : { color: '#6B0013', weight: 1.2, opacity: 0.7, fillColor: fill, fillOpacity: count ? 0.35 : 0.05 };
     }
 
     fetch(BOUNDARIES_URL).then((res) => (res.ok ? res.json() : null)).then((geojson) => {
@@ -371,6 +384,15 @@
         });
         $('layerBoundariesWrap').style.display = '';
         if ($('layerBoundaries').checked) boundaries.addTo(map).bringToBack();
+        // Officials start zoomed to their own barangay (unless they already
+        // moved the map this session).
+        if (OWN_BARANGAY && !sessionStorage.getItem(VIEW_KEY)) {
+            boundaries.eachLayer((layer) => {
+                if (String(layer.feature.properties.name).toLowerCase() === OWN_BARANGAY.toLowerCase()) {
+                    map.fitBounds(layer.getBounds(), { padding: [40, 40] });
+                }
+            });
+        }
     }).catch(() => {});
 
     // ── Layer toggles, filters, live updates ──────────────────────────────

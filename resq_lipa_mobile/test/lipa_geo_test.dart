@@ -1,0 +1,44 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:latlong2/latlong.dart';
+import 'package:resq_lipa_mobile/services/lipa_geo.dart';
+
+// Same points as the server check in BarangayBoundaryService, so the app and
+// the server agree on which barangay a pin is in.
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  setUpAll(LipaGeo.load);
+
+  test('loads all 72 barangays', () {
+    expect(LipaGeo.barangays.length, 72);
+  });
+
+  test('finds the barangay under a pin', () {
+    expect(LipaGeo.barangayAt(const LatLng(13.9411, 121.1631)), 'Poblacion Barangay 11');
+    expect(LipaGeo.barangayAt(const LatLng(13.94586, 121.15234)), 'Mataas Na Lupa');
+  });
+
+  test('uses the real city limits, not a box', () {
+    expect(LipaGeo.isInsideLipa(const LatLng(13.9411, 121.1631)), isTrue);
+    // Inside the old rectangle but outside the city.
+    expect(LipaGeo.isInsideLipa(const LatLng(13.97, 121.10)), isFalse);
+    expect(LipaGeo.isInsideLipa(const LatLng(14.10, 121.16)), isFalse);
+  });
+
+  test('reads a barangay out of typed text', () {
+    expect(LipaGeo.findInText('Brgy. Kayumanggi, Lipa City')?.name, 'Kayumanggi');
+    expect(LipaGeo.findInText('near Poblacion Barangay 10')?.name, 'Poblacion Barangay 10');
+    expect(LipaGeo.findInText('Lipa City'), isNull);
+  });
+
+  test('search matches barangay names as you type', () {
+    expect(LipaGeo.search('kayu').map((b) => b.name), ['Kayumanggi']);
+    expect(LipaGeo.search('pagol').length, 3);
+  });
+
+  test('every barangay center is inside that barangay', () {
+    for (final barangay in LipaGeo.barangays) {
+      expect(LipaGeo.barangayAt(barangay.center), barangay.name, reason: barangay.name);
+    }
+  });
+}

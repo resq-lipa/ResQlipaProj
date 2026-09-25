@@ -12,6 +12,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:url_launcher/url_launcher.dart';
 
 import '../services/incident_report_service.dart';
+import 'services/map_service.dart';
 import 'system_policy_page.dart';
 
 // Lipa City map limits. The box is intentionally a little generous so edge
@@ -27,11 +28,28 @@ final LatLngBounds _lipaBounds = LatLngBounds(
   const LatLng(_lipaNorthLat, _lipaEastLng),
 );
 
-bool _isInsideLipa(LatLng pos) =>
-    pos.latitude >= _lipaSouthLat &&
-    pos.latitude <= _lipaNorthLat &&
-    pos.longitude >= _lipaWestLng &&
-    pos.longitude <= _lipaEastLng;
+// The real city limits (barangay boundaries), not just the box above.
+bool _isInsideLipa(LatLng pos) => LipaGeo.isInsideLipa(pos);
+
+// "Street, Barangay, City" from the phone's address lookup, or the raw
+// coordinates when that fails.
+Future<String> _describePlace(LatLng pos) async {
+  final fallback = '${pos.latitude.toStringAsFixed(5)}, ${pos.longitude.toStringAsFixed(5)}';
+  try {
+    final placemarks = await placemarkFromCoordinates(pos.latitude, pos.longitude);
+    if (placemarks.isEmpty) return fallback;
+    final p = placemarks.first;
+    final parts = <String>[];
+    for (final part in [p.thoroughfare, p.subLocality, p.locality, p.administrativeArea]) {
+      if (part != null && part.isNotEmpty && !parts.contains(part)) parts.add(part);
+    }
+    return parts.isNotEmpty ? parts.join(', ') : fallback;
+  } catch (_) {
+    return fallback;
+  }
+}
+
+const String _outsideLipaMessage = 'That spot is outside Lipa City. ResQ-Lipa only takes reports within the city.';
 
 class ReportIncidentPage extends StatefulWidget {
   final String? preSelectedCategory;
@@ -73,10 +91,13 @@ class _ReportIncidentPageState extends State<ReportIncidentPage> {
   double? _gpsLongitude;
   String  _gpsStatusText   = 'Tap to fetch GPS location';
   String? _gpsPlaceName;   // human-readable reverse-geocoded name
+  String? _gpsBarangay;    // from the barangay boundaries
+  double? _gpsAccuracy;    // meters; null once the resident adjusted the pin
 
   // Map picker (Manual mode)
   LatLng?          _pickedLatLng;
   String?          _pickedPlaceName;
+  String?          _pickedBarangay;
 
   // Photos
   final List<File>  _selectedPhotos = [];
@@ -152,51 +173,35 @@ class _ReportIncidentPageState extends State<ReportIncidentPage> {
     );
   }
 
-   Future<void> _prefillGpsFromPassedCoordinates(double lat, double lng) async {
+  Future<void> _prefillGpsFromPassedCoordinates(double lat, double lng) async {
+    await LipaGeo.load();
     final point = LatLng(lat, lng);
     if (!_isInsideLipa(point)) {
       setState(() {
         _gpsLatitude = null;
         _gpsLongitude = null;
         _gpsPlaceName = null;
-        _gpsStatusText = 'Current location is outside Lipa City.';
+        _gpsBarangay = null;
+        _gpsStatusText = 'You appear to be outside Lipa City. Use Pick on Map to choose the spot.';
       });
       return;
     }
+    await _setGpsPoint(point, accuracy: null);
+  }
 
+  // Shows [point] as the GPS location, then fills in its address.
+  Future<void> _setGpsPoint(LatLng point, {required double? accuracy}) async {
     setState(() {
-      _gpsLatitude   = lat;
-      _gpsLongitude  = lng;
-      _gpsStatusText = 'Resolving address...';
+      _gpsLatitude = point.latitude;
+      _gpsLongitude = point.longitude;
+      _gpsAccuracy = accuracy;
+      _gpsBarangay = LipaGeo.barangayAt(point);
+      _gpsStatusText = 'Finding the address...';
     });
-
-    String placeName;
-    try {
-      final placemarks = await placemarkFromCoordinates(lat, lng);
-      if (placemarks.isNotEmpty) {
-        final p = placemarks.first;
-        final parts = <String>[];
-        if (p.thoroughfare != null && p.thoroughfare!.isNotEmpty) parts.add(p.thoroughfare!);
-        if (p.subLocality != null && p.subLocality!.isNotEmpty) parts.add(p.subLocality!);
-        if (p.locality != null && p.locality!.isNotEmpty) parts.add(p.locality!);
-        if (p.administrativeArea != null &&
-            p.administrativeArea!.isNotEmpty &&
-            !parts.contains(p.administrativeArea)) {
-          parts.add(p.administrativeArea!);
-        }
-        placeName = parts.isNotEmpty
-            ? parts.join(', ')
-            : '${lat.toStringAsFixed(5)}, ${lng.toStringAsFixed(5)}';
-      } else {
-        placeName = '${lat.toStringAsFixed(5)}, ${lng.toStringAsFixed(5)}';
-      }
-    } catch (_) {
-      placeName = '${lat.toStringAsFixed(5)}, ${lng.toStringAsFixed(5)}';
-    }
-
+    final placeName = await _describePlace(point);
     if (!mounted) return;
     setState(() {
-      _gpsPlaceName  = placeName;
+      _gpsPlaceName = placeName;
       _gpsStatusText = placeName;
     });
   }
@@ -209,122 +214,103 @@ class _ReportIncidentPageState extends State<ReportIncidentPage> {
     _reporterContactController.dispose();
     super.dispose();
   }
-  
 
   // ─── GPS with reverse-geocoding ───────────────────────────────────────────
   Future<void> _fetchGpsLocation() async {
-  setState(() {
-    _isFetchingGps = true;
-    _gpsStatusText = 'Fetching location...';
-    _gpsLatitude   = null;
-    _gpsLongitude  = null;
-  });
+    setState(() {
+      _isFetchingGps = true;
+      _gpsStatusText = 'Getting your location...';
+      _gpsLatitude = null;
+      _gpsLongitude = null;
+      _gpsAccuracy = null;
+      _gpsBarangay = null;
+    });
 
-  try {
-    bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
-    if (!serviceEnabled) {
-      setState(() => _gpsStatusText = 'Location services are disabled.');
-      return;
-    }
-
-    LocationPermission permission = await Geolocator.checkPermission();
-    if (permission == LocationPermission.denied) {
-      permission = await Geolocator.requestPermission();
-      if (permission == LocationPermission.denied) {
-        setState(() => _gpsStatusText = 'Location permission denied.');
+    try {
+      if (!await Geolocator.isLocationServiceEnabled()) {
+        setState(() => _gpsStatusText = 'Location is turned off. Turn it on in your phone settings, or use Pick on Map.');
         return;
       }
-    }
-    if (permission == LocationPermission.deniedForever) {
-      setState(() => _gpsStatusText = 'Location permission permanently denied.');
-      return;
-    }
 
-    final position = await Geolocator.getCurrentPosition(
-      desiredAccuracy: LocationAccuracy.high,
-    );
-
-    final point = LatLng(position.latitude, position.longitude);
-    if (!_isInsideLipa(point)) {
-      setState(() {
-        _gpsLatitude = null;
-        _gpsLongitude = null;
-        _gpsPlaceName = null;
-        _gpsStatusText = 'Current location is outside Lipa City.';
-      });
-      _showSnackBar('Reports can only be submitted for locations within Lipa City.');
-      return;
-    }
-
-    // Set coordinates first so the green panel shows
-    setState(() {
-      _gpsLatitude  = position.latitude;
-      _gpsLongitude = position.longitude;
-      _gpsStatusText = 'Resolving address...';
-    });
-
-    // Now reverse-geocode
-    String placeName = '';
-    try {
-      final placemarks = await placemarkFromCoordinates(
-        position.latitude,
-        position.longitude,
-      );
-      if (placemarks.isNotEmpty) {
-        final p = placemarks.first;
-        // Build: "Street, Barangay, City" — skip duplicates and nulls
-        final parts = <String>[];
-        if (p.thoroughfare != null && p.thoroughfare!.isNotEmpty)
-          parts.add(p.thoroughfare!);
-        if (p.subLocality != null && p.subLocality!.isNotEmpty)
-          parts.add(p.subLocality!);
-        if (p.locality != null && p.locality!.isNotEmpty)
-          parts.add(p.locality!);
-        if (p.administrativeArea != null && p.administrativeArea!.isNotEmpty &&
-            !parts.contains(p.administrativeArea))
-          parts.add(p.administrativeArea!);
-        placeName = parts.isNotEmpty
-            ? parts.join(', ')
-            : '${position.latitude.toStringAsFixed(5)}, ${position.longitude.toStringAsFixed(5)}';
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
       }
-    } catch (e) {
-      placeName = '${position.latitude.toStringAsFixed(5)}, ${position.longitude.toStringAsFixed(5)}';
-    }
+      if (permission == LocationPermission.denied) {
+        setState(() => _gpsStatusText = 'ResQ-Lipa needs location permission for this. Tap to try again, or use Pick on Map.');
+        return;
+      }
+      if (permission == LocationPermission.deniedForever) {
+        setState(() => _gpsStatusText = 'Location permission is blocked. Allow it in Settings > Apps > ResQ-Lipa, or use Pick on Map.');
+        return;
+      }
 
-    setState(() {
-      _gpsPlaceName  = placeName;
-      _gpsStatusText = placeName;
-    });
-  } catch (e) {
-    setState(() {
-      _gpsLatitude   = null;
-      _gpsLongitude  = null;
-      _gpsStatusText = 'Failed to get location: $e';
-    });
-  } finally {
-    if (mounted) setState(() => _isFetchingGps = false);
+      final position = await Geolocator.getCurrentPosition(
+        desiredAccuracy: LocationAccuracy.high,
+        timeLimit: const Duration(seconds: 20),
+      );
+
+      final point = LatLng(position.latitude, position.longitude);
+      if (!_isInsideLipa(point)) {
+        setState(() => _gpsStatusText = 'You appear to be outside Lipa City. Use Pick on Map to choose the spot.');
+        _showSnackBar(_outsideLipaMessage);
+        return;
+      }
+
+      await _setGpsPoint(point, accuracy: position.accuracy);
+    } on TimeoutException {
+      if (mounted) {
+        setState(() => _gpsStatusText = 'Could not get a GPS fix. Move near a window or outdoors and tap to try again, or use Pick on Map.');
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() => _gpsStatusText = 'Could not get your location. Tap to try again, or use Pick on Map.');
+      }
+    } finally {
+      if (mounted) setState(() => _isFetchingGps = false);
+    }
   }
-}
+
+  // Lets the resident drag the map so the pin sits exactly on the spot,
+  // starting from the GPS reading.
+  Future<void> _adjustGpsPin() async {
+    if (_gpsLatitude == null || _gpsLongitude == null) return;
+    final result = await Navigator.push<_PickedLocation>(
+      context,
+      MaterialPageRoute(builder: (_) => _LipaCityMapPicker(initialPosition: LatLng(_gpsLatitude!, _gpsLongitude!))),
+    );
+    if (result == null || !mounted) return;
+    setState(() {
+      _gpsLatitude = result.latLng.latitude;
+      _gpsLongitude = result.latLng.longitude;
+      _gpsAccuracy = null;
+      _gpsBarangay = result.barangay;
+      _gpsPlaceName = result.placeName;
+      _gpsStatusText = result.placeName;
+    });
+  }
 
   // ─── Map Picker (Lipa City only) ──────────────────────────────────────────
- Future<void> _openMapPicker() async {
-  if (kIsWeb) return; // never opens on web
-  final result = await Navigator.push<_PickedLocation>(
-    context,
-    MaterialPageRoute(
-      builder: (_) => _LipaCityMapPicker(  
-        initialPosition: _pickedLatLng,
+  Future<void> _openMapPicker() async {
+    if (kIsWeb) return; // never opens on web
+    final result = await Navigator.push<_PickedLocation>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => _LipaCityMapPicker(
+          initialPosition: _pickedLatLng ??
+              (_gpsLatitude != null ? LatLng(_gpsLatitude!, _gpsLongitude!) : null),
+        ),
       ),
-    ),
-  );
-  if (result != null) {
-    setState(() {
-      _pickedLatLng    = result.latLng;
-      _pickedPlaceName = result.placeName;
-      _manualLocationController.text = result.placeName;
-    });
+    );
+    if (result != null) {
+      setState(() {
+        _pickedLatLng    = result.latLng;
+        _pickedPlaceName = result.placeName;
+        _pickedBarangay  = result.barangay;
+        _manualLocationController.text = result.placeName;
+      });
+    }
   }
-}
 
   // ─── Photos (JPEG / PNG only) ─────────────────────────────────────────────
   Future<void> _pickPhotos() async {
@@ -453,7 +439,7 @@ class _ReportIncidentPageState extends State<ReportIncidentPage> {
   }
   if (_locationMode == 'GPS' &&
       !_isInsideLipa(LatLng(_gpsLatitude!, _gpsLongitude!))) {
-    _showSnackBar('Reports can only be submitted for locations within Lipa City.');
+    _showSnackBar(_outsideLipaMessage);
     return;
   }
   if (_locationMode == 'Manual') {
@@ -462,15 +448,19 @@ class _ReportIncidentPageState extends State<ReportIncidentPage> {
         _showSnackBar('Please type your location.');
         return;
       }
-      // Fallback dummy coordinate for web testing to pass backend validation
-      _pickedLatLng ??= const LatLng(_lipaCenterLat, _lipaCenterLng);
+      // Web has no map picker. Use the center of the barangay named in the
+      // typed location so the report is routed there (falls back to the
+      // city center when no barangay is named).
+      final named = LipaGeo.findInText(_manualLocationController.text);
+      _pickedLatLng = named?.center ?? const LatLng(_lipaCenterLat, _lipaCenterLng);
+      _pickedBarangay = named?.name;
     } else {
       if (_pickedLatLng == null || _manualLocationController.text.trim().isEmpty) {
         _showSnackBar('Please pick a location on the map.');
         return;
       }
       if (!_isInsideLipa(_pickedLatLng!)) {
-        _showSnackBar('Reports can only be submitted for locations within Lipa City.');
+        _showSnackBar(_outsideLipaMessage);
         return;
       }
     }
@@ -499,6 +489,7 @@ class _ReportIncidentPageState extends State<ReportIncidentPage> {
       manualLocation:  _locationMode == 'GPS'
           ? _gpsPlaceName
           : _manualLocationController.text.trim(),
+      barangay:        _locationMode == 'GPS' ? _gpsBarangay : _pickedBarangay,
       reporterName:    _reporterNameController.text.trim(),
       reporterContact: _reporterContactController.text.trim(),
       photos:          _selectedPhotos,
@@ -961,75 +952,100 @@ class _ReportIncidentPageState extends State<ReportIncidentPage> {
     );
   }
 
+  // "Barangay X" under a picked location, so the resident can see where the
+  // report will be sent.
+  Widget _barangayLine(String? barangay) {
+    if (barangay == null) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 4),
+      child: Row(
+        children: [
+          const Icon(Icons.holiday_village_outlined, size: 13, color: Color(0xFFB71C1C)),
+          const SizedBox(width: 4),
+          Flexible(
+            child: Text('Barangay $barangay · report goes to its officials',
+                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFFB71C1C))),
+          ),
+        ],
+      ),
+    );
+  }
+
   // ── GPS panel: shows place name ───────────────────────────────────────────
   Widget _buildGpsPanel() {
-    return GestureDetector(
-      onTap: _isFetchingGps ? null : _fetchGpsLocation,
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 14),
-        decoration: BoxDecoration(
-          color: _gpsLatitude != null
-              ? const Color(0xFFE8F5E9)
-              : const Color(0xFFF5F5F5),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: _gpsLatitude != null
-                ? const Color(0xFF388E3C)
-                : const Color(0xFFBDBDBD),
+    final hasFix = _gpsLatitude != null;
+    final rough = _gpsAccuracy != null && _gpsAccuracy! > 50;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        GestureDetector(
+          onTap: _isFetchingGps ? null : _fetchGpsLocation,
+          child: Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 14),
+            decoration: BoxDecoration(
+              color: hasFix ? const Color(0xFFE8F5E9) : const Color(0xFFF5F5F5),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: hasFix ? const Color(0xFF388E3C) : const Color(0xFFBDBDBD)),
+            ),
+            child: Row(
+              children: [
+                _isFetchingGps
+                    ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                    : Icon(hasFix ? Icons.check_circle : Icons.gps_not_fixed,
+                        color: hasFix ? const Color(0xFF388E3C) : Colors.grey, size: 20),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        _gpsStatusText,
+                        style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: hasFix ? const Color(0xFF388E3C) : Colors.grey),
+                      ),
+                      if (hasFix) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          '${_gpsLatitude!.toStringAsFixed(5)}, ${_gpsLongitude!.toStringAsFixed(5)}'
+                          '${_gpsAccuracy != null ? '  ·  accurate to about ${_gpsAccuracy!.round()} m' : '  ·  pin set on map'}',
+                          style: const TextStyle(fontSize: 11, color: Colors.grey),
+                        ),
+                        _barangayLine(_gpsBarangay),
+                      ],
+                    ],
+                  ),
+                ),
+                if (!_isFetchingGps)
+                  Text(
+                    hasFix ? 'Re-fetch' : 'Fetch',
+                    style: const TextStyle(fontSize: 12, color: Color(0xFF1976D2), fontWeight: FontWeight.bold),
+                  ),
+              ],
+            ),
           ),
         ),
-        child: Row(
-          children: [
-            _isFetchingGps
-                ? const SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2))
-                : Icon(
-                    _gpsLatitude != null
-                        ? Icons.check_circle
-                        : Icons.gps_not_fixed,
-                    color: _gpsLatitude != null
-                        ? const Color(0xFF388E3C)
-                        : Colors.grey,
-                    size: 20),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    _gpsStatusText,
-                    style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: _gpsLatitude != null
-                            ? const Color(0xFF388E3C)
-                            : Colors.grey),
-                  ),
-                  if (_gpsLatitude != null) ...[
-                    const SizedBox(height: 2),
-                    Text(
-                      '${_gpsLatitude!.toStringAsFixed(5)}, ${_gpsLongitude!.toStringAsFixed(5)}',
-                      style: const TextStyle(
-                          fontSize: 11, color: Colors.grey),
-                    ),
-                  ],
-                ],
+        if (hasFix && !_isFetchingGps) ...[
+          if (rough)
+            const Padding(
+              padding: EdgeInsets.only(top: 8),
+              child: Text(
+                'Your GPS reading is approximate. Check the pin and move it to the exact spot if needed.',
+                style: TextStyle(fontSize: 11, color: Color(0xFFB45309), fontWeight: FontWeight.w600),
               ),
             ),
-            if (!_isFetchingGps)
-              Text(
-                _gpsLatitude != null ? 'Re-fetch' : 'Fetch',
-                style: const TextStyle(
-                    fontSize: 12,
-                    color: Color(0xFF1976D2),
-                    fontWeight: FontWeight.bold),
-              ),
-          ],
-        ),
-      ),
+          if (!kIsWeb)
+            TextButton.icon(
+              onPressed: _adjustGpsPin,
+              icon: const Icon(Icons.edit_location_alt_outlined, size: 18),
+              label: const Text('Adjust pin on map', style: TextStyle(fontWeight: FontWeight.w700)),
+              style: TextButton.styleFrom(foregroundColor: const Color(0xFFB71C1C), padding: EdgeInsets.zero),
+            ),
+        ],
+      ],
     );
   }
 
@@ -1122,6 +1138,7 @@ class _ReportIncidentPageState extends State<ReportIncidentPage> {
                           style: const TextStyle(
                               fontSize: 11, color: Colors.grey),
                         ),
+                        _barangayLine(_pickedBarangay),
                       ],
                     ],
                   ),
@@ -1300,14 +1317,16 @@ class _ReportIncidentPageState extends State<ReportIncidentPage> {
 class _PickedLocation {
   final LatLng latLng;
   final String placeName;
-  const _PickedLocation(this.latLng, this.placeName);
+  final String? barangay;
+  const _PickedLocation(this.latLng, this.placeName, this.barangay);
 }
 
 // One geocoded search result shown in the dropdown list below the search bar.
 class _SearchResult {
   final LatLng latLng;
   final String placeName;
-  const _SearchResult(this.latLng, this.placeName);
+  final bool isBarangay;
+  const _SearchResult(this.latLng, this.placeName, {this.isBarangay = false});
 }
 
 class _LipaCityMapPicker extends StatefulWidget {
@@ -1318,150 +1337,188 @@ class _LipaCityMapPicker extends StatefulWidget {
   State<_LipaCityMapPicker> createState() => _LipaCityMapPickerState();
 }
 
+// The pin stays in the middle of the screen and the resident moves the map
+// under it (more precise than tapping with a thumb). Tapping still works: it
+// moves that spot to the pin.
 class _LipaCityMapPickerState extends State<_LipaCityMapPicker> {
+  static const Color _red = Color(0xFFB71C1C);
+  static const Color _ink = Color(0xFF1A2B4A);
+
   final MapController _mapController = MapController();
   final TextEditingController _searchController = TextEditingController();
-  LatLng? _markerPos;
-  String  _placeName   = '';
-  bool    _isResolving = false;
 
+  late LatLng _center;
+  late final bool _hadInitial;
+  String _placeName = '';
+  String? _barangay;
+  bool _inside = true;
+  bool _isResolving = false;
   bool _isSearching = false;
+  bool _locating = false;
   List<_SearchResult> _searchResults = [];
+  Timer? _debounce;
+  int _resolveToken = 0;
 
   @override
   void initState() {
     super.initState();
-    _markerPos = widget.initialPosition != null && _isInsideLipa(widget.initialPosition!)
-        ? widget.initialPosition
-        : null;
+    final initial = widget.initialPosition;
+    _hadInitial = initial != null && _isInsideLipa(initial);
+    _center = _hadInitial ? initial! : const LatLng(_lipaCenterLat, _lipaCenterLng);
+    _onMoved(_center, resolveNow: true);
+    if (!_hadInitial) _startAtLastKnownLocation();
   }
 
   @override
   void dispose() {
+    _debounce?.cancel();
     _searchController.dispose();
     super.dispose();
   }
 
-  Future<void> _onTap(TapPosition tapPosition, LatLng pos) async {
-    if (!_isInsideLipa(pos)) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please choose a location within Lipa City only.')),
-      );
-      return;
-    }
-
-    setState(() {
-      _markerPos   = pos;
-      _isResolving = true;
-      _placeName   = 'Resolving address...';
-    });
-
+  // Opens where the resident probably is, without waiting for a fresh fix.
+  Future<void> _startAtLastKnownLocation() async {
     try {
-      final placemarks = await placemarkFromCoordinates(
-          pos.latitude, pos.longitude);
-      if (placemarks.isNotEmpty) {
-        final p = placemarks.first;
-        final parts = <String>[];
-        if (p.thoroughfare != null && p.thoroughfare!.isNotEmpty)
-          parts.add(p.thoroughfare!);
-        if (p.subLocality != null && p.subLocality!.isNotEmpty)
-          parts.add(p.subLocality!);
-        if (p.locality != null && p.locality!.isNotEmpty)
-          parts.add(p.locality!);
-        if (p.administrativeArea != null && p.administrativeArea!.isNotEmpty)
-          parts.add(p.administrativeArea!);
-        _placeName = parts.isNotEmpty
-            ? parts.join(', ')
-            : '${pos.latitude.toStringAsFixed(5)}, ${pos.longitude.toStringAsFixed(5)}';
-      }
+      final last = await Geolocator.getLastKnownPosition();
+      if (last == null || !mounted) return;
+      final here = LatLng(last.latitude, last.longitude);
+      if (_isInsideLipa(here)) _goTo(here, 16);
     } catch (_) {
-      _placeName =
-          '${pos.latitude.toStringAsFixed(5)}, ${pos.longitude.toStringAsFixed(5)}';
-    } finally {
-      if (mounted) setState(() => _isResolving = false);
+      // Stay on the city center.
     }
   }
 
-  // Geocodes the typed query, biased toward Lipa City so a plain street
-  // or landmark name (e.g. "Robinsons Lipa") resolves to the right place
-  // instead of a same-named location elsewhere in the country.
+  void _onMoved(LatLng center, {bool resolveNow = false}) {
+    final barangay = LipaGeo.barangayAt(center);
+    setState(() {
+      _center = center;
+      _barangay = barangay;
+      _inside = _isInsideLipa(center);
+    });
+    _debounce?.cancel();
+    if (!_inside) return;
+    _debounce = Timer(Duration(milliseconds: resolveNow ? 0 : 600), () => _resolveAddress(center));
+  }
+
+  Future<void> _resolveAddress(LatLng point) async {
+    final token = ++_resolveToken;
+    setState(() => _isResolving = true);
+    final name = await _describePlace(point);
+    if (!mounted || token != _resolveToken) return;
+    setState(() {
+      _placeName = name;
+      _isResolving = false;
+    });
+  }
+
+  void _goTo(LatLng point, double zoom) {
+    _mapController.move(point, zoom);
+    _onMoved(point, resolveNow: true);
+  }
+
+  Future<void> _locateMe() async {
+    setState(() => _locating = true);
+    try {
+      final here = await MapService.currentLocation();
+      if (!mounted) return;
+      if (_isInsideLipa(here)) {
+        _goTo(here, 17);
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('You appear to be outside Lipa City. Move the map to the incident location.')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))));
+      }
+    } finally {
+      if (mounted) setState(() => _locating = false);
+    }
+  }
+
+  // Barangay names match as you type; street and landmark search runs on
+  // "search", biased toward Lipa City.
+  void _onSearchChanged(String text) {
+    setState(() {
+      _searchResults = LipaGeo.search(text)
+          .take(5)
+          .map((b) => _SearchResult(b.center, 'Barangay ${b.name}', isBarangay: true))
+          .toList();
+    });
+  }
+
   Future<void> _searchLocation() async {
     final query = _searchController.text.trim();
     if (query.isEmpty) return;
 
     FocusScope.of(context).unfocus();
+    final barangays = LipaGeo.search(query)
+        .take(3)
+        .map((b) => _SearchResult(b.center, 'Barangay ${b.name}', isBarangay: true))
+        .toList();
     setState(() {
       _isSearching = true;
-      _searchResults = [];
+      _searchResults = barangays;
     });
 
+    final places = <_SearchResult>[];
     try {
       final locations = await locationFromAddress('$query, Lipa City, Batangas, Philippines');
-      final results = <_SearchResult>[];
-
       for (final loc in locations) {
         final latLng = LatLng(loc.latitude, loc.longitude);
         if (!_isInsideLipa(latLng)) continue;
-
-        String name = '${loc.latitude.toStringAsFixed(5)}, ${loc.longitude.toStringAsFixed(5)}';
-        try {
-          final placemarks = await placemarkFromCoordinates(loc.latitude, loc.longitude);
-          if (placemarks.isNotEmpty) {
-            final p = placemarks.first;
-            final parts = <String>[];
-            if (p.thoroughfare != null && p.thoroughfare!.isNotEmpty) parts.add(p.thoroughfare!);
-            if (p.subLocality != null && p.subLocality!.isNotEmpty) parts.add(p.subLocality!);
-            if (p.locality != null && p.locality!.isNotEmpty) parts.add(p.locality!);
-            if (parts.isNotEmpty) name = parts.join(', ');
-          }
-        } catch (_) {
-          // Keep the raw coordinates as the name if reverse geocoding fails.
-        }
-        results.add(_SearchResult(latLng, name));
-        if (results.length >= 5) break;
-      }
-
-      if (!mounted) return;
-      setState(() => _searchResults = results);
-      if (results.isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('No matching Lipa City locations found.')),
-        );
-      } else if (results.length == 1) {
-        _selectSearchResult(results.first);
+        places.add(_SearchResult(latLng, await _describePlace(latLng)));
+        if (places.length >= 4) break;
       }
     } catch (_) {
-      if (!mounted) return;
+      // No street/landmark match; barangay matches may still be shown.
+    }
+
+    if (!mounted) return;
+    final results = [...barangays, ...places];
+    setState(() {
+      _searchResults = results;
+      _isSearching = false;
+    });
+    if (results.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('No matching locations found.')),
+        const SnackBar(content: Text('No matching places in Lipa City. Try a barangay name, or move the map to the spot.')),
       );
-    } finally {
-      if (mounted) setState(() => _isSearching = false);
+    } else if (results.length == 1) {
+      _selectSearchResult(results.first);
     }
   }
 
-  // Places the pin at a chosen search result and re-centers the map —
-  // the user can still tap elsewhere afterward or search again to re-pick.
   void _selectSearchResult(_SearchResult result) {
-    if (!_isInsideLipa(result.latLng)) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please choose a location within Lipa City only.')),
-      );
-      return;
-    }
-
+    FocusScope.of(context).unfocus();
     setState(() {
-      _markerPos = result.latLng;
-      _placeName = result.placeName;
       _searchResults = [];
       _searchController.clear();
     });
-    _mapController.move(result.latLng, 16);
+    _goTo(result.latLng, result.isBarangay ? 15 : 17);
   }
 
   void _confirmSelection() {
-    if (_markerPos == null) return;
-    Navigator.pop(context, _PickedLocation(_markerPos!, _placeName));
+    if (!_inside || _isResolving) return;
+    final name = _placeName.isNotEmpty
+        ? _placeName
+        : '${_center.latitude.toStringAsFixed(5)}, ${_center.longitude.toStringAsFixed(5)}';
+    Navigator.pop(context, _PickedLocation(_center, name, _barangay));
+  }
+
+  List<Polygon> _boundaryPolygons() {
+    return [
+      for (final shape in LipaGeo.barangays)
+        for (final ring in shape.rings)
+          Polygon(
+            points: ring,
+            isFilled: true,
+            color: shape.name == _barangay ? _red.withOpacity(0.10) : Colors.transparent,
+            borderColor: shape.name == _barangay ? _red : const Color(0xFF7F1024).withOpacity(0.35),
+            borderStrokeWidth: shape.name == _barangay ? 2.5 : 1,
+          ),
+    ];
   }
 
   @override
@@ -1480,58 +1537,44 @@ class _LipaCityMapPickerState extends State<_LipaCityMapPicker> {
         ),
         elevation: 0,
         foregroundColor: Colors.white,
-        title: const Text('Pick Location',
-            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-        actions: [
-          if (_markerPos != null)
-            TextButton(
-              onPressed: _isResolving ? null : _confirmSelection,
-              child: const Text('Confirm',
-                  style: TextStyle(
-                      color: Colors.white, fontWeight: FontWeight.bold)),
-            ),
-        ],
+        title: const Text('Pick Location', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
       ),
       body: Stack(
         children: [
           FlutterMap(
             mapController: _mapController,
             options: MapOptions(
-              initialCenter: widget.initialPosition != null && _isInsideLipa(widget.initialPosition!)
-                  ? widget.initialPosition!
-                  : const LatLng(_lipaCenterLat, _lipaCenterLng),
-              initialZoom: 14,
+              initialCenter: _center,
+              initialZoom: _hadInitial ? 17 : 14,
               minZoom: 12,
               maxZoom: 18,
               cameraConstraint: CameraConstraint.contain(bounds: _lipaBounds),
-              onTap: _onTap,
+              onPositionChanged: (position, hasGesture) {
+                final center = position.center;
+                if (hasGesture && center != null) _onMoved(center);
+              },
+              onTap: (_, point) => _goTo(point, _mapController.camera.zoom),
             ),
             children: [
-              // Free OpenStreetMap tiles — no API key needed
               TileLayer(
-                urlTemplate:
-                    'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                userAgentPackageName: 'com.example.resq_lipa_mobile', 
+                urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                userAgentPackageName: 'com.example.resq_lipa_mobile',
               ),
-              if (_markerPos != null)
-                MarkerLayer(
-                  markers: [
-                    Marker(
-                      point: _markerPos!,
-                      width: 40,
-                      height: 40,
-                      child: const Icon(
-                        Icons.location_pin,
-                        color: Color(0xFFB71C1C),
-                        size: 40,
-                      ),
-                    ),
-                  ],
-                ),
+              if (LipaGeo.barangays.isNotEmpty) PolygonLayer(polygons: _boundaryPolygons()),
             ],
           ),
 
-          // Search bar
+          // Fixed pin: its tip marks the center of the map.
+          IgnorePointer(
+            child: Center(
+              child: Transform.translate(
+                offset: const Offset(0, -22),
+                child: Icon(Icons.location_pin, size: 48, color: _inside ? _red : Colors.grey),
+              ),
+            ),
+          ),
+
+          // Search
           Positioned(
             top: 12,
             left: 16,
@@ -1542,35 +1585,24 @@ class _LipaCityMapPickerState extends State<_LipaCityMapPicker> {
                   decoration: BoxDecoration(
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(14),
-                    boxShadow: [
-                      BoxShadow(color: Colors.black.withOpacity(0.12), blurRadius: 10),
-                    ],
+                    boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.12), blurRadius: 10)],
                   ),
                   child: TextField(
                     controller: _searchController,
                     textInputAction: TextInputAction.search,
+                    onChanged: _onSearchChanged,
                     onSubmitted: (_) => _searchLocation(),
                     decoration: InputDecoration(
-                      hintText: 'Search a street, landmark, or barangay',
+                      hintText: 'Search a barangay, street, or landmark',
                       hintStyle: const TextStyle(fontSize: 13, color: Colors.grey),
-                      prefixIcon: const Icon(Icons.search, color: Color(0xFFB71C1C)),
+                      prefixIcon: const Icon(Icons.search, color: _red),
                       suffixIcon: _isSearching
                           ? const Padding(
                               padding: EdgeInsets.all(14),
-                              child: SizedBox(
-                                width: 18,
-                                height: 18,
-                                child: CircularProgressIndicator(strokeWidth: 2),
-                              ),
+                              child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
                             )
-                          : IconButton(
-                              icon: const Icon(Icons.arrow_forward, color: Color(0xFFB71C1C)),
-                              onPressed: _searchLocation,
-                            ),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(14),
-                        borderSide: BorderSide.none,
-                      ),
+                          : IconButton(icon: const Icon(Icons.arrow_forward, color: _red), onPressed: _searchLocation),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
                       filled: true,
                       fillColor: Colors.white,
                       contentPadding: const EdgeInsets.symmetric(vertical: 14),
@@ -1580,13 +1612,11 @@ class _LipaCityMapPickerState extends State<_LipaCityMapPicker> {
                 if (_searchResults.isNotEmpty) ...[
                   const SizedBox(height: 6),
                   Container(
-                    constraints: const BoxConstraints(maxHeight: 220),
+                    constraints: const BoxConstraints(maxHeight: 260),
                     decoration: BoxDecoration(
                       color: Colors.white,
                       borderRadius: BorderRadius.circular(14),
-                      boxShadow: [
-                        BoxShadow(color: Colors.black.withOpacity(0.12), blurRadius: 10),
-                      ],
+                      boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.12), blurRadius: 10)],
                     ),
                     child: ListView.separated(
                       shrinkWrap: true,
@@ -1597,7 +1627,7 @@ class _LipaCityMapPickerState extends State<_LipaCityMapPicker> {
                         final result = _searchResults[index];
                         return ListTile(
                           dense: true,
-                          leading: const Icon(Icons.location_on_outlined, color: Color(0xFFB71C1C)),
+                          leading: Icon(result.isBarangay ? Icons.holiday_village_outlined : Icons.location_on_outlined, color: _red),
                           title: Text(result.placeName, style: const TextStyle(fontSize: 13)),
                           onTap: () => _selectSearchResult(result),
                         );
@@ -1609,90 +1639,79 @@ class _LipaCityMapPickerState extends State<_LipaCityMapPicker> {
             ),
           ),
 
-          // Hint when no pin
-          if (_markerPos == null)
-            Positioned(
-              top: 80,
-              left: 0,
-              right: 0,
-              child: Center(
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 16, vertical: 10),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.95),
-                    borderRadius: BorderRadius.circular(20),
-                    boxShadow: [
-                      BoxShadow(
-                          color: Colors.black.withOpacity(0.1),
-                          blurRadius: 8),
-                    ],
-                  ),
-                  child: const Text(
-                    'Tap anywhere on the map to pin your location',
-                    style:
-                        TextStyle(fontSize: 13, color: Color(0xFF1A2B4A)),
-                  ),
-                ),
+          // My location
+          Positioned(
+            right: 16,
+            bottom: 150,
+            child: Material(
+              color: Colors.white,
+              shape: const CircleBorder(),
+              elevation: 4,
+              child: IconButton(
+                tooltip: 'Go to my location',
+                onPressed: _locating ? null : _locateMe,
+                icon: _locating
+                    ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.5, color: _red))
+                    : const Icon(Icons.my_location, color: _ink),
               ),
             ),
+          ),
 
-          // Bottom card with place name + confirm button
-          if (_markerPos != null)
-            Positioned(
-              bottom: 24,
-              left: 16,
-              right: 16,
-              child: Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(14),
-                  boxShadow: [
-                    BoxShadow(
-                        color: Colors.black.withOpacity(0.12),
-                        blurRadius: 12,
-                        offset: const Offset(0, 4)),
-                  ],
-                ),
-                child: Row(
-                  children: [
-                    const Icon(Icons.location_on,
-                        color: Color(0xFFB71C1C), size: 22),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: _isResolving
-                          ? const Text('Resolving address...',
-                              style: TextStyle(
-                                  fontSize: 13, color: Colors.grey))
-                          : Text(
-                              _placeName,
-                              style: const TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
-                                  color: Color(0xFF1A2B4A)),
-                            ),
+          // Selected spot + confirm
+          Positioned(
+            bottom: 24,
+            left: 16,
+            right: 16,
+            child: Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(14),
+                boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.12), blurRadius: 12, offset: const Offset(0, 4))],
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (!_inside)
+                    const Text(
+                      'Outside Lipa City — move the map so the pin is inside the city.',
+                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Color(0xFFB45309)),
+                    )
+                  else ...[
+                    Text(
+                      _barangay != null ? 'Barangay $_barangay' : 'Lipa City',
+                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: _red),
                     ),
-                    const SizedBox(width: 8),
-                    ElevatedButton(
-                      onPressed: _isResolving ? null : _confirmSelection,
+                    const SizedBox(height: 2),
+                    Text(
+                      _isResolving ? 'Finding the address...' : _placeName,
+                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: _isResolving ? Colors.grey : _ink),
+                    ),
+                  ],
+                  const SizedBox(height: 10),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton(
+                      onPressed: !_inside || _isResolving ? null : _confirmSelection,
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFFB71C1C),
+                        backgroundColor: _red,
                         foregroundColor: Colors.white,
-                        shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(10)),
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 14, vertical: 10),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        padding: const EdgeInsets.symmetric(vertical: 12),
                       ),
-                      child: const Text('Use this',
-                          style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.bold)),
+                      child: const Text('Use this location', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
                     ),
-                  ],
-                ),
+                  ),
+                  const SizedBox(height: 4),
+                  const Center(
+                    child: Text('Move the map to place the pin exactly on the incident',
+                        style: TextStyle(fontSize: 11, color: Colors.grey)),
+                  ),
+                ],
               ),
             ),
+          ),
         ],
       ),
     );

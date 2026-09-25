@@ -5,7 +5,9 @@ import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../config.dart';
+import 'lipa_geo.dart';
+
+export 'lipa_geo.dart' show BarangayShape, LipaGeo;
 
 class MapRoute {
   const MapRoute({required this.points, required this.distanceMeters, required this.durationSeconds});
@@ -21,20 +23,8 @@ class MapRoute {
   }
 }
 
-class BarangayShape {
-  const BarangayShape({required this.name, required this.rings});
-
-  final String name;
-
-  /// Outer rings only (one per polygon part).
-  final List<List<LatLng>> rings;
-}
-
 /// Location, road routing and barangay boundaries for the maps.
 class MapService {
-  static List<BarangayShape>? _boundaries;
-  static bool _boundariesMissing = false;
-
   /// The phone's current position, asking for permission if needed.
   /// Throws an Exception with a message fit to show the user.
   static Future<LatLng> currentLocation() async {
@@ -86,38 +76,9 @@ class MapService {
     );
   }
 
-  /// Barangay polygons from resqlipa.online/geo/lipa-barangays.geojson.
-  /// Returns an empty list while that file hasn't been published yet.
+  /// Barangay polygons (bundled with the app, see LipaGeo).
   static Future<List<BarangayShape>> barangayBoundaries() async {
-    if (_boundaries != null) return _boundaries!;
-    if (_boundariesMissing) return const [];
-    try {
-      final response = await http
-          .get(Uri.parse('${AppConfig.baseUrl}/geo/lipa-barangays.geojson'))
-          .timeout(const Duration(seconds: 20));
-      if (response.statusCode != 200) {
-        _boundariesMissing = true;
-        return const [];
-      }
-      final features = (jsonDecode(response.body) as Map<String, dynamic>)['features'] as List;
-      _boundaries = features.map((f) {
-        final feature = f as Map<String, dynamic>;
-        final geometry = feature['geometry'] as Map<String, dynamic>;
-        final parts = geometry['type'] == 'MultiPolygon'
-            ? (geometry['coordinates'] as List)
-            : [geometry['coordinates'] as List];
-        return BarangayShape(
-          name: (feature['properties']?['name'] ?? '').toString(),
-          rings: parts
-              .map((polygon) => ((polygon as List).first as List)
-                  .map((c) => LatLng((c[1] as num).toDouble(), (c[0] as num).toDouble()))
-                  .toList())
-              .toList(),
-        );
-      }).toList();
-      return _boundaries!;
-    } catch (_) {
-      return const [];
-    }
+    await LipaGeo.load();
+    return LipaGeo.barangays;
   }
 }

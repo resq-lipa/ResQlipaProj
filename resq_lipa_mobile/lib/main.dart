@@ -8,6 +8,7 @@ import 'login_page.dart';
 import 'official_home_page.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'services/app_update_service.dart';
+import 'services/lipa_geo.dart';
 import 'services/push_notification_service.dart';
 import 'services/session_service.dart';
 
@@ -32,6 +33,7 @@ Future<void> _trustBundledRootCerts() async {
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await _trustBundledRootCerts();
+  await LipaGeo.load();
   FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
   runApp(const MyApp());
 }

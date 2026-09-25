@@ -22,7 +22,7 @@ class BarangayRoutingService
     protected function allBarangays()
     {
         // Cache for a day — this table changes rarely.
-        return collect(Cache::remember('barangays:coordinates:v2', now()->addDay(), function () {
+        $fromTable = collect(Cache::remember('barangays:coordinates:v2', now()->addDay(), function () {
             return Barangay::whereNotNull('latitude')
                 ->whereNotNull('longitude')
                 ->get(['name', 'latitude', 'longitude'])
@@ -33,10 +33,22 @@ class BarangayRoutingService
                 ])
                 ->all();
         }));
+
+        // The table's coordinates were never reliable; the boundary file's
+        // centers are used whenever the table has none.
+        return $fromTable->isNotEmpty() ? $fromTable : collect(app(BarangayBoundaryService::class)->centers());
     }
 
     public function resolveReportBarangay(?string $submittedBarangay, ?string $manualLocation, ?float $lat, ?float $lng): ?string
     {
+        // Where the pin actually is wins over any address text.
+        if ($lat !== null && $lng !== null) {
+            $fromPin = app(BarangayBoundaryService::class)->barangayAt($lat, $lng);
+            if ($fromPin) {
+                return $this->canonicalBarangayName($fromPin);
+            }
+        }
+
         $fromLocation = $this->extractBarangayFromText($manualLocation);
         if ($fromLocation) {
             return $fromLocation;

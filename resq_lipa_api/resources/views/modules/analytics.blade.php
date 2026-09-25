@@ -100,7 +100,7 @@
     <div class="rounded-xl border border-slate-100 bg-white p-5 shadow-lg shadow-slate-200/60">
         <p class="text-xs font-bold uppercase tracking-wide text-slate-500">AI Fallback Used</p>
         <strong class="mt-2 block text-2xl text-slate-900">{{ $formatNumber($mlStats['fallbackUsed']) }}</strong>
-        <span class="mt-1 block text-sm font-semibold text-slate-500">Gemini-assisted cases</span>
+        <span class="mt-1 block text-sm font-semibold text-slate-500">low-confidence cases re-checked</span>
     </div>
 
     <div class="rounded-xl border border-slate-100 bg-white p-5 shadow-lg shadow-slate-200/60">

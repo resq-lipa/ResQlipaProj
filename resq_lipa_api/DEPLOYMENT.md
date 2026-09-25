@@ -221,9 +221,16 @@ both use `public/downloads/resq-lipa.apk` (git-ignored, uploaded by hand).
 1. Raise `version:` in `resq_lipa_mobile/pubspec.yaml` (e.g. `1.1.0+2` to
    `1.2.0+3`). The number after `+` is the build number and must always go up.
 2. Build: `flutter build apk --release --dart-define=API_BASE_URL=https://resqlipa.online`
-3. cPanel File Manager: upload `build/app/outputs/flutter-apk/app-release.apk`
-   to `resq_lipa_api/public/downloads/` and rename it to `resq-lipa.apk`
-   (overwrite the old one).
+3. Upload it to the server:
+   1. On your laptop, go to `resq_lipa_mobileuildpp\outputslutter-apk\`
+      and rename `app-release.apk` to `resq-lipa.apk`.
+   2. cPanel > **File Manager** > open `resqlipa_repo/resq_lipa_api/public/downloads/`
+      (create the `downloads` folder the first time).
+   3. Click **Upload**, tick **Overwrite existing files**, and choose
+      `resq-lipa.apk`. (Renaming in File Manager doesn't work here: it
+      refuses a name that already exists.)
+   4. Back in File Manager, check `resq-lipa.apk` shows today's date and
+      about 53 MB.
 4. Server: `cd ~/resq_lipa_api && php artisan app:release 3 --notes="What changed"`
    (the build number from step 1). Add `--min=3` to force older builds to
    update before they can use the app.

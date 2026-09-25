@@ -205,6 +205,11 @@ class _OfficialHomePageState extends State<OfficialHomePage> {
         builder: (_) => LiveMapPage(
           barangay: widget.currentUserBarangay,
           incidents: _allIncidents,
+          loadIncidents: () async => (await IncidentReportService.fetchBarangayIncidents(
+            officialBarangay: widget.currentUserBarangay,
+          ))
+              .map(_mapReportToCard)
+              .toList(),
           currentUserId: widget.currentUserId,
           onStatusUpdated: _fetchIncidents,
         ),

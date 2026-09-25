@@ -456,11 +456,14 @@ Route::middleware('auth.session')->group(function () {
         return response()->file(Storage::disk('public')->path($path));
     })->name('incidents.photo');
 
-    Route::get('/map', function () {
-        $incidents = IncidentReport::orderByDesc('created_at')->get();
+    Route::get('/map', fn (\App\Services\MapIncidentService $map) => view('modules.map', [
+        'mapIncidents' => $map->all(),
+    ]))->name('map.index');
 
-        return view('modules.map', compact('incidents'));
-    })->name('map.index');
+    // Live updates for the map page (see window.onLiveUpdate in map.blade.php).
+    Route::get('/map/data', fn (\App\Services\MapIncidentService $map) => response()->json([
+        'incidents' => $map->all(),
+    ]))->name('map.data');
 
     Route::post('/logout', [UserController::class, 'webLogout']);
 });

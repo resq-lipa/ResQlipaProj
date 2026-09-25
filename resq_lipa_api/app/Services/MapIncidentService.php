@@ -1,0 +1,30 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\IncidentReport;
+
+/** Incident data for the web Interactive Map (page load and live updates). */
+class MapIncidentService
+{
+    /** @return array<int, array<string, mixed>> */
+    public function all(): array
+    {
+        return IncidentReport::orderByDesc('created_at')
+            ->get()
+            ->map(fn (IncidentReport $incident) => [
+                'id' => $incident->id,
+                'reportId' => $incident->reference_number
+                    ?: 'RQL-' . ($incident->created_at?->format('Y') ?? now()->format('Y')) . '-' . str_pad((string) $incident->id, 4, '0', STR_PAD_LEFT),
+                'category' => $incident->category ?: ($incident->ai_category ?: 'Incident'),
+                'status' => $incident->status ?: 'pending',
+                'barangay' => $incident->assigned_barangay ?: $incident->barangay,
+                'location' => $incident->manual_location ?: 'GPS location',
+                'lat' => $incident->latitude !== null ? (float) $incident->latitude : null,
+                'lng' => $incident->longitude !== null ? (float) $incident->longitude : null,
+                'createdAt' => $incident->created_at?->toIso8601String(),
+                'url' => route('incidents.show', $incident->id),
+            ])
+            ->all();
+    }
+}

@@ -50,29 +50,23 @@ class IncidentReport extends Model
         });
     }
 
-    // Format: RQL-2026-0001, RQL-2026-0002, ... resets numbering each year.
-    // Wrapped in a transaction with a row lock so concurrent submissions
-    // (e.g. several residents reporting the same incident at once) can't
-    // read the same "last" number and collide on the unique constraint.
+    // Format: RQL-2026-0001, RQL-2026-0002, ... numbering restarts each year.
+    // Two reports saved at the same instant can pick the same number; the
+    // unique index rejects the second and IncidentReportController::store
+    // retries it with the next number.
     public static function generateReferenceNumber(): string
     {
-        $year = now()->format('Y');
-        $prefix = "RQL-{$year}-";
+        $prefix = 'RQL-' . now()->format('Y') . '-';
 
-        return \Illuminate\Support\Facades\DB::transaction(function () use ($prefix) {
-            $lastForYear = self::where('reference_number', 'like', "{$prefix}%")
-                ->orderByDesc('reference_number')
-                ->lockForUpdate()
-                ->value('reference_number');
+        // Longest first, so RQL-2026-10000 counts as newer than RQL-2026-9999.
+        $lastForYear = self::where('reference_number', 'like', "{$prefix}%")
+            ->orderByRaw('length(reference_number) desc')
+            ->orderByDesc('reference_number')
+            ->value('reference_number');
 
-            $nextSequence = 1;
-            if ($lastForYear) {
-                $lastSequence = (int) substr($lastForYear, strlen($prefix));
-                $nextSequence = $lastSequence + 1;
-            }
+        $nextSequence = $lastForYear ? ((int) substr($lastForYear, strlen($prefix))) + 1 : 1;
 
-            return $prefix . str_pad($nextSequence, 4, '0', STR_PAD_LEFT);
-        });
+        return $prefix . str_pad((string) $nextSequence, 4, '0', STR_PAD_LEFT);
     }
 
     public function notifications(): \Illuminate\Database\Eloquent\Relations\HasMany

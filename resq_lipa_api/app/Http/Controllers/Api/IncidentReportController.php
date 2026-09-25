@@ -211,19 +211,27 @@ class IncidentReportController extends Controller
             'gemini_status'     => ! empty($result['needs_gemini']) ? 'pending' : null,
         ];
 
-        try {
-            $report = IncidentReport::create($attributes);
-        } catch (UniqueConstraintViolationException $e) {
-            // The resend arrived while the first request was still running
-            // and the first one won. Drop this copy's photos and return it.
-            $existing = $this->findResubmittedReport($validated['user_id'], $clientRequestId);
-            if (! $existing) {
-                throw $e;
+        for ($attempt = 1; ; $attempt++) {
+            try {
+                $report = IncidentReport::create($attributes);
+                break;
+            } catch (UniqueConstraintViolationException $e) {
+                // The resend arrived while the first request was still
+                // running and the first one won. Drop this copy's photos
+                // and return that report.
+                if ($existing = $this->findResubmittedReport($validated['user_id'], $clientRequestId)) {
+                    Storage::disk('public')->delete($photoPaths);
+
+                    return $this->submittedResponse($existing);
+                }
+
+                // Otherwise another resident's report took the same
+                // reference number at the same instant: take the next one.
+                if ($attempt >= 5) {
+                    throw $e;
+                }
+                usleep(random_int(20, 150) * 1000);
             }
-
-            Storage::disk('public')->delete($photoPaths);
-
-            return $this->submittedResponse($existing);
         }
 
         if ($isHighConfidenceFalseReport) {

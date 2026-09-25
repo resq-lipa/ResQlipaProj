@@ -473,7 +473,7 @@ class _ReportIncidentPageState extends State<ReportIncidentPage> {
   setState(() => _isSubmitting = true);
 
   try {
-    await IncidentReportService.submitReport(
+    final response = await IncidentReportService.submitReport(
       userId:          widget.currentUserId!,
       clientRequestId: _clientRequestId,
       category:        _selectedCategory,
@@ -496,7 +496,9 @@ class _ReportIncidentPageState extends State<ReportIncidentPage> {
     );
 
     if (!mounted) return;
-    _showSnackBar('Report submitted successfully!', isError: false);
+    final saved = response['data'] is Map<String, dynamic> ? response['data'] as Map<String, dynamic> : const <String, dynamic>{};
+    await _showSubmittedDialog(saved);
+    if (!mounted) return;
     Navigator.pop(context);
   } on TimeoutException {
     if (!mounted) return;
@@ -509,6 +511,46 @@ class _ReportIncidentPageState extends State<ReportIncidentPage> {
     if (mounted) setState(() => _isSubmitting = false);
   }
 }
+
+  // Confirms the report with the reference number the server actually gave
+  // it, and which barangay's officials it went to.
+  Future<void> _showSubmittedDialog(Map<String, dynamic> report) {
+    final reference = report['reference_number']?.toString() ?? '';
+    final routedTo = (report['assigned_barangay'] ?? report['barangay'])?.toString();
+    return showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => AlertDialog(
+        icon: const Icon(Icons.check_circle, color: Color(0xFF388E3C), size: 44),
+        title: const Text('Report sent'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (reference.isNotEmpty) ...[
+              const Text('Your reference number', style: TextStyle(fontSize: 12, color: Colors.grey)),
+              const SizedBox(height: 4),
+              SelectableText(reference, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: Color(0xFF1A2B4A))),
+              const SizedBox(height: 12),
+            ],
+            Text(
+              routedTo != null && routedTo.isNotEmpty
+                  ? 'Barangay $routedTo officials have been notified. You will get an update when they act on it.'
+                  : 'Barangay officials have been notified. You will get an update when they act on it.',
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 13),
+            ),
+          ],
+        ),
+        actions: [
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: const Color(0xFFB71C1C)),
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('OK'),
+          ),
+        ],
+      ),
+    );
+  }
 
   void _showSnackBar(String message, {bool isError = true}) {
     ScaffoldMessenger.of(context).showSnackBar(
@@ -690,8 +732,10 @@ class _ReportIncidentPageState extends State<ReportIncidentPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                // Only a preview: the number is assigned when the report is
+                // saved, and the confirmation shows the real one.
                 const Text(
-                  'Next Reference Number',
+                  'Reference number (confirmed when you submit)',
                   style: TextStyle(fontSize: 12, color: Colors.grey, fontWeight: FontWeight.w600),
                 ),
                 const SizedBox(height: 2),

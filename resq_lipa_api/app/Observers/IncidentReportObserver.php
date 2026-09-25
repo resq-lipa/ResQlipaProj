@@ -25,7 +25,7 @@ class IncidentReportObserver
 
         $officials = User::where('role', 'official')
             ->where('account_status', 'active')
-            ->where('barangay', $barangay)
+            ->whereRaw('LOWER(TRIM(barangay)) = ?', [mb_strtolower(trim($barangay))])
             ->get(['id']);
 
         if ($officials->isEmpty()) {

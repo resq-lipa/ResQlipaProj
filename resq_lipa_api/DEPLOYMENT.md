@@ -110,6 +110,7 @@ classifier and will silently fall back to Gemini/keyword matching every time.
 ## 9. Migrate, link storage, cache config (SSH)
 ```bash
 php artisan migrate --force
+php artisan db:seed --class=BarangaySeeder --force   # required: report routing and notifications need the 72 barangays
 php artisan storage:link
 php artisan config:cache
 php artisan route:cache

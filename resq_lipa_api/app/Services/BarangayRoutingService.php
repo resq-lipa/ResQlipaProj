@@ -137,7 +137,7 @@ class BarangayRoutingService
 
         return User::where('role', 'official')
             ->where('account_status', 'active')
-            ->where('barangay', $barangayName)
+            ->whereRaw('LOWER(TRIM(barangay)) = ?', [mb_strtolower(trim($barangayName))])
             ->exists();
     }
 

@@ -10,7 +10,7 @@ class FirebasePushService
 {
     public function sendNewReportNotification(string $barangay, string $title, string $body, array $data = []): void
     {
-        $tokens = DeviceToken::where('barangay', $barangay)
+        $tokens = DeviceToken::whereRaw('LOWER(TRIM(barangay)) = ?', [mb_strtolower(trim($barangay))])
             ->pluck('token')
             ->filter()
             ->unique()

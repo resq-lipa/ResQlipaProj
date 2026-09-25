@@ -75,6 +75,7 @@ flutter:
   uses-material-design: true
 
   assets:
+    - assets/certs/ssl_com_tls_rsa_root_ca_2022.pem
     - assets/images/LC_logo.jpg
     - assets/images/lipa-city.jpg
   #   - images/a_dot_ham.jpeg

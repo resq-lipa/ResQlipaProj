@@ -42,20 +42,23 @@ class IncidentReportController extends Controller
                 return response()->json(['data' => []], 200);
             }
 
-            $query->where(function ($q) use ($officialBarangay) {
-                $q->where('assigned_barangay', $officialBarangay)
-                    ->orWhere(function ($fallback) use ($officialBarangay) {
+            // Barangay names are compared case-insensitively ("kayumanggi" = "Kayumanggi").
+            $barangayKey = mb_strtolower($officialBarangay);
+
+            $query->where(function ($q) use ($barangayKey) {
+                $q->whereRaw('LOWER(TRIM(assigned_barangay)) = ?', [$barangayKey])
+                    ->orWhere(function ($fallback) use ($barangayKey) {
                         $fallback->whereNull('assigned_barangay')
-                            ->where('barangay', $officialBarangay);
+                            ->whereRaw('LOWER(TRIM(barangay)) = ?', [$barangayKey]);
                     })
-                    ->orWhere(function ($fallback) use ($officialBarangay) {
+                    ->orWhere(function ($fallback) use ($barangayKey) {
                         $fallback->whereNull('assigned_barangay')
                             ->whereNull('barangay')
-                            ->whereHas('user', function ($userQuery) use ($officialBarangay) {
-                                $userQuery->where('barangay', $officialBarangay);
+                            ->whereHas('user', function ($userQuery) use ($barangayKey) {
+                                $userQuery->whereRaw('LOWER(TRIM(barangay)) = ?', [$barangayKey]);
                             });
                     })
-                    ->orWhere('manual_location', 'like', "%{$officialBarangay}%");
+                    ->orWhereRaw('LOWER(manual_location) LIKE ?', ["%{$barangayKey}%"]);
                     });
         }
 
@@ -272,8 +275,8 @@ class IncidentReportController extends Controller
         }
 
         if ($user->role === 'official') {
-            $reportBarangay = $report->assigned_barangay ?: $report->barangay;
-            if ($reportBarangay !== $user->barangay) {
+            $reportBarangay = mb_strtolower(trim((string) ($report->assigned_barangay ?: $report->barangay)));
+            if ($reportBarangay === '' || $reportBarangay !== mb_strtolower(trim((string) $user->barangay))) {
                 return response()->json(['message' => 'This report is not assigned to your barangay.'], 403);
             }
         }

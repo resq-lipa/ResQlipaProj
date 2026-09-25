@@ -1,4 +1,8 @@
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'home_page.dart';
 import 'login_page.dart';
 import 'official_home_page.dart';
@@ -11,8 +15,22 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   await PushNotificationService.initialize();
 }
 
-void main() {
+// resqlipa.online's certificate chains to "SSL.com TLS RSA Root CA 2022",
+// which older Android versions don't have in their trust store, so the app
+// failed there with HandshakeException. Trust it explicitly.
+Future<void> _trustBundledRootCerts() async {
+  if (kIsWeb) return;
+  try {
+    final pem = await rootBundle.load('assets/certs/ssl_com_tls_rsa_root_ca_2022.pem');
+    SecurityContext.defaultContext.setTrustedCertificatesBytes(pem.buffer.asUint8List());
+  } catch (_) {
+    // Already trusted by the system store (newer Android) or on hot restart.
+  }
+}
+
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await _trustBundledRootCerts();
   FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
   runApp(const MyApp());
 }

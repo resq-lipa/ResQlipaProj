@@ -155,6 +155,39 @@ Wi-Fi/LAN** — this confirms it's actually reaching the public domain and not
 a cached LAN address from a previous dev build. Test login, submitting a
 report with a photo, and push notifications.
 
+## Redeploying with Git
+The server runs the `deploy` branch of `resq-lipa/ResQlipaProj`. The repo is
+cloned (sparse, only `resq_lipa_api/`) at `~/resqlipa_repo`, and
+`~/resq_lipa_api` is a symlink to `~/resqlipa_repo/resq_lipa_api`, so every
+path above (cron, `.env`, `public_html`) still works.
+
+Branches: work on `Feature`, move it to `main`, and move `main` to `deploy`
+only when it should go live:
+```bash
+git push origin Feature:main     # main = Feature
+git push origin main:deploy      # go live with what's on main
+```
+Then on the server (cPanel > Terminal):
+```bash
+~/resq_lipa_api/deploy.sh
+```
+`deploy.sh` backs up the database to `~/backups` (keeps the last 10), pulls
+`deploy`, runs `composer install`, builds the web assets, copies the ML model
+into `storage/app/ml`, migrates, and re-caches config/routes/views. The site
+shows a maintenance page while it runs.
+
+Server requirements for `deploy.sh`: a read-only GitHub deploy key at
+`~/.ssh/resqlipa_deploy` (repo Settings > Deploy keys), Composer at
+`~/composer.phar`, and a portable Node in `~/node` (from nodejs.org).
+
+Still manual (not in git): `.env`, `storage/app/firebase-service-account.json`,
+and the Python venv. After editing `.env`, run `php artisan config:cache`.
+
+To roll back code: `git push --force origin <good-commit>:deploy`, then on the
+server `cd ~/resqlipa_repo && git fetch origin deploy && git reset --hard
+origin/deploy` and run `deploy.sh`. To restore the database from a backup:
+`pg_restore --clean -d <DB_DATABASE> -U <DB_USERNAME> ~/backups/<file>.dump`.
+
 ## Rollback / troubleshooting notes
 - App errors: `storage/logs/laravel.log` on the server.
 - Server-level errors (500s before Laravel even loads): cPanel > **Errors**

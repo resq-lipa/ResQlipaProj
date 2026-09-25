@@ -124,7 +124,7 @@ const List<_PolicySectionData> _sections = [
     points: [
       'Report descriptions are analyzed automatically to suggest a category and to detect possible false reports.',
       'When the system is unsure about a report, the text of its description is sent to a third-party AI service for a second opinion. Your name, contact details, photos and location are not sent, so avoid typing personal details in the description that are not needed.',
-      'These second opinions are reviewed by people before they are used to improve ResQ-Lipa's own classifier.',
+      'These second opinions are reviewed by people before they are used to improve the ResQ-Lipa classifier.',
       'These suggestions can be wrong. They help officials prioritize but never replace human judgment.',
       'Every final decision to review, resolve or dismiss a report is made by an authorized official.',
     ],

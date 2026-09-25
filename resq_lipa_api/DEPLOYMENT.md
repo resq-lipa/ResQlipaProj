@@ -195,6 +195,22 @@ server `cd ~/resqlipa_repo && git fetch origin deploy && git reset --hard
 origin/deploy` and run `deploy.sh`. To restore the database from a backup:
 `pg_restore --clean -d <DB_DATABASE> -U <DB_USERNAME> ~/backups/<file>.dump`.
 
+## Releasing a new Android APK
+The landing page's download button and the app's "Update available" prompt
+both use `public/downloads/resq-lipa.apk` (git-ignored, uploaded by hand).
+1. Raise `version:` in `resq_lipa_mobile/pubspec.yaml` (e.g. `1.1.0+2` to
+   `1.2.0+3`). The number after `+` is the build number and must always go up.
+2. Build: `flutter build apk --release --dart-define=API_BASE_URL=https://resqlipa.online`
+3. cPanel File Manager: upload `build/app/outputs/flutter-apk/app-release.apk`
+   to `resq_lipa_api/public/downloads/` and rename it to `resq-lipa.apk`
+   (overwrite the old one).
+4. Server: `cd ~/resq_lipa_api && php artisan app:release 3 --notes="What changed"`
+   (the build number from step 1). Add `--min=3` to force older builds to
+   update before they can use the app.
+
+Apps check for updates each time they start. Server-only changes (web,
+API, AI) don't need a new APK.
+
 ## Rollback / troubleshooting notes
 - App errors: `storage/logs/laravel.log` on the server.
 - Server-level errors (500s before Laravel even loads): cPanel > **Errors**

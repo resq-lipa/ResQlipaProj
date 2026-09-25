@@ -28,6 +28,19 @@ Route::post('/profile/delete/send-otp', [UserController::class, 'apiSendDeleteAc
 Route::post('/profile/delete',          [UserController::class, 'apiDeleteAccount']);
 Route::post('/device-tokens', [DeviceTokenController::class, 'store']);
 
+// Latest Android build, for the app's "Update available" prompt.
+Route::get('/app-version', function (\App\Services\AppReleaseService $releases) {
+    $release = $releases->current();
+    $url = $releases->downloadUrl();
+
+    return response()->json([
+        'latest_version_code' => $url ? $release['version_code'] : 0,
+        'min_version_code' => $url ? $release['min_version_code'] : 0,
+        'download_url' => $url,
+        'notes' => $release['notes'],
+    ]);
+});
+
 Route::get('/notifications', [NotificationController::class, 'index']);
 Route::post('/notifications/{id}/read', [NotificationController::class, 'markAsRead']);
 Route::post('/notifications/read-all', [NotificationController::class, 'markAllAsRead']);

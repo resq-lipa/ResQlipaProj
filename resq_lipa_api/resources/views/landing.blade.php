@@ -49,15 +49,13 @@
 @php
     /*
     |--------------------------------------------------------------------------
-    | APP DOWNLOAD LINK (placeholder)
+    | APP DOWNLOAD LINK
     |--------------------------------------------------------------------------
-    | Replace '#' with the real link once the app is published, e.g. a direct
-    | APK link or the Google Play Store page:
-    |     $appDownloadUrl = 'https://play.google.com/store/apps/details?id=...';
-    | Every "Download the app" button on this page uses this value. While it is
-    | '#', the buttons show "Coming soon" instead of downloading.
+    | Points at public/downloads/resq-lipa.apk once it has been uploaded (see
+    | AppReleaseService / `php artisan app:release`). Until then, every
+    | "Download the app" button shows "Coming soon" instead of downloading.
     */
-    $appDownloadUrl = '#';
+    $appDownloadUrl = app(\App\Services\AppReleaseService::class)->downloadUrl() ?? '#';
     $appDownloadReady = $appDownloadUrl !== '#';
 
     $loggedIn = session()->has('user_id');

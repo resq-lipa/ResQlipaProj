@@ -7,6 +7,7 @@ import 'home_page.dart';
 import 'login_page.dart';
 import 'official_home_page.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'services/app_update_service.dart';
 import 'services/push_notification_service.dart';
 import 'services/session_service.dart';
 
@@ -59,6 +60,8 @@ Widget _homeFor(Map<String, dynamic>? user) {
   );
 }
 
+final GlobalKey<NavigatorState> appNavigatorKey = GlobalKey<NavigatorState>();
+
 class MyApp extends StatelessWidget {
   const MyApp({super.key});
 
@@ -66,6 +69,7 @@ class MyApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'ResQ-Lipa',
+      navigatorKey: appNavigatorKey,
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFFB71C1C)),
@@ -102,6 +106,7 @@ class _SessionGateState extends State<_SessionGate> {
       );
     }
     if (mounted) setState(() => _home = _homeFor(user));
+    AppUpdateService.checkForUpdate(appNavigatorKey);
   }
 
   @override

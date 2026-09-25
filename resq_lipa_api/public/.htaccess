@@ -1,3 +1,6 @@
+# Android installs APKs more smoothly with the right content type.
+AddType application/vnd.android.package-archive .apk
+
 <IfModule mod_rewrite.c>
     <IfModule mod_negotiation.c>
         Options -MultiViews -Indexes

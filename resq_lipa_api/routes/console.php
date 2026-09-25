@@ -156,6 +156,32 @@ Artisan::command('ai:gemini-test {text=may nasusunog na bahay malapit sa palengk
     return Command::SUCCESS;
 })->purpose('Send one test report to Gemini and show whether it answered and how long it took');
 
+Artisan::command('app:release {version_code : Build number after the + in pubspec.yaml, e.g. 3 for 1.2.0+3} {--min= : Older builds than this must update before they can use the app} {--notes= : Short release notes shown in the update prompt}', function (\App\Services\AppReleaseService $releases) {
+    if (! $releases->apkExists()) {
+        $this->error('Upload the APK to public/' . \App\Services\AppReleaseService::APK_PATH . ' first.');
+        return Command::FAILURE;
+    }
+
+    $versionCode = (int) $this->argument('version_code');
+    $previous = $releases->current();
+    $minVersionCode = $this->option('min') !== null ? (int) $this->option('min') : $previous['min_version_code'];
+    $notes = $this->option('notes') ?? '';
+
+    if ($versionCode <= 0 || $minVersionCode > $versionCode) {
+        $this->error('The build number must be above 0, and --min cannot be higher than it.');
+        return Command::FAILURE;
+    }
+
+    $releases->save($versionCode, $minVersionCode, $notes);
+
+    $this->info("Build {$versionCode} is live: " . $releases->downloadUrl());
+    $this->line($minVersionCode > 0
+        ? "Builds below {$minVersionCode} must update before they can use the app."
+        : 'Updating is optional for everyone.');
+
+    return Command::SUCCESS;
+})->purpose('Announce the APK in public/downloads to the update prompt in the app and the landing page');
+
 \Illuminate\Support\Facades\Schedule::command('ai:classify-pending')
     ->everyMinute()
     ->withoutOverlapping(10);

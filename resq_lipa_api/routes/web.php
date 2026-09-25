@@ -433,6 +433,16 @@ Route::middleware(['auth.session', 'admin.only'])->group(function () {
     Route::delete('/users/{user}', [UserController::class, 'destroy']);
     Route::patch('/users/{user}/status', [UserController::class, 'updateStatus']);
 
+    // Switch for the app's automatic ID checks at registration.
+    Route::post('/settings/id-verification', function (Request $request) {
+        $enabled = $request->boolean('enabled');
+        \App\Models\AppSetting::setBool(\App\Models\AppSetting::ID_VERIFICATION, $enabled);
+
+        return back()->with('success', $enabled
+            ? 'Automatic ID checks are ON: new residents must pass the selfie and ID checks.'
+            : 'Automatic ID checks are OFF: residents can register with any photos (for testing).');
+    });
+
     // ID images residents upload at registration. There is no approval step,
     // but admins can still open them from the Users module (e.g. to look into
     // an account behind false reports).

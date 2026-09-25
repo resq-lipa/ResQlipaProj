@@ -42,6 +42,14 @@ android {
         versionName = flutter.versionName
     }
 
+    // Phones only: x86/x86_64 builds are for emulators and some Chromebooks,
+    // and ML Kit's ID-check libraries for them add ~40 MB to every download.
+    packaging {
+        jniLibs {
+            excludes += listOf("lib/x86_64/**", "lib/x86/**")
+        }
+    }
+
     signingConfigs {
         if (keystorePropertiesFile.exists()) {
             create("release") {
@@ -55,6 +63,7 @@ android {
 
     buildTypes {
         release {
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = if (keystorePropertiesFile.exists()) {
                 signingConfigs.getByName("release")
             } else {

@@ -38,6 +38,11 @@ Route::get('/sync', function (\Illuminate\Http\Request $request, \App\Services\L
     ]);
 });
 
+// Switches the app reads at startup / registration.
+Route::get('/app-config', fn () => response()->json([
+    'id_verification' => \App\Models\AppSetting::bool(\App\Models\AppSetting::ID_VERIFICATION, true),
+]));
+
 // Latest Android build, for the app's "Update available" prompt.
 Route::get('/app-version', function (\App\Services\AppReleaseService $releases) {
     $release = $releases->current();

@@ -1,12 +1,15 @@
 import 'dart:io';
 import 'dart:ui';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'services/lipa_geo.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
 import 'package:image_picker/image_picker.dart';
 import '../config.dart';
+import 'id_capture_page.dart';
 import 'otp_page.dart';
+import 'services/id_verification_service.dart';
 import 'system_policy_page.dart';
 
 class RegisterPage extends StatefulWidget {
@@ -39,6 +42,18 @@ class _RegisterPageState extends State<RegisterPage> {
 
   final ImagePicker _picker = ImagePicker();
 
+  // Automatic ID checks (admin switch on the web portal). While on, photos
+  // go through the guided camera; while off, any photo is accepted.
+  bool _idChecks = true;
+
+  @override
+  void initState() {
+    super.initState();
+    IdVerificationService.isEnabled().then((enabled) {
+      if (mounted) setState(() => _idChecks = enabled);
+    });
+  }
+
   // The 72 official (PSA) barangay names, in natural order. Same list the
   // server routes by, so a resident's barangay always matches officials'.
   final List<String> _barangays = LipaGeo.namesInOrder();
@@ -62,26 +77,55 @@ class _RegisterPageState extends State<RegisterPage> {
   }
 
   // ── Camera helpers ────────────────────────────────────────────────────
-  Future<File?> _takePhoto() async {
-    final picked = await _picker.pickImage(
-      source: ImageSource.camera,
-      imageQuality: 85,
+
+  // Checks off (testing): camera or gallery, no checks.
+  Future<File?> _pickAnyPhoto() async {
+    final source = await showModalBottomSheet<ImageSource>(
+      context: context,
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(leading: const Icon(Icons.photo_camera_outlined), title: const Text('Take a photo'), onTap: () => Navigator.pop(sheetContext, ImageSource.camera)),
+            ListTile(leading: const Icon(Icons.photo_library_outlined), title: const Text('Choose from gallery'), onTap: () => Navigator.pop(sheetContext, ImageSource.gallery)),
+          ],
+        ),
+      ),
     );
+    if (source == null) return null;
+    final picked = await _picker.pickImage(source: source, imageQuality: 85);
     return picked == null ? null : File(picked.path);
   }
 
+  Future<File?> _getPhoto(IdPhotoKind kind) {
+    // ML Kit runs on phones only; the Chrome build used for testing skips it.
+    if (!_idChecks || kIsWeb) return _pickAnyPhoto();
+    return Navigator.push<File>(
+      context,
+      MaterialPageRoute(builder: (_) => IdCapturePage(kind: kind, fullName: _fullNameController.text.trim())),
+    );
+  }
+
   Future<void> _captureSelfie() async {
-    final file = await _takePhoto();
+    final file = await _getPhoto(IdPhotoKind.selfie);
     if (file != null) setState(() { _selfie = file; _fieldErrors.remove('selfie'); });
   }
 
   Future<void> _captureIdFront() async {
-    final file = await _takePhoto();
+    // The front of the ID is matched against the name, so ask for it first.
+    if (_idChecks && _fullNameController.text.trim().isEmpty) {
+      setState(() => _fieldErrors['fullName'] = 'Enter your full name first, as it appears on your ID.');
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Enter your full name first, as it appears on your ID.')),
+      );
+      return;
+    }
+    final file = await _getPhoto(IdPhotoKind.idFront);
     if (file != null) setState(() { _idFront = file; _fieldErrors.remove('idFront'); });
   }
 
   Future<void> _captureIdBack() async {
-    final file = await _takePhoto();
+    final file = await _getPhoto(IdPhotoKind.idBack);
     if (file != null) setState(() { _idBack = file; _fieldErrors.remove('idBack'); });
   }
 
@@ -585,7 +629,8 @@ class _RegisterPageState extends State<RegisterPage> {
                       ]),
                       const SizedBox(height: 8),
                       const Text(
-                        'Your ID and selfie are kept on file with your account. They help officials look into false or prank reports. Your account is ready as soon as you confirm your email.',
+                        'Your ID and selfie are kept on file with your account. They help officials look into false or prank reports. Your account is ready as soon as you confirm your email.'
+                        ' Use your name exactly as it appears on your ID.',
                         style: TextStyle(fontSize: 11, color: Color(0xFF5B8DB8)),
                       ),
                       const SizedBox(height: 16),

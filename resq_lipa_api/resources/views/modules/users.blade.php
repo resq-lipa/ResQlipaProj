@@ -22,9 +22,25 @@
             <h1 class="mb-1.5 text-2xl font-extrabold text-slate-900">User Accounts</h1>
             <p class="text-slate-500">Manage and monitor User Accounts for ResQ-Lipa</p>
         </div>
-        <button type="button" onclick="openModal('userModal')" style="border-radius: 0.5rem;" class="appearance-none rounded-lg cursor-pointer bg-[#6B0013] px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#50000f]">
-            Add User
-        </button>
+        <div class="flex flex-wrap items-center justify-end gap-3">
+            @php $idChecks = \App\Models\AppSetting::bool(\App\Models\AppSetting::ID_VERIFICATION, true); @endphp
+            <form method="POST" action="/settings/id-verification" class="flex items-center gap-3 rounded-lg border border-slate-200 bg-white px-3.5 py-2 shadow-sm"
+                  title="When on, the app checks each new resident's selfie (one face, eyes open, facing the camera) and ID (a face, ID text, the typed name) before they can register. Turn off to test with any photos.">
+                @csrf
+                <input type="hidden" name="enabled" value="{{ $idChecks ? 0 : 1 }}">
+                <span class="text-sm">
+                    <span class="block font-bold text-slate-700">Verify IDs automatically</span>
+                    <span class="block text-xs {{ $idChecks ? 'text-emerald-600' : 'text-amber-600' }}">{{ $idChecks ? 'On: selfie and ID are checked' : 'Off: any photos accepted (testing)' }}</span>
+                </span>
+                <button type="submit" role="switch" aria-checked="{{ $idChecks ? 'true' : 'false' }}" aria-label="Verify IDs automatically"
+                        class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition {{ $idChecks ? 'bg-emerald-500' : 'bg-slate-300' }}">
+                    <span class="inline-block h-5 w-5 transform rounded-full bg-white shadow transition {{ $idChecks ? 'translate-x-5' : 'translate-x-0.5' }}"></span>
+                </button>
+            </form>
+            <button type="button" onclick="openModal('userModal')" style="border-radius: 0.5rem;" class="appearance-none rounded-lg cursor-pointer bg-[#6B0013] px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#50000f]">
+                Add User
+            </button>
+        </div>
     </div>
 
     @if(session('success'))

@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:permission_handler/permission_handler.dart';
+import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Android's battery saver (strictest on Xiaomi, Oppo, Vivo, Realme and
@@ -10,13 +10,18 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// once to exempt ResQ-Lipa, so officials get new-report alerts on time.
 class AlertReliabilityService {
   static const _askedKey = 'asked_battery_optimization';
+  static const _channel = MethodChannel('resq_lipa/battery');
 
   static Future<void> promptOnce(BuildContext context) async {
     if (kIsWeb || !Platform.isAndroid) return;
 
     final prefs = await SharedPreferences.getInstance();
     if (prefs.getBool(_askedKey) == true) return;
-    if (await Permission.ignoreBatteryOptimizations.isGranted) return;
+    try {
+      if (await _channel.invokeMethod<bool>('isExempt') == true) return;
+    } catch (_) {
+      return;
+    }
     if (!context.mounted) return;
 
     final allow = await showDialog<bool>(
@@ -40,6 +45,12 @@ class AlertReliabilityService {
     );
 
     await prefs.setBool(_askedKey, true);
-    if (allow == true) await Permission.ignoreBatteryOptimizations.request();
+    if (allow == true) {
+      try {
+        await _channel.invokeMethod('requestExemption');
+      } catch (_) {
+        // Nothing more we can do on this phone.
+      }
+    }
   }
 }

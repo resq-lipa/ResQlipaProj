@@ -99,7 +99,7 @@ class UserController extends Controller
 
         try {
 
-            Mail::to($user->email)->send(new OtpMail($otp, $user->full_name));
+            Mail::to($user->email)->send(new OtpMail($otp, $user->full_name, 'password_reset'));
 
         } catch (Throwable $e) {
 
@@ -400,7 +400,7 @@ class UserController extends Controller
         ], $expiresAt);
 
         try {
-            Mail::to($user->email)->send(new OtpMail($otp, $user->full_name));
+            Mail::to($user->email)->send(new OtpMail($otp, $user->full_name, 'password_reset'));
         } catch (Throwable $e) {
             Log::error('Mobile password reset email failed.', ['user_id' => $user->id, 'error' => $e->getMessage()]);
             Cache::forget("mobile_password_reset:{$user->id}");
@@ -574,7 +574,7 @@ class UserController extends Controller
 
         try {
 
-            Mail::to($data['email'])->send(new OtpMail($otp, $data['full_name']));
+            Mail::to($data['email'])->send(new OtpMail($otp, $data['full_name'], 'registration'));
 
         } catch (Throwable $e) {
 
@@ -648,6 +648,13 @@ class UserController extends Controller
 
         Cache::forget("pending_registration:{$token}");
 
+        // A welcome email is nice to have; never fail the registration over it.
+        try {
+            Mail::to($user->email)->send(new \App\Mail\WelcomeMail($user->full_name, (string) $user->username, (string) $user->barangay));
+        } catch (\Throwable $e) {
+            report($e);
+        }
+
         return response()->json([
             'message' => 'Email verified. Your account is ready. You can now log in.',
         ]);
@@ -674,7 +681,7 @@ class UserController extends Controller
 
         try {
 
-            Mail::to($pending['email'])->send(new OtpMail($otp, $pending['full_name']));
+            Mail::to($pending['email'])->send(new OtpMail($otp, $pending['full_name'], 'registration'));
 
         } catch (Throwable $e) {
 
@@ -725,7 +732,7 @@ class UserController extends Controller
             'otp_expires_at' => $expiresAtCarbon->toDateTimeString(),
         ], $expiresAtCarbon);
 
-        Mail::to($user->email)->send(new OtpMail($otp, $user->full_name));
+        Mail::to($user->email)->send(new OtpMail($otp, $user->full_name, 'password_change'));
 
         return response()->json(['message' => 'Verification code sent.']);
     }
@@ -793,7 +800,7 @@ class UserController extends Controller
         ], $expiresAtCarbon);
 
         try {
-            Mail::to($user->email)->send(new OtpMail($otp, $user->full_name));
+            Mail::to($user->email)->send(new OtpMail($otp, $user->full_name, 'account_deletion'));
         } catch (Throwable $e) {
             Cache::forget("account_delete:{$user->id}");
             Log::error('Account deletion OTP email failed.', ['user_id' => $user->id, 'error' => $e->getMessage()]);

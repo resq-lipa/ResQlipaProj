@@ -10,6 +10,40 @@ use Illuminate\Support\Collection;
 
 class BarangayRoutingService
 {
+    /**
+     * Other spellings people (and the old form lists) use, keyed by the
+     * normalized form (see normalizeBarangayName) => official PSA name.
+     */
+    public const ALIASES = [
+        'marawoy' => 'Marauoy',
+        'inosluban' => 'Inosloban',
+        'sansebastian' => 'San Sebastian (Balagbag)',
+        'balagbag' => 'San Sebastian (Balagbag)',
+        '12poblacion' => 'Barangay 12 (Pob.)',
+        'poblacion12' => 'Barangay 12 (Pob.)',
+        '1poblacion' => 'Poblacion Barangay 1',
+        '2poblacion' => 'Poblacion Barangay 2',
+        '3poblacion' => 'Poblacion Barangay 3',
+        '4poblacion' => 'Poblacion Barangay 4',
+        '5poblacion' => 'Poblacion Barangay 5',
+        '6poblacion' => 'Poblacion Barangay 6',
+        '7poblacion' => 'Poblacion Barangay 7',
+        '8poblacion' => 'Poblacion Barangay 8',
+        '9poblacion' => 'Poblacion Barangay 9',
+        '9apoblacion' => 'Poblacion Barangay 9-A',
+        '10poblacion' => 'Poblacion Barangay 10',
+        '11poblacion' => 'Poblacion Barangay 11',
+    ];
+
+    /** The 72 official names in natural order, for dropdowns. */
+    public static function namesForSelect(): array
+    {
+        $names = Barangay::pluck('name')->all();
+        natcasesort($names);
+
+        return array_values($names);
+    }
+
     /** @return \Illuminate\Support\Collection<int, string> */
     protected function barangayNames()
     {
@@ -81,6 +115,12 @@ class BarangayRoutingService
             }
         }
 
+        foreach (self::ALIASES as $alias => $name) {
+            if (strlen($alias) > 4 && str_contains($locationKey, $alias)) {
+                return $name;
+            }
+        }
+
         return null;
     }
 
@@ -89,6 +129,10 @@ class BarangayRoutingService
         $barangayKey = $this->normalizeBarangayName($barangay);
         if ($barangayKey === '') {
             return null;
+        }
+
+        if (isset(self::ALIASES[$barangayKey])) {
+            return self::ALIASES[$barangayKey];
         }
 
         foreach ($this->barangayNames() as $knownBarangay) {
@@ -155,7 +199,7 @@ class BarangayRoutingService
 
     protected function normalizeBarangayName(?string $barangay): string
     {
-        $normalized = strtolower(trim((string) $barangay));
+        $normalized = str_replace(['ñ', 'Ñ'], 'n', strtolower(trim((string) $barangay)));
         $normalized = preg_replace('/\b(barangay|brgy|bgy)\b\.?/i', '', $normalized);
         $normalized = preg_replace('/[^a-z0-9]+/', '', $normalized);
 

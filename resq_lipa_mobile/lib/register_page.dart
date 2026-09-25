@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:ui';
 import 'package:flutter/material.dart';
+import 'services/lipa_geo.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
 import 'package:image_picker/image_picker.dart';
@@ -38,21 +39,9 @@ class _RegisterPageState extends State<RegisterPage> {
 
   final ImagePicker _picker = ImagePicker();
 
-  final List<String> _barangays = [
-    'Bagong Pook', 'Balintawak', 'Banaybanay', 'Barangay 1 (Poblacion)',
-    'Barangay 2 (Poblacion)', 'Barangay 3 (Poblacion)', 'Barangay 4 (Poblacion)',
-    'Barangay 5 (Poblacion)', 'Barangay 6 (Poblacion)', 'Barangay 7 (Poblacion)',
-    'Barangay 8 (Poblacion)', 'Bolbok', 'Bukal', 'Bulacnin', 'Calamias',
-    'Cumba', 'Dagatan', 'Halang', 'Inosluban', 'Kayumanggi',
-    'Lipa City Proper', 'Lodlod', 'Lumbang', 'Mabini', 'Malagonlong',
-    'Marawoy', 'Mataas na Lupa', 'Munting Pulo', 'Pagolingin Bata',
-    'Pagolingin Malaki', 'Pangao', 'Pinagkawitan', 'Pinagtongulan', 'Plaridel',
-    'Pusil', 'Quezon', 'Sampaguita', 'San Benito', 'San Carlos',
-    'San Celestino', 'San Francisco', 'San Guillermo', 'San Jose',
-    'San Lucas', 'San Salvador', 'San Sebastian', 'Santo Niño',
-    'Santo Toribio', 'Sapac', 'Sico', 'Talisay', 'Tambo',
-    'Tangob', 'Tanguay', 'Tibig', 'Tipacan',
-  ];
+  // The 72 official (PSA) barangay names, in natural order. Same list the
+  // server routes by, so a resident's barangay always matches officials'.
+  final List<String> _barangays = LipaGeo.namesInOrder();
 
   final List<String> _validIdTypes = [
     'PhilSys National ID', 'Passport', "Driver's License", 'UMID',

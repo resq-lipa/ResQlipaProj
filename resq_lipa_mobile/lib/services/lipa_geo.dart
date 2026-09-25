@@ -25,6 +25,35 @@ class LipaGeo {
   static const double _north = 14.0200, _south = 13.8750, _west = 121.0950, _east = 121.2450;
 
   static List<BarangayShape> _barangays = const [];
+
+  // Other spellings people use, normalized => official name. Same list as
+  // BarangayRoutingService::ALIASES on the server.
+  static const Map<String, String> _aliases = {
+    'marawoy': 'Marauoy',
+    'inosluban': 'Inosloban',
+    'sansebastian': 'San Sebastian (Balagbag)',
+    'balagbag': 'San Sebastian (Balagbag)',
+  };
+
+  /// The official names in natural order ("Poblacion Barangay 2" before
+  /// "Poblacion Barangay 10"), for dropdowns.
+  static List<String> namesInOrder() {
+    final names = _barangays.map((b) => b.name).toList();
+    names.sort(_naturalCompare);
+    return names;
+  }
+
+  static int _naturalCompare(String a, String b) {
+    final re = RegExp(r'(\d+)|(\D+)');
+    final pa = re.allMatches(a.toLowerCase()).map((m) => m.group(0)!).toList();
+    final pb = re.allMatches(b.toLowerCase()).map((m) => m.group(0)!).toList();
+    for (var i = 0; i < pa.length && i < pb.length; i++) {
+      final na = int.tryParse(pa[i]), nb = int.tryParse(pb[i]);
+      final c = (na != null && nb != null) ? na.compareTo(nb) : pa[i].compareTo(pb[i]);
+      if (c != 0) return c;
+    }
+    return pa.length.compareTo(pb.length);
+  }
   static Future<void>? _loading;
 
   static List<BarangayShape> get barangays => _barangays;
@@ -80,7 +109,8 @@ class LipaGeo {
   static List<BarangayShape> search(String query) {
     final q = _normalize(query);
     if (q.length < 2) return const [];
-    final matches = _barangays.where((b) => _normalize(b.name).contains(q)).toList()
+    final aliased = _aliases.entries.where((e) => e.key.contains(q)).map((e) => e.value).toSet();
+    final matches = _barangays.where((b) => _normalize(b.name).contains(q) || aliased.contains(b.name)).toList()
       ..sort((a, b) {
         final aStarts = _normalize(a.name).startsWith(q) ? 0 : 1;
         final bStarts = _normalize(b.name).startsWith(q) ? 0 : 1;
@@ -96,6 +126,9 @@ class LipaGeo {
     final byLength = [..._barangays]..sort((a, b) => b.name.length.compareTo(a.name.length));
     for (final barangay in byLength) {
       if (t.contains(_normalize(barangay.name))) return barangay;
+    }
+    for (final alias in _aliases.entries) {
+      if (t.contains(alias.key)) return _barangays.where((b) => b.name == alias.value).firstOrNull;
     }
     return null;
   }

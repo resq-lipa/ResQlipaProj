@@ -344,21 +344,7 @@
                     <label class="mb-2 block text-sm font-semibold text-slate-700">Assigned Barangay</span></label>
                     <select name="barangay" class="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm text-slate-700 shadow-sm focus:border-[#6B0013] focus:outline-none focus:ring-4 focus:ring-red-100">
                         <option value="">Select barangay</option>
-                        @foreach([
-                            'Bagong Pook', 'Balintawak', 'Banaybanay', 'Barangay 1 (Poblacion)',
-                            'Barangay 2 (Poblacion)', 'Barangay 3 (Poblacion)', 'Barangay 4 (Poblacion)',
-                            'Barangay 5 (Poblacion)', 'Barangay 6 (Poblacion)', 'Barangay 7 (Poblacion)',
-                            'Barangay 8 (Poblacion)', 'Bolbok', 'Bukal', 'Bulacnin', 'Calamias',
-                            'Cumba', 'Dagatan', 'Halang', 'Inosluban', 'Kayumanggi',
-                            'Lipa City Proper', 'Lodlod', 'Lumbang', 'Mabini', 'Malagonlong',
-                            'Marawoy', 'Mataas na Lupa', 'Munting Pulo', 'Pagolingin Bata',
-                            'Pagolingin Malaki', 'Pangao', 'Pinagkawitan', 'Pinagtongulan', 'Plaridel',
-                            'Pusil', 'Quezon', 'Sampaguita', 'San Benito', 'San Carlos',
-                            'San Celestino', 'San Francisco', 'San Guillermo', 'San Jose',
-                            'San Lucas', 'San Salvador', 'San Sebastian', 'Santo Niño',
-                            'Santo Toribio', 'Sapac', 'Sico', 'Talisay', 'Tambo',
-                            'Tangob', 'Tanguay', 'Tibig', 'Tipacan',
-                        ] as $barangay)
+                        @foreach(\App\Services\BarangayRoutingService::namesForSelect() as $barangay)
                             <option value="{{ $barangay }}" {{ old('barangay') === $barangay ? 'selected' : '' }}>{{ $barangay }}</option>
                         @endforeach
                     </select>
@@ -455,19 +441,7 @@
                         <label class="mb-2 block text-sm font-semibold text-slate-700">Assigned Barangay</label>
                         <select name="barangay" class="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm text-slate-700 shadow-sm focus:border-[#6B0013] focus:outline-none focus:ring-4 focus:ring-red-100">
                             <option value="">Select barangay</option>
-                            @foreach([
-                                'Bagong Pook','Balintawak','Banaybanay','Barangay 1 (Poblacion)',
-                                'Barangay 2 (Poblacion)','Barangay 3 (Poblacion)','Barangay 4 (Poblacion)',
-                                'Barangay 5 (Poblacion)','Barangay 6 (Poblacion)','Barangay 7 (Poblacion)', 'Barangay 8 (Poblacion)',
-                                'Bolbok','Bukal','Bulacnin','Calamias','Cumba','Dagatan','Halang',
-                                'Inosluban','Kayumanggi','Lipa City Proper','Lodlod','Lumbang','Mabini',
-                                'Malagonlong','Marawoy','Mataas na Lupa','Munting Pulo','Pagolingin Bata',
-                                'Pagolingin Malaki','Pangao','Pinagkawitan','Pinagtongulan','Plaridel',
-                                'Pusil','Quezon','Sampaguita','San Benito',
-                                'San Carlos','San Celestino','San Francisco','San Guillermo','San Jose',
-                                'San Lucas','San Salvador','San Sebastian','Santo Niño','Santo Toribio',
-                                'Sapac','Sico','Talisay','Tambo','Tangob','Tanguay','Tibig','Tipacan',
-                            ] as $barangay)
+                            @foreach(\App\Services\BarangayRoutingService::namesForSelect() as $barangay)
                                 <option value="{{ $barangay }}" {{ $user->barangay === $barangay ? 'selected' : '' }}>{{ $barangay }}</option>
                             @endforeach
                         </select>

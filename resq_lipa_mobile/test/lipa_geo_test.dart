@@ -41,4 +41,16 @@ void main() {
       expect(LipaGeo.barangayAt(barangay.center), barangay.name, reason: barangay.name);
     }
   });
+
+  test('other spellings find the official barangay', () {
+    expect(LipaGeo.search('marawoy').map((b) => b.name), ['Marauoy']);
+    expect(LipaGeo.findInText('Purok 2, Marawoy, Lipa City')?.name, 'Marauoy');
+  });
+
+  test('registration list is the 72 official names in natural order', () {
+    final names = LipaGeo.namesInOrder();
+    expect(names.length, 72);
+    expect(names, containsAll(['Sabang', 'Marauoy', 'Rizal', 'Adya']));
+    expect(names.indexOf('Poblacion Barangay 2') < names.indexOf('Poblacion Barangay 10'), isTrue);
+  });
 }

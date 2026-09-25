@@ -257,7 +257,7 @@ class UserController extends Controller
             'email'          => $request->email,
             'original_email' => $request->email,
             'phone_number'   => $request->phone_number,
-            'barangay'       => $request->barangay,
+            'barangay'       => $this->canonicalBarangay($request->barangay),
             'role'           => $request->role,
             'account_status' => 'active', // New users are active by default
             'password'       => Hash::make($request->password),
@@ -283,7 +283,7 @@ class UserController extends Controller
             'email'          => $request->email,
             'original_email' => $user->original_email ?: $request->email,
             'phone_number'   => $request->phone_number,
-            'barangay'       => $request->barangay,
+            'barangay'       => $this->canonicalBarangay($request->barangay),
             'role'           => $roleLocked ? $user->role : $request->role,
         ];
 
@@ -469,6 +469,13 @@ class UserController extends Controller
             . ltrim($user->profile_photo_path, '/');
     }
 
+    // Official PSA spelling, whatever variant the form sent ("Marawoy",
+    // "Barangay 1 (Poblacion)", ...). Routing compares these names.
+    private function canonicalBarangay(?string $barangay): ?string
+    {
+        return app(\App\Services\BarangayRoutingService::class)->canonicalBarangayName($barangay);
+    }
+
     public function apiRegister(Request $request) //Mobile app endpoint to register a new user (without OTP verification)
     {
         $request->validate([
@@ -484,7 +491,7 @@ class UserController extends Controller
             'email'          => $request->email,
             'original_email' => $request->email,
             'phone_number'   => $request->phone_number,
-            'barangay'       => $request->barangay,
+            'barangay'       => $this->canonicalBarangay($request->barangay),
             'password'       => Hash::make($request->password),
             'role'           => 'resident',
             'account_status' => 'active',
@@ -545,7 +552,7 @@ class UserController extends Controller
             'username'            => $request->username,
             'email'               => $request->email,
             'phone_number'        => $phone,
-            'barangay'            => $request->barangay,
+            'barangay'            => $this->canonicalBarangay($request->barangay),
             'valid_id_type'       => $request->valid_id_type,
             'password'            => bcrypt($request->password),
             'selfie_path'         => $selfiePath,

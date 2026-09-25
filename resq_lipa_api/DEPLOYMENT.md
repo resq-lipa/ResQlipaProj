@@ -131,8 +131,14 @@ cd ~/resq_lipa_api && /usr/local/bin/php artisan schedule:run >> /dev/null 2>&1
 php artisan ai:gemini-test      # sends one test report, shows answer + time
 php artisan ai:classify-pending # processes waiting reports right now
 ```
-The Analytics page's **Gemini Fallback** panel shows "Needs attention" if
-reports wait more than 5 minutes (cron not running, or Gemini failing).
+To see whether reports are stuck waiting for Gemini (cron not running, or
+Gemini failing):
+```bash
+php artisan tinker --execute='echo App\Models\IncidentReport::where("gemini_status", "pending")->count()."
+";'
+```
+A few right after new reports is normal; the number should drop to 0 within
+5 minutes.
 
 ## 10. Enable HTTPS (cPanel)
 cPanel > **SSL/TLS Status** > run **AutoSSL** for `resqlipa.online` (free).

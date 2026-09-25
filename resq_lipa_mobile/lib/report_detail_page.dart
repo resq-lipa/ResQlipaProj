@@ -701,6 +701,18 @@ class _ReportDetailPageState extends State<ReportDetailPage> {
               Expanded(child: Text(_locationText, style: const TextStyle(fontSize: 13, color: Color(0xFF444444)))),
             ],
           ),
+          Builder(builder: (_) {
+            final b = reportBarangays(_report);
+            return Padding(
+              padding: const EdgeInsets.only(left: 26, top: 4),
+              child: Text(
+                b.assignedElsewhere == null
+                    ? 'Barangay ${b.actual}'
+                    : 'Barangay ${b.actual} · sent to Barangay ${b.assignedElsewhere}, the nearest with an official',
+                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFFB71C1C)),
+              ),
+            );
+          }),
           if (hasCoords) ...[
             const SizedBox(height: 6),
             Text('${lat.toStringAsFixed(5)}, ${lng.toStringAsFixed(5)}',

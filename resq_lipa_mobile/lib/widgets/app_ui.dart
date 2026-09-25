@@ -1,6 +1,9 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:latlong2/latlong.dart' show LatLng;
+
+import '../services/lipa_geo.dart';
 
 // Shared look-and-feel pieces so resident and official screens stay in sync.
 
@@ -64,6 +67,28 @@ BoxDecoration heroCardDecoration() => BoxDecoration(
         ),
       ],
     );
+
+// Where a report really is, plus the barangay it was sent to when that
+// differs (a barangay with no active official passes its reports to the
+// nearest one that has one).
+({String actual, String? assignedElsewhere}) reportBarangays(Map<String, dynamic> report) {
+  String? clean(dynamic v) => (v == null || v.toString().trim().isEmpty) ? null : v.toString().trim();
+  var actual = clean(report['barangay']);
+  if (actual == null) {
+    final lat = double.tryParse('${report['latitude']}');
+    final lng = double.tryParse('${report['longitude']}');
+    if (lat != null && lng != null) actual = LipaGeo.barangayAt(LatLng(lat, lng));
+  }
+  final assigned = clean(report['assigned_barangay']);
+  final differs = assigned != null && actual != null && assigned.toLowerCase() != actual.toLowerCase();
+  return (actual: actual ?? assigned ?? 'Lipa City', assignedElsewhere: differs ? assigned : null);
+}
+
+// "Tambo" or, for a report passed on from another barangay, "Tambo · near Lodlod".
+String reportBarangayLabel(Map<String, dynamic> report) {
+  final b = reportBarangays(report);
+  return b.assignedElsewhere == null ? b.actual : '${b.actual} · near ${b.assignedElsewhere}';
+}
 
 // Category icon/color, the same language as the resident's Emergency
 // Categories grid. Used by report rows and map pins for both roles.

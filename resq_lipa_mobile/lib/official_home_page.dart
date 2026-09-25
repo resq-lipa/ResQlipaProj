@@ -165,7 +165,9 @@ class _OfficialHomePageState extends State<OfficialHomePage> {
       'id': field(['id']),
       'type': field(['category', 'type'], 'Incident'),
       'code': field(['reference_number', 'report_code', 'code', 'id']),
-      'barangay': field(['assigned_barangay', 'barangay', 'manual_location'], widget.currentUserBarangay),
+      // The report's real barangay, with "near <yours>" when it was passed
+      // on because its own barangay has no official.
+      'barangay': reportBarangayLabel(r),
       'reporter': field(['reporter_name'], 'Anonymous'),
       'time': timeAgo(),
       'createdAt': createdAt ?? DateTime.fromMillisecondsSinceEpoch(0),

@@ -289,7 +289,57 @@
             }, 500);
         }, 5000);
     });
-    
+
+    // ── Live updates ──────────────────────────────────────────────────────
+    // Polls /live/stamp and reloads the page when reports or accounts change,
+    // keeping the scroll position. Waits while someone is typing or has a
+    // dialog open, and pauses while the tab is hidden. A page can opt out
+    // with `window.liveReload = false`, or handle updates itself by setting
+    // `window.onLiveUpdate = function () { ... }`.
+    (function () {
+        const POLL_MS = 10000;
+        const SCROLL_KEY = 'live-scroll:' + location.pathname + location.search;
+        const main = document.querySelector('main');
+        let baseline = null;
+        let pending = false;
+
+        try {
+            const saved = sessionStorage.getItem(SCROLL_KEY);
+            if (saved !== null && main) main.scrollTop = parseInt(saved, 10) || 0;
+            sessionStorage.removeItem(SCROLL_KEY);
+        } catch (e) {}
+
+        function userIsBusy() {
+            const el = document.activeElement;
+            if (el && (el.matches('input, textarea, select') || el.isContentEditable)) return true;
+            return !!document.querySelector('dialog[open], [data-live-busy]:not(.hidden)');
+        }
+
+        function applyUpdate() {
+            if (window.liveReload === false) return;
+            if (userIsBusy()) { pending = true; return; }
+            pending = false;
+            if (typeof window.onLiveUpdate === 'function') { window.onLiveUpdate(); return; }
+            try { if (main) sessionStorage.setItem(SCROLL_KEY, String(main.scrollTop)); } catch (e) {}
+            location.reload();
+        }
+
+        async function check() {
+            if (document.hidden) return;
+            if (pending) { applyUpdate(); return; }
+            try {
+                const res = await fetch('/live/stamp', { headers: { 'Accept': 'application/json' }, cache: 'no-store' });
+                if (!res.ok) return;
+                const { stamp } = await res.json();
+                if (baseline === null) { baseline = stamp; return; }
+                if (stamp !== baseline) { baseline = stamp; applyUpdate(); }
+            } catch (e) {}
+        }
+
+        check();
+        setInterval(check, POLL_MS);
+        document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
+    })();
 </script>
 
 </body>

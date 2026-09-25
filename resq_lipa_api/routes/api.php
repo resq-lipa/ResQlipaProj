@@ -28,6 +28,16 @@ Route::post('/profile/delete/send-otp', [UserController::class, 'apiSendDeleteAc
 Route::post('/profile/delete',          [UserController::class, 'apiDeleteAccount']);
 Route::post('/device-tokens', [DeviceTokenController::class, 'store']);
 
+// Live updates: the app polls this and only reloads data whose stamp changed.
+Route::get('/sync', function (\Illuminate\Http\Request $request, \App\Services\LiveSyncService $sync) {
+    $user = \App\Models\User::find((int) $request->query('user_id'));
+
+    return response()->json([
+        'reports' => $sync->reportsStamp($user),
+        'notifications' => $sync->notificationsStamp($user),
+    ]);
+});
+
 // Latest Android build, for the app's "Update available" prompt.
 Route::get('/app-version', function (\App\Services\AppReleaseService $releases) {
     $release = $releases->current();

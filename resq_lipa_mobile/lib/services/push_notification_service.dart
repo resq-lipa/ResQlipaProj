@@ -7,6 +7,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:http/http.dart' as http;
 
 import '../config.dart';
+import 'live_sync_service.dart';
 
 class PushNotificationService {
   static final FirebaseMessaging _messaging = FirebaseMessaging.instance;
@@ -44,6 +45,7 @@ class PushNotificationService {
     await _localNotifications.initialize(initSettings);
 
     FirebaseMessaging.onMessage.listen((message) {
+      LiveSyncService.instance.poke();
       final notification = message.notification;
       if (notification == null) return;
 

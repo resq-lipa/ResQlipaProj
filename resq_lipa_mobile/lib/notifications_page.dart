@@ -3,6 +3,7 @@ import '../services/notification_service.dart';
 import '../services/incident_report_service.dart';
 import 'report_detail_page.dart';
 import 'widgets/app_ui.dart';
+import 'services/live_sync_service.dart';
 
 class NotificationsPage extends StatefulWidget {
   const NotificationsPage({
@@ -44,24 +45,35 @@ class _NotificationsPageState extends State<NotificationsPage> {
   void initState() {
     super.initState();
     _load();
+    LiveSyncService.instance.notifications.addListener(_onLiveUpdate);
   }
 
-  Future<void> _load() async {
-    setState(() => _isLoading = true);
+  @override
+  void dispose() {
+    LiveSyncService.instance.notifications.removeListener(_onLiveUpdate);
+    super.dispose();
+  }
+
+  void _onLiveUpdate() => _load(silent: true);
+
+  // [silent] is for live updates: no spinner, and the list keeps its page.
+  Future<void> _load({bool silent = false}) async {
+    if (!silent) setState(() => _isLoading = true);
     try {
       final data = await NotificationService.fetchNotifications(
         widget.barangay,
         userId: widget.userId,
       );
+      if (!mounted) return;
       setState(() {
         _notifications = List<Map<String, dynamic>>.from(data['notifications']);
-        _page = 0;
+        _page = silent ? _page.clamp(0, _pageCount - 1) : 0;
       });
     } catch (e) {
       // Fail quiet: show an empty list rather than an error screen. The
       // error is still logged for debugging, just not shown to the user.
       debugPrint('Failed to load notifications: $e');
-      if (mounted) setState(() => _notifications = []);
+      if (mounted && !silent) setState(() => _notifications = []);
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }

@@ -11,6 +11,7 @@ import 'profile_page.dart';
 import 'notifications_page.dart';
 import '../services/incident_report_service.dart';
 import 'widgets/app_ui.dart';
+import 'services/live_sync_service.dart';
 import '../services/notification_service.dart';
 
 class HomePage extends StatefulWidget {
@@ -58,7 +59,6 @@ class _HomePageState extends State<HomePage> {
 
   List<Map<String, dynamic>> _myReports = [];
   int _unreadCount = 0;
-  Timer? _notificationTimer;
 
   // --- Live location state ---
   _LocationStatus _locationStatus = _LocationStatus.loading;
@@ -112,8 +112,9 @@ class _HomePageState extends State<HomePage> {
   }
 
   // --- Fetch reports from API ---
-  Future<void> _fetchReports() async {
-    setState(() => _isLoadingReports = true);
+  // [silent] is for live updates: no spinner, no error SnackBar.
+  Future<void> _fetchReports({bool silent = false}) async {
+    if (!silent) setState(() => _isLoadingReports = true);
     try {
       final reports = await IncidentReportService.fetchMyReports(
         userId: widget.currentUserId,
@@ -123,7 +124,7 @@ class _HomePageState extends State<HomePage> {
         setState(() => _myReports = reports.take(3).toList());
       }
     } catch (e) {
-      if (mounted) {
+      if (mounted && !silent) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Failed to load reports: $e')),
         );
@@ -146,12 +147,7 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
-  void _startNotificationPolling() {
-    _pollNotifications();
-    _notificationTimer = Timer.periodic(const Duration(seconds: 5), (_) {
-      _pollNotifications();
-    });
-  }
+  void _onReportsChanged() => _fetchReports(silent: true);
 
   Future<void> _openNotificationsPage() async {
     await Navigator.push(
@@ -249,7 +245,10 @@ class _HomePageState extends State<HomePage> {
     super.initState();
     _profilePhotoUrl = widget.currentProfilePhotoUrl;
     _fetchReports();
-    _startNotificationPolling();
+    _pollNotifications();
+    LiveSyncService.instance.reports.addListener(_onReportsChanged);
+    LiveSyncService.instance.notifications.addListener(_pollNotifications);
+    LiveSyncService.instance.start(widget.currentUserId);
     _initLocation().then((_) {
       if (mounted) _maybeShowLocationPrompt();
     });
@@ -257,7 +256,9 @@ class _HomePageState extends State<HomePage> {
 
   @override
   void dispose() {
-    _notificationTimer?.cancel();
+    LiveSyncService.instance.reports.removeListener(_onReportsChanged);
+    LiveSyncService.instance.notifications.removeListener(_pollNotifications);
+    LiveSyncService.instance.stop();
     super.dispose();
   }
 

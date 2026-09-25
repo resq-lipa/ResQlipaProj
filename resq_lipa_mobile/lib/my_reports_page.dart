@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'report_detail_page.dart';
 import '../services/incident_report_service.dart';
 import 'widgets/app_ui.dart';
+import 'services/live_sync_service.dart';
 
 class MyReportsPage extends StatefulWidget {
   // Required so the API can filter down to just this user's own reports.
@@ -22,13 +23,25 @@ class _MyReportsPageState extends State<MyReportsPage> {
   void initState() {
     super.initState();
     _fetchReports();
+    LiveSyncService.instance.reports.addListener(_onLiveUpdate);
   }
 
-  Future<void> _fetchReports() async {
-    setState(() {
-      _isLoading = true;
-      _errorMessage = null;
-    });
+  @override
+  void dispose() {
+    LiveSyncService.instance.reports.removeListener(_onLiveUpdate);
+    super.dispose();
+  }
+
+  void _onLiveUpdate() => _fetchReports(silent: true);
+
+  // [silent] is for live updates: no spinner, and errors keep the old list.
+  Future<void> _fetchReports({bool silent = false}) async {
+    if (!silent) {
+      setState(() {
+        _isLoading = true;
+        _errorMessage = null;
+      });
+    }
     try {
       final reports = await IncidentReportService.fetchMyReports(
         userId: widget.userId,
@@ -42,7 +55,7 @@ class _MyReportsPageState extends State<MyReportsPage> {
       if (!mounted) return;
       setState(() => _reports = reports);
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted || silent) return;
       setState(() => _errorMessage = e.toString().replaceFirst('Exception: ', ''));
     } finally {
       if (mounted) setState(() => _isLoading = false);

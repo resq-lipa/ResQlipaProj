@@ -4,6 +4,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../services/incident_report_service.dart';
 import 'widgets/app_ui.dart';
+import 'services/live_sync_service.dart';
 
 const double _lipaNorthLat = 14.0200;
 const double _lipaSouthLat = 13.8750;
@@ -42,6 +43,26 @@ class _ReportDetailPageState extends State<ReportDetailPage> {
   void initState() {
     super.initState();
     _report = Map<String, dynamic>.from(widget.report);
+    LiveSyncService.instance.reports.addListener(_reloadReport);
+  }
+
+  @override
+  void dispose() {
+    LiveSyncService.instance.reports.removeListener(_reloadReport);
+    super.dispose();
+  }
+
+  // Live update: pick up status or category changes made by someone else.
+  Future<void> _reloadReport() async {
+    final id = _report['id']?.toString();
+    if (id == null || id.isEmpty || _isUpdatingStatus) return;
+    try {
+      final fresh = await IncidentReportService.getReportDetail(id);
+      if (!mounted || fresh.isEmpty || _isUpdatingStatus) return;
+      setState(() => _report = {..._report, ...fresh});
+    } catch (_) {
+      // Keep showing what we have; the next change will try again.
+    }
   }
 
   // ── Backend field names can vary — read the first matching key ────────────

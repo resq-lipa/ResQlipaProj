@@ -53,6 +53,11 @@ Route::post('/forgot-password/reset', [UserController::class, 'resetPassword']);
 
 Route::middleware('auth.session')->group(function () {
 
+    // Live updates: every portal page polls this (see layouts/app.blade.php).
+    Route::get('/live/stamp', fn (\App\Services\LiveSyncService $sync) => response()->json([
+        'stamp' => $sync->portalStamp(),
+    ]));
+
     Route::get('/dashboard', function (Request $request) {
         $categoryOptions = IncidentReport::whereNotNull('category')
             ->distinct()

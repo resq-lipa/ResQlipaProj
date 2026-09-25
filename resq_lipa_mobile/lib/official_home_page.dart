@@ -8,6 +8,7 @@ import 'live_map_page.dart';
 import '../services/incident_report_service.dart';
 import '../services/notification_service.dart';
 import 'widgets/app_ui.dart';
+import 'services/live_sync_service.dart';
 
 class OfficialHomePage extends StatefulWidget {
   const OfficialHomePage({
@@ -51,7 +52,6 @@ class _OfficialHomePageState extends State<OfficialHomePage> {
 
   // --- Notifications state ---
   int _unreadCount = 0;
-  Timer? _pollTimer;
 
   List<Map<String, dynamic>> get _filteredIncidents {
     return _allIncidents.where((incident) {
@@ -108,18 +108,21 @@ class _OfficialHomePageState extends State<OfficialHomePage> {
   }
 
   // --- Fetch from API ---
-  Future<void> _fetchIncidents() async {
-    setState(() => _isLoadingIncidents = true);
+  // [silent] is for live updates: no spinner, no error SnackBar, and the
+  // list stays on the current page.
+  Future<void> _fetchIncidents({bool silent = false}) async {
+    if (!silent) setState(() => _isLoadingIncidents = true);
     try {
       final reports = await IncidentReportService.fetchBarangayIncidents(
         officialBarangay: widget.currentUserBarangay,
       );
+      if (!mounted) return;
       setState(() {
         _allIncidents = reports.map(_mapReportToCard).toList();
-        _incidentPage = 0;
+        _incidentPage = silent ? _incidentPage.clamp(0, _incidentPageCount - 1) : 0;
       });
     } catch (e) {
-      if (mounted) {
+      if (mounted && !silent) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Failed to load incidents: $e')),
         );
@@ -226,12 +229,7 @@ class _OfficialHomePageState extends State<OfficialHomePage> {
   }
 
   // ─── Notifications ──────────────────────────────────────────────────────
-  void _startNotificationPolling() {
-    _pollNotifications(); // fire immediately so the badge isn't stale on open
-    _pollTimer = Timer.periodic(const Duration(seconds: 5), (_) {
-      _pollNotifications();
-    });
-  }
+  void _onReportsChanged() => _fetchIncidents(silent: true);
 
   Future<void> _pollNotifications() async {
     try {
@@ -271,12 +269,17 @@ class _OfficialHomePageState extends State<OfficialHomePage> {
     super.initState();
     _profilePhotoUrl = widget.currentProfilePhotoUrl;
     _fetchIncidents();
-    _startNotificationPolling();
+    _pollNotifications();
+    LiveSyncService.instance.reports.addListener(_onReportsChanged);
+    LiveSyncService.instance.notifications.addListener(_pollNotifications);
+    LiveSyncService.instance.start(widget.currentUserId);
   }
 
   @override
   void dispose() {
-    _pollTimer?.cancel();
+    LiveSyncService.instance.reports.removeListener(_onReportsChanged);
+    LiveSyncService.instance.notifications.removeListener(_pollNotifications);
+    LiveSyncService.instance.stop();
     super.dispose();
   }
 

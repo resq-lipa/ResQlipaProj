@@ -134,8 +134,7 @@ php artisan ai:classify-pending # processes waiting reports right now
 To see whether reports are stuck waiting for Gemini (cron not running, or
 Gemini failing):
 ```bash
-php artisan tinker --execute='echo App\Models\IncidentReport::where("gemini_status", "pending")->count()."
-";'
+php artisan tinker --execute='echo App\Models\IncidentReport::where("gemini_status", "pending")->count().PHP_EOL;'
 ```
 A few right after new reports is normal; the number should drop to 0 within
 5 minutes.

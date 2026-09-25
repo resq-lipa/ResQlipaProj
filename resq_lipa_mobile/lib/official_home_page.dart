@@ -8,6 +8,7 @@ import 'live_map_page.dart';
 import '../services/incident_report_service.dart';
 import '../services/notification_service.dart';
 import 'widgets/app_ui.dart';
+import 'services/alert_reliability_service.dart';
 import 'services/live_sync_service.dart';
 
 class OfficialHomePage extends StatefulWidget {
@@ -280,6 +281,9 @@ class _OfficialHomePageState extends State<OfficialHomePage> {
     LiveSyncService.instance.reports.addListener(_onReportsChanged);
     LiveSyncService.instance.notifications.addListener(_pollNotifications);
     LiveSyncService.instance.start(widget.currentUserId);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) AlertReliabilityService.promptOnce(context);
+    });
   }
 
   @override

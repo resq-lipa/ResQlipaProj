@@ -50,6 +50,7 @@ dependencies:
   firebase_messaging: ^16.1.0
   flutter_local_notifications: ^19.5.0
   package_info_plus: ^10.2.1
+  permission_handler: ^13.0.2
   
   
 

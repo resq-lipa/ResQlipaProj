@@ -3,19 +3,34 @@
 namespace App\Services;
 
 use App\Models\DeviceToken;
+use App\Models\User;
+use Illuminate\Http\Client\Pool;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
 class FirebasePushService
 {
+    /** New report: goes to the active officials of the barangay it was routed to. */
     public function sendNewReportNotification(string $barangay, string $title, string $body, array $data = []): void
     {
-        $tokens = DeviceToken::whereRaw('LOWER(TRIM(barangay)) = ?', [mb_strtolower(trim($barangay))])
-            ->pluck('token')
-            ->filter()
-            ->unique()
-            ->values();
+        $officialIds = User::where('role', 'official')
+            ->where('account_status', 'active')
+            ->whereRaw('LOWER(TRIM(barangay)) = ?', [mb_strtolower(trim($barangay))])
+            ->pluck('id');
 
+        $this->send(DeviceToken::whereIn('user_id', $officialIds)->pluck('token'), $title, $body, $data);
+    }
+
+    /** Status update and other personal messages: every phone the user is logged in on. */
+    public function sendUserNotification(int $userId, string $title, string $body, array $data = []): void
+    {
+        $this->send(DeviceToken::where('user_id', $userId)->pluck('token'), $title, $body, $data);
+    }
+
+    private function send($tokens, string $title, string $body, array $data): void
+    {
+        $tokens = collect($tokens)->filter()->unique()->values();
         if ($tokens->isEmpty()) {
             return;
         }
@@ -28,79 +43,56 @@ class FirebasePushService
             return;
         }
 
-        foreach ($tokens as $token) {
-            $response = Http::withToken($accessToken)
-                ->post("https://fcm.googleapis.com/v1/projects/{$projectId}/messages:send", [
-                    'message' => [
-                        'token' => $token,
-                        'notification' => [
-                            'title' => $title,
-                            'body' => $body,
-                        ],
-                        'data' => array_map(fn ($value) => (string) $value, $data),
-                        'android' => [
-                            'priority' => 'HIGH',
-                            'notification' => [
-                                'channel_id' => 'barangay_reports',
-                            ],
-                        ],
+        $url = "https://fcm.googleapis.com/v1/projects/{$projectId}/messages:send";
+        $message = fn (string $token) => [
+            'message' => array_filter([
+                'token' => $token,
+                'notification' => ['title' => $title, 'body' => $body],
+                // FCM wants an object here; an empty PHP array would be sent as [].
+                'data' => $data ? array_map(fn ($value) => (string) $value, $data) : null,
+                'android' => [
+                    // High priority wakes the phone right away instead of
+                    // waiting for its next scheduled network window.
+                    'priority' => 'HIGH',
+                    'notification' => [
+                        'channel_id' => 'barangay_reports',
+                        'notification_priority' => 'PRIORITY_MAX',
+                        'default_sound' => true,
+                        'visibility' => 'PUBLIC',
                     ],
-                ]);
+                ],
+            ]),
+        ];
 
-            if ($response->failed()) {
-                Log::warning('FCM send failed.', [
-                    'status' => $response->status(),
-                    'body' => $response->body(),
-                ]);
+        // All phones at once rather than one after another.
+        $responses = Http::pool(fn (Pool $pool) => $tokens->map(
+            fn (string $token) => $pool->as($token)->withToken($accessToken)->timeout(10)->post($url, $message($token))
+        )->all());
+
+        foreach ($responses as $token => $response) {
+            if ($response instanceof \Throwable) {
+                Log::warning('FCM send failed.', ['error' => $response->getMessage()]);
+                continue;
             }
-        }
-    }
 
-    public function sendUserNotification(int $userId, string $title, string $body, array $data = []): void
-    {
-        $tokens = DeviceToken::where('user_id', $userId)
-            ->pluck('token')
-            ->filter()
-            ->unique()
-            ->values();
-
-        if ($tokens->isEmpty()) {
-            return;
-        }
-
-        $accessToken = $this->accessToken();
-        $projectId = $this->projectId();
-
-        if (! $accessToken || ! $projectId) {
-            Log::warning('FCM is not configured. Skipping user push notification.');
-            return;
-        }
-
-        foreach ($tokens as $token) {
-            $response = Http::withToken($accessToken)
-                ->post("https://fcm.googleapis.com/v1/projects/{$projectId}/messages:send", [
-                    'message' => [
-                        'token' => $token,
-                        'notification' => [
-                            'title' => $title,
-                            'body' => $body,
-                        ],
-                        'data' => array_map(fn ($value) => (string) $value, $data),
-                        'android' => [
-                            'priority' => 'HIGH',
-                            'notification' => [
-                                'channel_id' => 'barangay_reports',
-                            ],
-                        ],
-                    ],
-                ]);
-
-            if ($response->failed()) {
-                Log::warning('FCM user send failed.', [
-                    'status' => $response->status(),
-                    'body' => $response->body(),
-                ]);
+            if ($response->successful()) {
+                continue;
             }
+
+            // The app was uninstalled or the token expired: stop sending to it.
+            $error = (string) $response->body();
+            if (in_array($response->json('error.status'), ['NOT_FOUND', 'UNREGISTERED'], true)
+                || str_contains($error, 'UNREGISTERED')
+                || str_contains($error, 'not a valid FCM registration token')) {
+                DeviceToken::where('token', $token)->delete();
+                continue;
+            }
+
+            if ($response->status() === 401) {
+                Cache::forget('fcm:access_token');
+            }
+
+            Log::warning('FCM send failed.', ['status' => $response->status(), 'body' => $response->body()]);
         }
     }
 
@@ -120,7 +112,23 @@ class FirebasePushService
         return $this->credentials()['project_id'] ?? config('services.firebase.project_id');
     }
 
+    // Google's access tokens last an hour; reuse one for 50 minutes instead
+    // of fetching a new one before every push.
     private function accessToken(): ?string
+    {
+        if ($cached = Cache::get('fcm:access_token')) {
+            return $cached;
+        }
+
+        $token = $this->fetchAccessToken();
+        if ($token) {
+            Cache::put('fcm:access_token', $token, now()->addMinutes(50));
+        }
+
+        return $token;
+    }
+
+    private function fetchAccessToken(): ?string
     {
         $credentials = $this->credentials();
         if (! $credentials || empty($credentials['client_email']) || empty($credentials['private_key'])) {
@@ -142,7 +150,7 @@ class FirebasePushService
 
         $jwt = "{$signatureInput}.{$this->base64UrlEncode($signature)}";
 
-        $response = Http::asForm()->post('https://oauth2.googleapis.com/token', [
+        $response = Http::asForm()->timeout(10)->post('https://oauth2.googleapis.com/token', [
             'grant_type' => 'urn:ietf:params:oauth:grant-type:jwt-bearer',
             'assertion' => $jwt,
         ]);

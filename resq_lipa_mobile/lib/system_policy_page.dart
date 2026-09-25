@@ -112,6 +112,7 @@ const List<_PolicySectionData> _sections = [
       'This data is used only to verify accounts, process and respond to incidents, send you updates, and produce incident statistics for the city.',
       'Your contact details are visible only to the barangay officials handling your report and to authorized city administrators.',
       'Your personal data is never sold or shared for advertising.',
+      'Some report descriptions are also processed by a third-party AI service to help classify them (see Automated Classification).',
       'You can delete your account at any time from Profile > Delete account. Your ID photos, selfie and profile photo are deleted with it. Reports you already sent stay on record for the city, but without your name or contact number.',
       'Under RA 10173 you can also ask to see your data or have it corrected. Contact your barangay hall or the system administrator to make a request.',
     ],
@@ -122,6 +123,8 @@ const List<_PolicySectionData> _sections = [
     summary: 'The system helps sort reports. People decide.',
     points: [
       'Report descriptions are analyzed automatically to suggest a category and to detect possible false reports.',
+      'When the system is unsure about a report, the text of its description is sent to a third-party AI service for a second opinion. Your name, contact details, photos and location are not sent, so avoid typing personal details in the description that are not needed.',
+      'These second opinions are reviewed by people before they are used to improve ResQ-Lipa's own classifier.',
       'These suggestions can be wrong. They help officials prioritize but never replace human judgment.',
       'Every final decision to review, resolve or dismiss a report is made by an authorized official.',
     ],

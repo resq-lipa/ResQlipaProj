@@ -222,7 +222,7 @@ both use `public/downloads/resq-lipa.apk` (git-ignored, uploaded by hand).
    `1.2.0+3`). The number after `+` is the build number and must always go up.
 2. Build: `flutter build apk --release --dart-define=API_BASE_URL=https://resqlipa.online`
 3. Upload it to the server:
-   1. On your laptop, go to `resq_lipa_mobileuildpp\outputslutter-apk\`
+   1. On your laptop, go to `resq_lipa_mobile/build/app/outputs/flutter-apk/`
       and rename `app-release.apk` to `resq-lipa.apk`.
    2. cPanel > **File Manager** > open `resqlipa_repo/resq_lipa_api/public/downloads/`
       (create the `downloads` folder the first time).

@@ -182,6 +182,66 @@ Artisan::command('app:release {version_code : Build number after the + in pubspe
     return Command::SUCCESS;
 })->purpose('Announce the APK in public/downloads to the update prompt in the app and the landing page');
 
+Artisan::command('data:reset-test {--dry-run : Only show what would be deleted}', function () {
+    // Starts the system over for end-to-end testing or a demo: removes every
+    // resident and official, all incident reports and everything hanging off
+    // them, and their uploaded files. Admin accounts, barangays and settings
+    // stay. deploy.sh's backups in ~/backups are the way back.
+    $admins = \App\Models\User::where('role', 'admin')->get(['id', 'full_name', 'email', 'profile_photo_path']);
+    $tables = ['incident_status_logs', 'notifications', 'ai_training_samples', 'device_tokens', 'incident_reports'];
+    $folders = ['incident_photos', 'registrations', 'profile_photos'];
+    $disk = \Illuminate\Support\Facades\Storage::disk('public');
+
+    $this->line('Keeps these admin accounts:');
+    foreach ($admins as $admin) {
+        $this->line("  - {$admin->full_name} <{$admin->email}>");
+    }
+    $this->newLine();
+    $this->line('Deletes:');
+    $this->line('  - ' . \App\Models\User::where('role', '!=', 'admin')->count() . ' residents and officials');
+    foreach ($tables as $table) {
+        $this->line("  - {$table}: " . \Illuminate\Support\Facades\DB::table($table)->count() . ' rows');
+    }
+    foreach ($folders as $folder) {
+        $this->line("  - uploaded files in storage/app/public/{$folder}: " . count($disk->allFiles($folder)) . ($folder === 'profile_photos' ? ' (admin photos kept)' : ''));
+    }
+
+    if ($admins->isEmpty()) {
+        $this->error('There is no admin account, so nobody could log in afterwards. Stopping.');
+        return Command::FAILURE;
+    }
+    if ($this->option('dry-run')) {
+        return Command::SUCCESS;
+    }
+
+    $this->newLine();
+    $this->warn('This cannot be undone except by restoring a database backup from ~/backups.');
+    if ($this->ask('Type RESET to delete all of the above') !== 'RESET') {
+        $this->info('Nothing was deleted.');
+        return Command::SUCCESS;
+    }
+
+    \Illuminate\Support\Facades\DB::transaction(function () use ($tables) {
+        \Illuminate\Support\Facades\DB::statement('TRUNCATE TABLE ' . implode(', ', $tables) . ' RESTART IDENTITY');
+        \Illuminate\Support\Facades\DB::table('password_reset_tokens')->delete();
+        \App\Models\User::where('role', '!=', 'admin')->delete();
+    });
+
+    $keepPhotos = $admins->pluck('profile_photo_path')->filter()->all();
+    foreach ($folders as $folder) {
+        foreach ($disk->allFiles($folder) as $file) {
+            if (! in_array($file, $keepPhotos, true)) {
+                $disk->delete($file);
+            }
+        }
+    }
+
+    \Illuminate\Support\Facades\Cache::flush();
+    $this->info('Done. Only the admin accounts are left; report numbers start again at 0001.');
+
+    return Command::SUCCESS;
+})->purpose('Delete all residents, officials, reports and their files, keeping admin accounts (for testing)');
+
 \Illuminate\Support\Facades\Schedule::command('ai:classify-pending')
     ->everyMinute()
     ->withoutOverlapping(10);

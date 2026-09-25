@@ -119,10 +119,13 @@ php artisan route:cache
 ### 9b. Cron job for the Gemini fallback (cPanel)
 Reports the local model isn't sure about are sent to Gemini in the
 background, so residents don't wait on it. That needs Laravel's scheduler to
-run every minute. cPanel > **Cron Jobs** > add, with "Once Per Minute":
+run regularly. Namecheap allows cron jobs **every 5 minutes at most**, so in
+cPanel > **Cron Jobs** > add, with "Once Per Five Minutes" (`*/5 * * * *`):
 ```
-cd ~/resq_lipa_api && php artisan schedule:run >> /dev/null 2>&1
+cd ~/resq_lipa_api && /usr/local/bin/php artisan schedule:run >> /dev/null 2>&1
 ```
+(Use the full PHP path from `which php`; cron doesn't always find the same
+`php` as the terminal.)
 (`~/resq_lipa_api` is the folder from step 2). Check it with:
 ```bash
 php artisan ai:gemini-test      # sends one test report, shows answer + time
@@ -183,9 +186,21 @@ Then on the server (cPanel > Terminal):
 into `storage/app/ml`, migrates, and re-caches config/routes/views. The site
 shows a maintenance page while it runs.
 
-Server requirements for `deploy.sh`: a read-only GitHub deploy key at
-`~/.ssh/resqlipa_deploy` (repo Settings > Deploy keys), Composer at
-`~/composer.phar`, and a portable Node in `~/node` (from nodejs.org).
+Server requirements for `deploy.sh` (already set up on resqlipa.online):
+- **Deploy key**: `ssh-keygen -t ed25519 -f ~/.ssh/resqlipa_deploy -N ""`, a
+  `~/.ssh/config` entry `Host github.com / IdentityFile ~/.ssh/resqlipa_deploy`,
+  and the `.pub` key added read-only in the repo's Settings > Deploy keys.
+  New GitHub organizations disable deploy keys: enable them in the org's
+  Settings > Repository (or Member privileges) first. Test with
+  `ssh -T git@github.com`.
+- **Composer** at `~/composer.phar` (run as `php ~/composer.phar`).
+- **Node** in `~/node`, since the server has none. Namecheap blocks `xz`, so
+  use the `.tar.gz` build:
+  ```bash
+  cd ~ && NODE=$(curl -fsSL https://nodejs.org/dist/latest-v22.x/ | grep -o 'node-v22[0-9.]*-linux-x64.tar.gz' | head -1) && curl -fsSLO "https://nodejs.org/dist/latest-v22.x/$NODE" && mkdir -p ~/node && tar -xzf "$NODE" -C ~/node --strip-components=1 && rm "$NODE"
+  ```
+  `deploy.sh` adds `~/node/bin` to `PATH` itself; in the terminal, run
+  `export PATH="$HOME/node/bin:$PATH"` before using `npm`.
 
 Still manual (not in git): `.env`, `storage/app/firebase-service-account.json`,
 and the Python venv. After editing `.env`, run `php artisan config:cache`.
@@ -212,7 +227,17 @@ Apps check for updates each time they start. Server-only changes (web,
 API, AI) don't need a new APK.
 
 ## Rollback / troubleshooting notes
-- App errors: `storage/logs/laravel.log` on the server.
+- App errors: `storage/logs/laravel.log` on the server. `LOG_LEVEL=error`
+  hides warnings (e.g. "FCM is not configured"); set it to `warning` and run
+  `php artisan config:cache` while debugging.
+- No push notifications: check `FIREBASE_CREDENTIALS` in `.env` is spelled
+  right and the file exists (`php artisan tinker --execute='dump(config("services.firebase"))'`).
+- Reports not reaching officials / "not assigned to your barangay": the
+  barangays table is empty. Run `php artisan db:seed --class=BarangaySeeder --force`
+  and `php artisan cache:clear`.
+- Update prompt stuck on "Update required" after installing: the uploaded
+  APK is older than `--min`. Upload the right build, or run
+  `php artisan app:release <build> --min=0`.
 - Server-level errors (500s before Laravel even loads): cPanel > **Errors**
   log, or `~/logs/resqlipa.online/error_log` depending on server layout.
 - If something's broken and you want to abandon the trial: cancel/disable

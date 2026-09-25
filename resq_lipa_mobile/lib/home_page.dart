@@ -10,6 +10,7 @@ import 'report_detail_page.dart';
 import 'profile_page.dart';
 import 'notifications_page.dart';
 import '../services/incident_report_service.dart';
+import 'widgets/app_ui.dart';
 import '../services/notification_service.dart';
 
 class HomePage extends StatefulWidget {
@@ -884,7 +885,12 @@ class _HomePageState extends State<HomePage> {
                 final location  = _reportField(report, ['barangay', 'manual_location', 'location_name'], 'Location unavailable');
                 final timeText  = _timeAgo(_reportField(report, ['created_at', 'submitted_at'], ''));
 
-                return GestureDetector(
+                return ReportRow(
+                  type: type,
+                  status: _reportField(report, ['status'], 'pending'),
+                  code: code,
+                  location: location,
+                  footer: timeText,
                   onTap: () {
                     Navigator.push(
                       context,
@@ -893,47 +899,6 @@ class _HomePageState extends State<HomePage> {
                       ),
                     );
                   },
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 10),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(type,
-                                  style: const TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 14,
-                                      color: Color(0xFF1A2B4A))),
-                              const SizedBox(height: 4),
-                              Row(
-                                children: [
-                                  Text(code,
-                                      style: const TextStyle(
-                                          fontSize: 12, color: Colors.grey)),
-                                  const SizedBox(width: 6),
-                                  const Icon(Icons.location_on_outlined,
-                                      size: 12, color: Colors.grey),
-                                  const SizedBox(width: 2),
-                                  Expanded(
-                                    child: Text(location,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(
-                                            fontSize: 12, color: Colors.grey)),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 2),
-                              Text(timeText,
-                                  style: const TextStyle(fontSize: 11, color: Colors.grey)),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
                 );
               },
             ),

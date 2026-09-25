@@ -187,43 +187,9 @@ class _OfficialHomePageState extends State<OfficialHomePage> {
     );
   }
 
-  String _statusLabel(String status) {
-    switch (status.toLowerCase()) {
-      case 'reviewing':
-        return 'Reviewing';
-      case 'resolved':
-        return 'Resolved';
-      case 'dismissed':
-        return 'Dismissed';
-      default:
-        return 'Pending';
-    }
-  }
+  String _statusLabel(String status) => statusLabel(status);
 
-  Color _statusColor(String status) {
-    switch (status.toLowerCase()) {
-      case 'reviewing':
-        return const Color(0xFF1976D2);
-      case 'resolved':
-        return const Color(0xFF388E3C);
-      case 'dismissed':
-        return const Color(0xFF757575);
-      default:
-        return const Color(0xFFF9A825);
-    }
-  }
-
-  // Same icon/color language as the resident's Emergency Categories grid.
-  ({IconData icon, Color color}) _categoryStyle(String type) {
-    final t = type.toLowerCase();
-    if (t.contains('fire')) return (icon: Icons.local_fire_department, color: const Color(0xFFE53935));
-    if (t.contains('accident')) return (icon: Icons.car_crash, color: const Color(0xFFF9A825));
-    if (t.contains('medical')) return (icon: Icons.favorite, color: const Color(0xFFE91E8C));
-    if (t.contains('crime') || t.contains('theft')) return (icon: Icons.remove_moderator, color: const Color(0xFF7B1FA2));
-    if (t.contains('traffic')) return (icon: Icons.traffic, color: const Color(0xFFE64A19));
-    if (t.contains('disaster') || t.contains('flood')) return (icon: Icons.thunderstorm, color: const Color(0xFF1976D2));
-    return (icon: Icons.report_outlined, color: kMuted);
-  }
+  Color _statusColor(String status) => statusColor(status);
 
   // ─── Live Map ───────────────────────────────────────────────────────────
   // Shows every incident currently loaded for this official's barangay
@@ -679,73 +645,15 @@ class _OfficialHomePageState extends State<OfficialHomePage> {
     );
   }
 
-  // List row in the same style as the resident's "My Recent Reports".
+  // Same row as the resident's "My Recent Reports" (ReportRow in app_ui.dart).
   Widget _buildIncidentRow(Map<String, dynamic> incident) {
-    final status = incident['status']?.toString() ?? 'pending';
-    final statusColor = _statusColor(status);
-    final style = _categoryStyle(incident['type'].toString());
-
-    return InkWell(
+    return ReportRow(
+      type: incident['type'].toString(),
+      status: incident['status']?.toString() ?? 'pending',
+      code: incident['code'].toString(),
+      location: incident['barangay'].toString(),
+      footer: '${incident['reporter']}  •  ${incident['time']}',
       onTap: () => _openReportDetails(incident),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 12),
-        child: Row(
-          children: [
-            Container(
-              width: 42,
-              height: 42,
-              decoration: BoxDecoration(color: style.color.withOpacity(0.15), shape: BoxShape.circle),
-              child: Icon(style.icon, color: style.color, size: 20),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(incident['type'],
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: kInk)),
-                      ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: statusColor.withOpacity(0.12),
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: Text(_statusLabel(status),
-                            style: TextStyle(color: statusColor, fontSize: 11, fontWeight: FontWeight.w800)),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 4),
-                  Row(
-                    children: [
-                      Text(incident['code'], style: const TextStyle(fontSize: 12, color: Colors.grey)),
-                      const SizedBox(width: 6),
-                      const Icon(Icons.location_on_outlined, size: 12, color: Colors.grey),
-                      const SizedBox(width: 2),
-                      Expanded(
-                        child: Text(incident['barangay'],
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 12, color: Colors.grey)),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 2),
-                  Text('${incident['reporter']}  •  ${incident['time']}',
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 11, color: Colors.grey)),
-                ],
-              ),
-            ),
-            const SizedBox(width: 4),
-            const Icon(Icons.chevron_right, color: Color(0xFFCBD5E1)),
-          ],
-        ),
-      ),
     );
   }
 

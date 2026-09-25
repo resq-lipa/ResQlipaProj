@@ -65,6 +65,135 @@ BoxDecoration heroCardDecoration() => BoxDecoration(
       ],
     );
 
+// Category icon/color, the same language as the resident's Emergency
+// Categories grid. Used by report rows and map pins for both roles.
+({IconData icon, Color color}) categoryStyle(String type) {
+  final t = type.toLowerCase();
+  if (t.contains('fire')) return (icon: Icons.local_fire_department, color: const Color(0xFFE53935));
+  if (t.contains('accident')) return (icon: Icons.car_crash, color: const Color(0xFFF9A825));
+  if (t.contains('medical')) return (icon: Icons.favorite, color: const Color(0xFFE91E8C));
+  if (t.contains('crime') || t.contains('theft')) return (icon: Icons.remove_moderator, color: const Color(0xFF7B1FA2));
+  if (t.contains('traffic')) return (icon: Icons.traffic, color: const Color(0xFFE64A19));
+  if (t.contains('disaster') || t.contains('flood')) return (icon: Icons.thunderstorm, color: const Color(0xFF1976D2));
+  return (icon: Icons.report_outlined, color: kMuted);
+}
+
+String statusLabel(String status) {
+  switch (status.toLowerCase()) {
+    case 'reviewing':
+      return 'Reviewing';
+    case 'resolved':
+      return 'Resolved';
+    case 'dismissed':
+      return 'Dismissed';
+    default:
+      return 'Pending';
+  }
+}
+
+Color statusColor(String status) {
+  switch (status.toLowerCase()) {
+    case 'reviewing':
+      return const Color(0xFF1976D2);
+    case 'resolved':
+      return const Color(0xFF388E3C);
+    case 'dismissed':
+      return const Color(0xFF757575);
+    default:
+      return const Color(0xFFF9A825);
+  }
+}
+
+// One report in a list: category icon, type + status chip, code + location,
+// and a small footer line. Shared by the resident and official home pages.
+class ReportRow extends StatelessWidget {
+  const ReportRow({
+    super.key,
+    required this.type,
+    required this.status,
+    required this.code,
+    required this.location,
+    required this.footer,
+    this.onTap,
+  });
+
+  final String type;
+  final String status;
+  final String code;
+  final String location;
+  final String footer;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = categoryStyle(type);
+    final chipColor = statusColor(status);
+
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        child: Row(
+          children: [
+            Container(
+              width: 42,
+              height: 42,
+              decoration: BoxDecoration(color: style.color.withOpacity(0.15), shape: BoxShape.circle),
+              child: Icon(style.icon, color: style.color, size: 20),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(type,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: kInk)),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: chipColor.withOpacity(0.12),
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(statusLabel(status),
+                            style: TextStyle(color: chipColor, fontSize: 11, fontWeight: FontWeight.w800)),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Row(
+                    children: [
+                      Text(code, style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                      const SizedBox(width: 6),
+                      const Icon(Icons.location_on_outlined, size: 12, color: Colors.grey),
+                      const SizedBox(width: 2),
+                      Expanded(
+                        child: Text(location,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 2),
+                  Text(footer,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 11, color: Colors.grey)),
+                ],
+              ),
+            ),
+            const SizedBox(width: 4),
+            const Icon(Icons.chevron_right, color: Color(0xFFCBD5E1)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 // Flat ResQ-Lipa mark: a map pin with a rescue cross inside, on a red tile.
 // Mirrors assets/images/resq_lipa_app_icon.png so the in-app logo and the
 // launcher icon look the same.

@@ -150,6 +150,13 @@ moving on — the mobile app will only talk to `https://`.
 cd resq_lipa_mobile
 flutter build apk --release --dart-define=API_BASE_URL=https://resqlipa.online
 ```
+Release APKs are signed with the shared ResQ-Lipa key:
+`resq_lipa_mobile/android/key.properties` and
+`resq_lipa_mobile/android/app/resq-lipa-release.jks`. Both are git-ignored and
+are shared privately between the team. Without them, the build falls back to
+the debug key (Gradle prints a warning), and that APK won't install over
+the existing app. If the keystore is lost, installed apps can't be updated.
+
 Install the APK on a physical device **over mobile data, not your home
 Wi-Fi/LAN** — this confirms it's actually reaching the public domain and not
 a cached LAN address from a previous dev build. Test login, submitting a

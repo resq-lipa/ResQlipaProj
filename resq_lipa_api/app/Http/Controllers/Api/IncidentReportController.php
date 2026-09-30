@@ -323,98 +323,16 @@ class IncidentReportController extends Controller
             return response()->json(['message' => 'Report not found.'], 404);
         }
 
-        $user = $request->user();
-        if (! in_array($user->role, ['admin', 'official'], true)) {
-            return response()->json(['message' => 'You are not allowed to update report status.'], 403);
-        }
-
-        if ($user->role === 'official') {
-            $reportBarangay = mb_strtolower(trim((string) ($report->assigned_barangay ?: $report->barangay)));
-            if ($reportBarangay === '' || $reportBarangay !== mb_strtolower(trim((string) $user->barangay))) {
-                return response()->json(['message' => 'This report is not assigned to your barangay.'], 403);
-            }
-        }
-
-        $oldStatus = $report->status ?: 'pending';
-        $newStatus = $validated['status'];
-
-        $allowedTransitions = [
-            'pending' => ['reviewing', 'resolved', 'dismissed'],
-            'reviewing' => ['resolved', 'dismissed'],
-            'resolved' => [],
-            'dismissed' => [],
-        ];
-
-        if (! in_array($newStatus, $allowedTransitions[$oldStatus] ?? [], true)) {
-            return response()->json([
-                'message' => "Status cannot be changed from {$oldStatus} to {$newStatus}.",
-            ], 422);
-        }
-
-        $remarks = trim((string) ($validated['remarks'] ?? ''));
-
-        $report->fill([
-            'status' => $newStatus,
-            'status_updated_at' => now(),
-            'status_updated_by' => $user->id,
-        ]);
-
-        if ($newStatus === 'resolved') {
-            $report->resolution_note = $remarks !== '' ? $remarks : null;
-            $report->dismissal_reason = null;
-        }
-
-        if ($newStatus === 'dismissed') {
-            $report->dismissal_reason = $remarks !== '' ? $remarks : 'Dismissed by authorized personnel.';
-            $report->resolution_note = null;
-        }
-
-        $report->save();
-
-        IncidentStatusLog::create([
-            'incident_report_id' => $report->id,
-            'old_status' => $oldStatus,
-            'new_status' => $newStatus,
-            'updated_by' => $user->id,
-            'remarks' => $remarks !== '' ? $remarks : null,
-        ]);
-
-        ActivityLog::record(
-            'report.status_changed',
-            "Changed report {$report->reference_number} from " . ucfirst($oldStatus) . ' to ' . ucfirst($newStatus) . '.',
-            $user,
-            $report,
-            array_filter(['from' => $oldStatus, 'to' => $newStatus, 'remarks' => $remarks]),
-        );
-
-        if ($report->user_id) {
-            $title = 'Report status updated';
-            $message = 'Your report is now ' . str_replace('_', ' ', $newStatus) . '.';
-
-            Notification::create([
-                'user_id' => $report->user_id,
-                'report_id' => $report->id,
-                'barangay' => $report->assigned_barangay ?: $report->barangay ?: 'Lipa City',
-                'title' => $title,
-                'message' => $message,
-                'is_read' => false,
-            ]);
-
-            app(FirebasePushService::class)->sendUserNotification(
-                $report->user_id,
-                $title,
-                $message,
-                [
-                    'report_id' => $report->id,
-                    'status' => $newStatus,
-                    'type' => 'status_update',
-                ]
-            );
+        try {
+            $report = app(\App\Services\ReportStatusService::class)
+                ->change($report, $request->user(), $validated['status'], $validated['remarks'] ?? null);
+        } catch (\App\Services\StatusChangeException $e) {
+            return response()->json(['message' => $e->getMessage()], $e->getCode());
         }
 
         return response()->json([
             'message' => 'Report status updated successfully.',
-            'data' => $report->fresh(),
+            'data' => $report,
         ]);
     }
 

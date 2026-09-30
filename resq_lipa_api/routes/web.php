@@ -236,23 +236,6 @@ Route::middleware('auth.session')->group(function () {
             ->limit(4)
             ->get($incidentSelectColumns);
 
-        $emergencySummary = [
-            [
-                'label' => 'Fire Incidents',
-                'count' => $categoryCounts->get('Fire', 0),
-                'gradient' => 'linear-gradient(135deg, #ef001e, #ff1744)',
-            ],
-            [
-                'label' => 'Traffic & Accidents',
-                'count' => $categoryCounts->filter(fn (int $count, string $category) => str_contains(strtolower($category), 'traffic') || str_contains(strtolower($category), 'accident'))->sum(),
-                'gradient' => 'linear-gradient(135deg, #f5b400, #d98d00)',
-            ],
-            [
-                'label' => 'Medical Emergencies',
-                'count' => $categoryCounts->filter(fn (int $count, string $category) => str_contains(strtolower($category), 'medical'))->sum(),
-                'gradient' => 'linear-gradient(135deg, #ec4899, #e6007a)',
-            ],
-        ];
 
         $dashboardStats = [
             'last_updated' => now()->format('M d, Y h:i A'),
@@ -271,7 +254,6 @@ Route::middleware('auth.session')->group(function () {
             'category_gradient' => $categoryGradient,
             'barangay_chart' => $barangayChart,
             'recent_incidents' => $recentIncidents,
-            'emergency_summary' => $emergencySummary,
         ];
 
         $filterOptions = [
@@ -290,7 +272,9 @@ Route::middleware('auth.session')->group(function () {
             'status' => $filters['status'],
         ];
 
-        return view('modules.dashboard', compact('dashboardStats', 'filterOptions', 'selectedFilters'));
+        $outlook = app(\App\Services\ForecastService::class)->outlook();
+
+        return view('modules.dashboard', compact('dashboardStats', 'filterOptions', 'selectedFilters', 'outlook'));
     });
 
     $logExport = fn (Request $request, string $format) => ActivityLog::record(
@@ -406,8 +390,37 @@ Route::middleware('auth.session')->group(function () {
     Route::get('/incidents/{incident}', function (IncidentReport $incident) {
         abort_unless(app(\App\Services\ReportScope::class)->allows($incident), 403, 'This report belongs to another barangay.');
 
-        return view('modules.incident-show', compact('incident'));
+        $statuses = app(\App\Services\ReportStatusService::class);
+        $user = app(\App\Services\ReportScope::class)->user();
+
+        return view('modules.incident-show', [
+            'incident' => $incident->load('statusLogs.updater:id,full_name,role'),
+            'canUpdateStatus' => $statuses->canUpdate($user, $incident),
+            'nextStatuses' => $statuses->nextStatuses($incident),
+        ]);
     })->name('incidents.show');
+
+    // Admins (any report) and officials (their barangay's reports) can change
+    // the status here as well as in the app; same rules and notifications.
+    Route::post('/incidents/{incident}/status', function (Request $request, IncidentReport $incident) {
+        $validated = $request->validate([
+            'status' => 'required|in:reviewing,resolved,dismissed',
+            'remarks' => 'nullable|string|max:1000',
+        ]);
+
+        try {
+            app(\App\Services\ReportStatusService::class)->change(
+                $incident,
+                app(\App\Services\ReportScope::class)->user(),
+                $validated['status'],
+                $validated['remarks'] ?? null,
+            );
+        } catch (\App\Services\StatusChangeException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        return back()->with('success', 'Status changed to ' . \App\Services\ReportStatusService::LABELS[$validated['status']] . '. The resident has been notified.');
+    })->name('incidents.status');
 
     Route::get('/incidents/{incident}/photo/{index}', function (IncidentReport $incident, int $index) {
         abort_unless(app(\App\Services\ReportScope::class)->allows($incident), 403);
@@ -557,6 +570,7 @@ Route::middleware(['auth.session', 'admin.only'])->group(function () {
         $classifiedReports = (int) $reportCounts->classified;
 
         return view('modules.analytics', [
+            'dataQuality' => app(\App\Services\DataQualityService::class)->summary(),
             'mlStats' => [
                 'available' => ! empty($metrics),
                 'accuracy' => $report['accuracy'] ?? null,

@@ -244,12 +244,12 @@
         @foreach([
             'residents' => [
                 ['home', 'Home', 'Your location, the six emergency categories and your latest reports on one screen.'],
-                ['report', 'Report an incident', 'Category, description, GPS or map pin, and photos, with a 911 shortcut at the top.'],
+                ['report', 'Report an incident', 'Category, description, GPS or map pin, and photos from the camera or gallery, with a 911 shortcut at the top.'],
                 ['notifications', 'Stay updated', 'Get notified the moment officials start reviewing or resolve your report.'],
             ],
             'officials' => [
                 ['official', 'Barangay dashboard', 'Pending, reviewing and resolved counts, plus every report routed to your barangay.'],
-                ['map', 'Live map', 'All incidents in your barangay as color-coded pins, filterable by category.'],
+                ['map', 'Live map', 'Color-coded pins inside your barangay's boundary, your location, and road directions to any incident.'],
                 ['detail', 'Respond and update', 'Full report details, directions to the scene, and one-tap status updates.'],
             ],
         ] as $tab => $screens)

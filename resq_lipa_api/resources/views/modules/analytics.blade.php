@@ -110,6 +110,54 @@
     </div>
 </div>
 
+<!-- Data quality -->
+@php
+    $levelStyle = [
+        'good' => ['bg-emerald-500', 'text-emerald-700', 'Good'],
+        'fair' => ['bg-amber-500', 'text-amber-700', 'Fair'],
+        'poor' => ['bg-red-500', 'text-red-700', 'Needs attention'],
+        'none' => ['bg-slate-300', 'text-slate-500', 'No data'],
+    ];
+@endphp
+<section class="mb-5 rounded-xl border border-slate-100 bg-white p-6 shadow-lg shadow-slate-200/60">
+    <div class="mb-5 flex flex-wrap items-start justify-between gap-3">
+        <div>
+            <h2 class="text-lg font-black text-slate-900">Data Quality</h2>
+            <p class="text-sm text-slate-500">How complete the {{ number_format($dataQuality['total']) }} submitted reports are, and how reliably they were classified.</p>
+        </div>
+        <div class="flex flex-wrap gap-2 text-xs font-bold">
+            <span class="rounded-full bg-slate-100 px-3 py-1 text-slate-600">Waiting for AI re-check: {{ $dataQuality['queues']['awaiting_recheck'] }}</span>
+            <span class="rounded-full px-3 py-1 {{ $dataQuality['queues']['recheck_failed'] ? 'bg-red-100 text-red-700' : 'bg-slate-100 text-slate-600' }}">Re-check failed: {{ $dataQuality['queues']['recheck_failed'] }}</span>
+            <span class="rounded-full bg-slate-100 px-3 py-1 text-slate-600">AI samples to review: {{ $dataQuality['queues']['samples_to_review'] }}</span>
+        </div>
+    </div>
+
+    <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        @foreach(['completeness' => 'Report completeness', 'classification' => 'Classification'] as $group => $title)
+            <div>
+                <h3 class="mb-3 text-sm font-black uppercase tracking-wide text-slate-400">{{ $title }}</h3>
+                @foreach($dataQuality[$group] as $item)
+                    @php [$bar, $text, $word] = $levelStyle[$item['level']]; @endphp
+                    <div class="mb-3">
+                        <div class="mb-1 flex items-center justify-between gap-2 text-sm">
+                            <span class="font-bold text-slate-700">{{ $item['label'] }}</span>
+                            <span class="shrink-0">
+                                <strong class="text-slate-900">{{ $item['share'] === null ? '-' : round($item['share'] * 100) . '%' }}</strong>
+                                <span class="text-xs text-slate-400">({{ number_format($item['count']) }})</span>
+                                <span class="ml-1 text-xs font-black {{ $text }}">{{ $word }}</span>
+                            </span>
+                        </div>
+                        <div class="h-2 rounded-full bg-slate-100">
+                            <div class="h-2 rounded-full {{ $bar }}" style="width: {{ $item['share'] === null ? 0 : max(2, round($item['share'] * 100)) }}%"></div>
+                        </div>
+                        <span class="text-[11px] text-slate-400">{{ $item['help'] }}</span>
+                    </div>
+                @endforeach
+            </div>
+        @endforeach
+    </div>
+</section>
+
 <div class="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,0.75fr)]">
     <section class="min-w-0 rounded-xl border border-slate-100 bg-white p-6 shadow-lg shadow-slate-200/60">
         <div class="mb-5 flex items-center justify-between gap-3">

@@ -311,17 +311,69 @@
 
 </div>
 
-<!-- Emergency type summary cards -->
-<div class="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-3">
-
-    @foreach ($dashboardStats['emergency_summary'] as $summary)
-        <div class="min-h-37.5 rounded-2xl p-6 text-white shadow-lg" style="background: {{ $summary['gradient'] }};">
-            <span class="block h-8 w-8 rounded-full border-4 border-white/90"></span>
-            <strong class="mt-5 block text-3xl">{{ number_format($summary['count']) }}</strong>
-            <p class="mt-1 font-bold">{{ $summary['label'] }}</p>
+<!-- Outlook (predictive analytics) -->
+@php
+    $trendBadge = fn (string $trend) => match ($trend) {
+        'rising' => ['Rising', 'bg-red-100 text-red-700'],
+        'falling' => ['Falling', 'bg-emerald-100 text-emerald-700'],
+        default => ['Steady', 'bg-slate-100 text-slate-600'],
+    };
+    $maxExpected = max(1, collect($outlook['barangays'])->max('expected') ?? 1, collect($outlook['categories'])->max('expected') ?? 1);
+@endphp
+<section class="mt-6 rounded-2xl border border-slate-100 bg-white p-6 shadow-lg shadow-slate-200/60">
+    <div class="mb-5 flex flex-wrap items-start justify-between gap-3">
+        <div>
+            <h2 class="text-lg font-black text-slate-900">Outlook: next 7 days</h2>
+            <p class="text-sm text-slate-500">Expected reports for {{ $outlook['period'] }}, based on the last 4 weeks (recent weeks count more). A planning aid, not a certainty.</p>
         </div>
-    @endforeach
+        <div class="rounded-xl bg-[#6B0013] px-4 py-2 text-right text-white">
+            <strong class="block text-2xl leading-none">{{ number_format($outlook['total']['expected'], 1) }}</strong>
+            <span class="text-xs font-bold text-white/80">expected reports &middot; {{ $trendBadge($outlook['total']['trend'])[0] }}</span>
+        </div>
+    </div>
 
-</div>
+    @unless($outlook['enough_data'])
+        <p class="mb-4 rounded-lg bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-800">Only {{ $outlook['recent_reports'] }} reports in the last 4 weeks, so this outlook is rough. It gets more reliable as reports come in.</p>
+    @endunless
+
+    @if($outlook['rising']->isNotEmpty())
+        <p class="mb-4 rounded-lg bg-red-50 px-3 py-2 text-sm font-semibold text-red-800">
+            Watch: {{ $outlook['rising']->implode(', ') }} {{ $outlook['rising']->count() === 1 ? 'is' : 'are' }} rising compared with the weeks before. Consider prioritizing patrols, information drives or responder readiness there.
+        </p>
+    @endif
+
+    <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        @foreach(['barangays' => 'Where', 'categories' => 'What'] as $key => $title)
+            <div>
+                <h3 class="mb-3 text-sm font-black uppercase tracking-wide text-slate-400">{{ $title }} ({{ $key === 'barangays' ? 'barangay' : 'category' }})</h3>
+                @forelse($outlook[$key] as $item)
+                    @php [$badge, $badgeClass] = $trendBadge($item['trend']); @endphp
+                    <div class="mb-2.5">
+                        <div class="mb-1 flex items-center justify-between gap-2 text-sm">
+                            <span class="truncate font-bold text-slate-700">{{ $item['name'] }}</span>
+                            <span class="flex shrink-0 items-center gap-2">
+                                <span class="rounded-full px-2 py-0.5 text-[11px] font-black {{ $badgeClass }}">{{ $badge }}</span>
+                                <strong class="w-10 text-right text-slate-900">{{ number_format($item['expected'], 1) }}</strong>
+                            </span>
+                        </div>
+                        <div class="h-2 rounded-full bg-slate-100">
+                            <div class="h-2 rounded-full bg-linear-to-r from-[#7F1024] to-[#d0404f]" style="width: {{ min(100, round($item['expected'] / $maxExpected * 100)) }}%"></div>
+                        </div>
+                        <span class="text-[11px] text-slate-400">Last 4 weeks, newest first: {{ implode(' / ', $item['weeks']) }}</span>
+                    </div>
+                @empty
+                    <p class="text-sm text-slate-500">No reports in the last 4 weeks.</p>
+                @endforelse
+            </div>
+        @endforeach
+    </div>
+
+    @if($outlook['busiest'])
+        <p class="mt-4 border-t border-slate-100 pt-4 text-sm text-slate-600">
+            <strong class="text-slate-800">Busiest times (last 8 weeks):</strong>
+            {{ $outlook['busiest']['day'] }}s ({{ round($outlook['busiest']['day_share'] * 100) }}% of reports) and {{ $outlook['busiest']['hours'] }} ({{ round($outlook['busiest']['hours_share'] * 100) }}%). Plan staffing and readiness around these.
+        </p>
+    @endif
+</section>
 
 @endsection

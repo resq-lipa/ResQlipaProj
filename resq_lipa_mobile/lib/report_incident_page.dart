@@ -319,7 +319,43 @@ class _ReportIncidentPageState extends State<ReportIncidentPage> {
       return;
     }
 
-    final pickedFiles = await _imagePicker.pickMultiImage(imageQuality: 80);
+    // Camera for a photo of the scene right now, or gallery for ones already taken.
+    final source = kIsWeb
+        ? ImageSource.gallery
+        : await showModalBottomSheet<ImageSource>(
+            context: context,
+            shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+            builder: (sheetContext) => SafeArea(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const SizedBox(height: 8),
+                  ListTile(
+                    leading: const Icon(Icons.photo_camera_outlined, color: Color(0xFFB71C1C)),
+                    title: const Text('Take a photo'),
+                    subtitle: const Text('Use the camera now'),
+                    onTap: () => Navigator.pop(sheetContext, ImageSource.camera),
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.photo_library_outlined, color: Color(0xFFB71C1C)),
+                    title: const Text('Choose from gallery'),
+                    subtitle: Text('Up to ${5 - _selectedPhotos.length} more'),
+                    onTap: () => Navigator.pop(sheetContext, ImageSource.gallery),
+                  ),
+                  const SizedBox(height: 8),
+                ],
+              ),
+            ),
+          );
+    if (source == null) return;
+
+    final List<XFile> pickedFiles;
+    if (source == ImageSource.camera) {
+      final shot = await _imagePicker.pickImage(source: ImageSource.camera, imageQuality: 80);
+      pickedFiles = shot == null ? [] : [shot];
+    } else {
+      pickedFiles = await _imagePicker.pickMultiImage(imageQuality: 80);
+    }
     if (pickedFiles.isEmpty) return;
 
     final List<File> validFiles   = [];
@@ -1302,7 +1338,7 @@ class _ReportIncidentPageState extends State<ReportIncidentPage> {
                   const SizedBox(height: 6),
                   Text(
                     _selectedPhotos.isEmpty
-                        ? 'Tap to upload photos'
+                        ? 'Tap to take or choose photos'
                         : 'Add more photos (${_selectedPhotos.length}/5)',
                     style: const TextStyle(
                         color: Colors.grey,

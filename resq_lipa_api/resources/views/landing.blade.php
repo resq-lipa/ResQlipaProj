@@ -249,7 +249,7 @@
             ],
             'officials' => [
                 ['official', 'Barangay dashboard', 'Pending, reviewing and resolved counts, plus every report routed to your barangay.'],
-                ['map', 'Live map', 'Color-coded pins inside your barangay's boundary, your location, and road directions to any incident.'],
+                ['map', 'Live map', 'Color-coded pins inside your barangay’s boundary, your location, and road directions to any incident.'],
                 ['detail', 'Respond and update', 'Full report details, directions to the scene, and one-tap status updates.'],
             ],
         ] as $tab => $screens)

@@ -60,6 +60,11 @@ Route::middleware('auth.session')->group(function () {
         'stamp' => $sync->portalStamp(),
     ]));
 
+    // The notification bell in the header.
+    Route::get('/notifications/feed', [\App\Http\Controllers\WebNotificationController::class, 'feed'])->name('notifications.feed');
+    Route::get('/notifications/{id}/open', [\App\Http\Controllers\WebNotificationController::class, 'open'])->whereNumber('id')->name('notifications.open');
+    Route::post('/notifications/read-all', [\App\Http\Controllers\WebNotificationController::class, 'readAll'])->name('notifications.read-all');
+
     Route::get('/dashboard', function (Request $request) {
         $reportFilters = app(\App\Services\ReportFilters::class)->fromRequest($request);
         $categoryOptions = $reportFilters->categoryOptions;

@@ -11,6 +11,7 @@ import 'services/app_update_service.dart';
 import 'services/lipa_geo.dart';
 import 'services/push_notification_service.dart';
 import 'services/session_service.dart';
+import 'splash_page.dart';
 
 @pragma('vm:entry-point')
 Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
@@ -107,10 +108,17 @@ class _SessionGate extends StatefulWidget {
 class _SessionGateState extends State<_SessionGate> {
   Widget? _home;
 
+  // Keep the logo up long enough to register, even when the sign-in is
+  // restored instantly.
+  bool _splashShown = false;
+
   @override
   void initState() {
     super.initState();
     _restoreSession();
+    Future.delayed(const Duration(milliseconds: 1500), () {
+      if (mounted) setState(() => _splashShown = true);
+    });
   }
 
   Future<void> _restoreSession() async {
@@ -127,8 +135,11 @@ class _SessionGateState extends State<_SessionGate> {
   }
 
   @override
-  Widget build(BuildContext context) => _home ?? const Scaffold(
-    backgroundColor: Color(0xFFF7F8FC),
-    body: Center(child: CircularProgressIndicator(color: Color(0xFFB42336))),
-  );
+  Widget build(BuildContext context) {
+    final ready = _home != null && _splashShown;
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 400),
+      child: ready ? _home! : const SplashView(),
+    );
+  }
 }

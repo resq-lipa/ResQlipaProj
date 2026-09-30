@@ -3,6 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>ResQ-Lipa {{ session('user_role') === 'official' ? 'Official' : 'Admin' }} Portal</title>
     <link rel="icon" type="image/png" href="{{ asset('images/resq-lipa-logo.png') }}">
 
@@ -108,6 +109,27 @@
                 </div>
             </div>
             <div class="flex items-center gap-4">
+                <!-- Notification bell (script at the bottom of this file) -->
+                <div id="notif" class="relative">
+                    <button id="notif-button" type="button" aria-haspopup="true" aria-expanded="false" aria-label="Notifications"
+                            class="relative cursor-pointer rounded-full p-2.5 text-gray-600 transition hover:bg-slate-100">
+                        <svg class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+                        <span id="notif-badge" class="absolute -right-0.5 -top-0.5 hidden min-w-5 rounded-full bg-[#B42336] px-1.5 text-center text-[11px] font-bold leading-5 text-white ring-2 ring-white"></span>
+                    </button>
+                    <div id="notif-panel" data-live-busy class="absolute right-0 top-full z-40 mt-2 hidden w-96 max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+                        <div class="flex items-center justify-between border-b border-slate-100 px-4 py-3">
+                            <span class="font-bold text-gray-800">Notifications</span>
+                            <button id="notif-read-all" type="button" class="cursor-pointer text-sm font-semibold text-[#6B0013] hover:underline">Mark all as read</button>
+                        </div>
+                        <div id="notif-list" class="max-h-[26rem] overflow-y-auto">
+                            <p class="px-4 py-8 text-center text-sm text-gray-500">Loading...</p>
+                        </div>
+                        <button id="notif-desktop" type="button" class="hidden w-full cursor-pointer border-t border-slate-100 px-4 py-3 text-sm font-semibold text-[#6B0013] hover:bg-slate-50">
+                            Also show alerts on this computer's desktop
+                        </button>
+                    </div>
+                </div>
+
                 <div class="text-right">
                     <div class="font-semibold text-gray-800">
                         {{ session('user_name', 'Administrator') }}
@@ -380,6 +402,101 @@
         check();
         setInterval(check, POLL_MS);
         document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
+    })();
+
+    // ── Notification bell ─────────────────────────────────────────────────
+    // Polls /notifications/feed. Anything newer than the last one this
+    // browser has seen pops up as a toast (and a desktop alert if allowed),
+    // including after the live update above reloads the page.
+    (function () {
+        const POLL_MS = 10000;
+        const SEEN_KEY = 'notif-last-seen:{{ session('user_id') }}';
+        const button = document.getElementById('notif-button');
+        const panel = document.getElementById('notif-panel');
+        const list = document.getElementById('notif-list');
+        const badge = document.getElementById('notif-badge');
+        const desktopBtn = document.getElementById('notif-desktop');
+        const csrf = document.querySelector('meta[name="csrf-token"]').content;
+
+        const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        const getSeen = () => { try { return parseInt(localStorage.getItem(SEEN_KEY) || '', 10); } catch (e) { return NaN; } };
+        const setSeen = (id) => { try { localStorage.setItem(SEEN_KEY, String(id)); } catch (e) {} };
+
+        function render(data) {
+            badge.textContent = data.unread > 99 ? '99+' : data.unread;
+            badge.classList.toggle('hidden', data.unread === 0);
+            if (!data.items.length) {
+                list.innerHTML = '<p class="px-4 py-8 text-center text-sm text-gray-500">No notifications yet.</p>';
+                return;
+            }
+            list.innerHTML = data.items.map(n => `
+                <a href="${esc(n.url)}" class="flex gap-3 border-b border-slate-50 px-4 py-3 transition hover:bg-slate-50 ${n.is_read ? '' : 'bg-red-50/60'}">
+                    <span class="mt-1.5 h-2 w-2 shrink-0 rounded-full ${n.is_read ? 'bg-transparent' : 'bg-[#B42336]'}"></span>
+                    <span class="min-w-0">
+                        <span class="block text-sm ${n.is_read ? 'font-medium text-gray-700' : 'font-bold text-gray-900'}">${esc(n.title)}</span>
+                        <span class="block text-sm text-gray-600">${esc(n.message)}</span>
+                        <span class="mt-0.5 block text-xs text-gray-400">${esc(n.time)}</span>
+                    </span>
+                </a>`).join('');
+        }
+
+        function toast(n) {
+            const box = document.createElement('a');
+            box.href = n.url;
+            box.className = 'fixed bottom-6 right-6 z-50 flex w-80 gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-2xl transition-all duration-500';
+            box.innerHTML = `<span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#6B0013] text-white">
+                    <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></span>
+                <span class="min-w-0"><span class="block font-bold text-gray-900">${esc(n.title)}</span>
+                <span class="block text-sm text-gray-600">${esc(n.message)}</span></span>`;
+            document.body.appendChild(box);
+            setTimeout(() => { box.classList.add('opacity-0', 'translate-y-2'); setTimeout(() => box.remove(), 500); }, 8000);
+
+            if ('Notification' in window && Notification.permission === 'granted') {
+                try {
+                    const alert = new Notification(n.title, { body: n.message, icon: '{{ asset('images/resq-lipa-logo.png') }}', tag: 'resq-' + n.id });
+                    alert.onclick = () => { window.focus(); location.href = n.url; };
+                } catch (e) {}
+            }
+        }
+
+        async function load() {
+            try {
+                const res = await fetch('{{ route('notifications.feed') }}', { headers: { 'Accept': 'application/json' }, cache: 'no-store' });
+                if (!res.ok) return;
+                const data = await res.json();
+                render(data);
+
+                const newest = data.items.length ? data.items[0].id : 0;
+                const seen = getSeen();
+                if (Number.isNaN(seen)) { setSeen(newest); return; } // first visit: no pop-ups for old ones
+                data.items.filter(n => n.id > seen && !n.is_read).slice(0, 3).reverse().forEach(toast);
+                if (newest > seen) setSeen(newest);
+            } catch (e) {}
+        }
+
+        function setOpen(open) {
+            panel.classList.toggle('hidden', !open);
+            button.setAttribute('aria-expanded', String(open));
+            desktopBtn.classList.toggle('hidden', !('Notification' in window) || Notification.permission !== 'default');
+        }
+
+        button.addEventListener('click', (e) => { e.stopPropagation(); setOpen(panel.classList.contains('hidden')); });
+        panel.addEventListener('click', (e) => e.stopPropagation());
+        document.addEventListener('click', () => setOpen(false));
+        document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setOpen(false); });
+
+        document.getElementById('notif-read-all').addEventListener('click', async () => {
+            await fetch('{{ route('notifications.read-all') }}', { method: 'POST', headers: { 'X-CSRF-TOKEN': csrf, 'Accept': 'application/json' } });
+            load();
+        });
+        desktopBtn.addEventListener('click', async () => {
+            await Notification.requestPermission();
+            setOpen(true);
+        });
+
+        load();
+        setInterval(() => { if (!document.hidden) load(); }, POLL_MS);
+        document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
     })();
 </script>
 

@@ -127,6 +127,8 @@ class ReportStatusService
             ]);
         }
 
+        app(StaffNotifier::class)->statusChanged($report, $user, $newStatus);
+
         return $report->fresh();
     }
 }

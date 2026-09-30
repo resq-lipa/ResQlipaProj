@@ -6,6 +6,7 @@ use App\Models\IncidentReport;
 use App\Models\Notification;
 use App\Models\User;
 use App\Services\FirebasePushService;
+use App\Services\StaffNotifier;
 
 
 class IncidentReportObserver
@@ -14,14 +15,21 @@ class IncidentReportObserver
     {
         $barangay = $report->assigned_barangay ?? $report->barangay;
 
-        if (empty($barangay)) {
-            // No barangay to route to — nothing to notify.
-            return;
-        }
-
         // 'Other' is often just the interim category while Gemini finishes
         // classifying in the background; "New Other" reads badly in alerts.
         $type = in_array($report->category, [null, '', 'Other'], true) ? 'Incident' : $report->category;
+
+        // Admins see every new report under the bell on the web portal.
+        app(StaffNotifier::class)->newReport(
+            $report,
+            "New {$type}",
+            empty($barangay) ? "A new {$type} has been reported." : "A new {$type} has been reported in Barangay {$barangay}.",
+        );
+
+        if (empty($barangay)) {
+            // No barangay to route to — no officials to notify.
+            return;
+        }
 
         $officials = User::where('role', 'official')
             ->where('account_status', 'active')

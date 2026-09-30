@@ -3,6 +3,7 @@ import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import 'package:package_info_plus/package_info_plus.dart';
 
 import 'config.dart';
 import 'forgot_password_page.dart';
@@ -28,6 +29,7 @@ class _LoginPageState extends State<LoginPage> with SingleTickerProviderStateMix
   bool _obscurePassword = true;
   bool _isLoading = false;
   bool _rememberMe = false;
+  String _version = '';
 
   @override
   void initState() {
@@ -35,6 +37,9 @@ class _LoginPageState extends State<LoginPage> with SingleTickerProviderStateMix
     _animationController = AnimationController(vsync: this, duration: const Duration(milliseconds: 450));
     _fadeAnimation = CurvedAnimation(parent: _animationController, curve: Curves.easeOutCubic);
     _animationController.forward();
+    PackageInfo.fromPlatform().then((info) {
+      if (mounted) setState(() => _version = info.version);
+    }).catchError((_) {});
   }
 
   @override
@@ -255,7 +260,8 @@ class _LoginPageState extends State<LoginPage> with SingleTickerProviderStateMix
                             ),
                           ),
                           const SizedBox(height: 22),
-                          const Text('Version 1.0.0', style: TextStyle(color: Color(0xFF64748B), fontSize: 12)),
+                          if (_version.isNotEmpty)
+                            Text('Version $_version', style: const TextStyle(color: Color(0xFF64748B), fontSize: 12)),
                           const Text('Lipa City Incident Reporting System', style: TextStyle(color: Color(0xFF64748B), fontSize: 12)),
                         ],
                       ),

@@ -58,6 +58,10 @@
     $appDownloadUrl = app(\App\Services\AppReleaseService::class)->downloadUrl() ?? '#';
     $appDownloadReady = $appDownloadUrl !== '#';
 
+    // Images are cached by browsers for a week; the ?v= stamp changes when a
+    // file is replaced, so new screenshots show up right away.
+    $img = fn (string $path) => asset($path) . '?v=' . (@filemtime(public_path($path)) ?: 1);
+
     $loggedIn = session()->has('user_id');
     $portalUrl = $loggedIn ? '/dashboard' : '/login';
     $portalLabel = $loggedIn ? 'Dashboard' : 'Log in';
@@ -158,10 +162,10 @@
         <!-- Real app screenshots -->
         <div class="reveal relative mx-auto h-[30rem] w-full max-w-[26rem] sm:h-[36rem] lg:h-[40rem]">
             <div class="phone float-slower absolute left-0 top-10 w-[56%] rotate-[-6deg] sm:top-14">
-                <img src="{{ asset('images/screens/report.webp') }}" alt="ResQ-Lipa report incident screen" loading="eager">
+                <img src="{{ $img('images/screens/report.webp') }}" alt="ResQ-Lipa report incident screen" loading="eager">
             </div>
             <div class="phone float-slow absolute right-0 top-0 w-[60%] rotate-[4deg]">
-                <img src="{{ asset('images/screens/home.webp') }}" alt="ResQ-Lipa resident home screen" loading="eager">
+                <img src="{{ $img('images/screens/home.webp') }}" alt="ResQ-Lipa resident home screen" loading="eager">
             </div>
             <!-- Floating status chips -->
             <div class="absolute -left-2 bottom-16 flex items-center gap-3 rounded-2xl bg-white/95 px-4 py-3 shadow-xl ring-1 ring-slate-100 backdrop-blur sm:-left-8">
@@ -255,10 +259,10 @@
         ] as $tab => $screens)
             <div class="tab-panel {{ $tab === 'residents' ? '' : 'hidden' }}" data-panel="{{ $tab }}" role="tabpanel">
                 <div class="no-scrollbar -mx-5 flex snap-x snap-mandatory gap-6 overflow-x-auto px-5 pb-4 md:mx-0 md:grid md:grid-cols-3 md:gap-8 md:overflow-visible md:px-0">
-                    @foreach($screens as [$img, $title, $body])
+                    @foreach($screens as [$shot, $title, $body])
                         <figure class="w-[72%] shrink-0 snap-center sm:w-[46%] md:w-auto">
                             <div class="phone mx-auto max-w-[17rem] transition duration-500 hover:-translate-y-2">
-                                <img src="{{ asset('images/screens/'.$img.'.webp') }}" alt="ResQ-Lipa {{ strtolower($title) }} screen" loading="lazy">
+                                <img src="{{ $img('images/screens/'.$shot.'.webp') }}" alt="ResQ-Lipa {{ strtolower($title) }} screen" loading="lazy">
                             </div>
                             <figcaption class="mx-auto mt-6 max-w-[17rem] text-center">
                                 <div class="font-display text-lg font-bold text-[#2a0009]">{{ $title }}</div>
@@ -327,7 +331,7 @@
                 <div class="absolute inset-0 bg-linear-to-t from-[#2a0009] via-transparent to-transparent"></div>
             </div>
             <div class="phone absolute -bottom-6 right-4 w-32 rotate-[5deg] sm:w-40">
-                <img src="{{ asset('images/screens/map.webp') }}" alt="ResQ-Lipa live map of incidents" loading="lazy">
+                <img src="{{ $img('images/screens/map.webp') }}" alt="ResQ-Lipa live map of incidents" loading="lazy">
             </div>
         </div>
     </div>
@@ -383,7 +387,7 @@
                 <p id="coming-soon-note" class="mt-4 hidden text-sm font-semibold text-white/85">The app download link is coming soon. Check back here.</p>
             </div>
             <div class="relative mx-auto hidden w-52 lg:block">
-                <div class="phone rotate-[6deg]"><img src="{{ asset('images/screens/login.webp') }}" alt="ResQ-Lipa sign in screen" loading="lazy"></div>
+                <div class="phone rotate-[6deg]"><img src="{{ $img('images/screens/login.webp') }}" alt="ResQ-Lipa sign in screen" loading="lazy"></div>
             </div>
         </div>
     </div>

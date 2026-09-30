@@ -11,6 +11,7 @@ import 'services/app_update_service.dart';
 import 'services/lipa_geo.dart';
 import 'services/push_notification_service.dart';
 import 'services/session_service.dart';
+import 'onboarding_page.dart';
 import 'splash_page.dart';
 
 @pragma('vm:entry-point')
@@ -130,7 +131,17 @@ class _SessionGateState extends State<_SessionGate> {
         barangay: user?['barangay'] as String? ?? '',
       );
     }
-    if (mounted) setState(() => _home = _homeFor(user));
+    // First time the app is opened: three intro pages, then the login screen.
+    // Someone already signed in has used the app, so they never see them.
+    Widget home = _homeFor(user);
+    if (user != null) {
+      await OnboardingPage.markSeen();
+    } else if (!await OnboardingPage.seen()) {
+      home = OnboardingPage(onDone: () {
+        if (mounted) setState(() => _home = const LoginPage());
+      });
+    }
+    if (mounted) setState(() => _home = home);
     AppUpdateService.checkForUpdate(appNavigatorKey);
   }
 

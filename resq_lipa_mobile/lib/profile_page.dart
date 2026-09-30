@@ -941,7 +941,7 @@ class _ProfilePageState extends State<ProfilePage> {
           ),
           ElevatedButton(
             onPressed: () async {
-              await SessionService.clear();
+              await SessionService.logout();
               if (!ctx.mounted) return;
               Navigator.pop(ctx); // close dialog
               if (!context.mounted) return;

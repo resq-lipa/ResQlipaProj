@@ -7,10 +7,11 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Laravel\Sanctum\HasApiTokens;
 
 class User extends Authenticatable
 {
-    use HasFactory, Notifiable;
+    use HasApiTokens, HasFactory, Notifiable;
 
      protected $fillable = [
         'full_name', 'username', 'email', 'phone_number',
@@ -36,6 +37,7 @@ class User extends Authenticatable
     // Incident reports stay for monitoring and statistics, but lose the link
     // to the account and the reporter's name/contact. Device tokens are removed
     // by their cascading foreign key; other references are nulled by theirs.
+    // App sign-in tokens have no foreign key, so they are deleted here.
     public function deleteAccount(): void
     {
         $files = array_filter([
@@ -51,6 +53,7 @@ class User extends Authenticatable
                 'reporter_contact' => null,
             ]);
 
+            $this->tokens()->delete();
             $this->delete();
         });
 

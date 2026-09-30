@@ -2,9 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/widgets.dart';
-import 'package:http/http.dart' as http;
-
 import '../config.dart';
+import 'api_client.dart';
 
 /// Live updates without a refresh button.
 ///
@@ -80,10 +79,10 @@ class LiveSyncService with WidgetsBindingObserver {
     if (_userId <= 0 || _checking) return;
     _checking = true;
     try {
-      final response = await http
-          .get(Uri.parse('${AppConfig.baseUrl}/api/sync?user_id=$_userId'),
-              headers: {'Accept': 'application/json'})
-          .timeout(const Duration(seconds: 8));
+      final response = await ApiClient.get(
+        Uri.parse('${AppConfig.baseUrl}/api/sync?user_id=$_userId'),
+        timeout: const Duration(seconds: 8),
+      );
       if (response.statusCode != 200) return;
 
       final body = jsonDecode(response.body) as Map<String, dynamic>;

@@ -17,6 +17,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'auth.session' => \App\Http\Middleware\RequireLogin::class,
             'admin.only'   => \App\Http\Middleware\AdminOnly::class,
+            'api.user'     => \App\Http\Middleware\ResolveApiUser::class,
         ]);
 
     })

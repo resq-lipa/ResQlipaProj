@@ -4,9 +4,8 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
-import 'package:http/http.dart' as http;
-
 import '../config.dart';
+import 'api_client.dart';
 import 'live_sync_service.dart';
 
 class PushNotificationService {
@@ -109,20 +108,15 @@ class PushNotificationService {
   }) async {
     final uri = Uri.parse('${AppConfig.baseUrl}/api/device-tokens');
 
-    await http
-        .post(
-          uri,
-          headers: {
-            'Accept': 'application/json',
-            'Content-Type': 'application/json',
-          },
-          body: jsonEncode({
-            'user_id': userId,
-            'barangay': barangay,
-            'token': token,
-            'platform': 'android',
-          }),
-        )
-        .timeout(const Duration(seconds: 15));
+    await ApiClient.post(
+      uri,
+      body: {
+        'user_id': userId,
+        'barangay': barangay,
+        'token': token,
+        'platform': 'android',
+      },
+      timeout: const Duration(seconds: 15),
+    );
   }
 }

@@ -36,6 +36,13 @@ return [
         'gemini_fallback_threshold' => (float) env('NLP_GEMINI_FALLBACK_THRESHOLD', 0.60),
     ],
 
+    // Transition switch: while true, app requests without a sign-in token are
+    // still accepted using the `user_id` they send (app 1.3.0+4 and older).
+    // Turn off once every phone runs a build that signs in with tokens.
+    'api' => [
+        'allow_legacy_user_id' => (bool) env('API_ALLOW_LEGACY_USER_ID', true),
+    ],
+
     'firebase' => [
         'credentials' => env('FIREBASE_CREDENTIALS'),
         'project_id' => env('FIREBASE_PROJECT_ID'),

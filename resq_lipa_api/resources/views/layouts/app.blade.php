@@ -74,6 +74,12 @@
                     <i data-feather="cpu"></i>
                     <span class="sidebar-text">AI Performance</span>
                 </a>
+
+                <a href="/activity-logs" class="sidebar-link flex items-center gap-3 rounded-lg px-4 py-3 transition
+                    {{ request()->is('activity-logs') ? 'bg-white text-[#6B0013] shadow-lg font-semibold' : 'hover:bg-white/10' }}">
+                    <i data-feather="activity"></i>
+                    <span class="sidebar-text">Activity Logs</span>
+                </a>
                 @endif
             </div>
         </nav>

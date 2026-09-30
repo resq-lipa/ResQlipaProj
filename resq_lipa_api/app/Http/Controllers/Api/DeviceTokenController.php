@@ -12,7 +12,6 @@ class DeviceTokenController extends Controller
     public function store(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'user_id' => 'required|integer|exists:users,id',
             'barangay' => 'nullable|string|max:255',
             'token' => 'required|string',
             'platform' => 'nullable|string|max:50',
@@ -21,7 +20,7 @@ class DeviceTokenController extends Controller
         $deviceToken = DeviceToken::updateOrCreate(
             ['token' => $validated['token']],
             [
-                'user_id' => $validated['user_id'],
+                'user_id' => $request->user()->id,
                 'barangay' => $validated['barangay'] ?? null,
                 'platform' => $validated['platform'] ?? 'android',
                 'last_seen_at' => now(),

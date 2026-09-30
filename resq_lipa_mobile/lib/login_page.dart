@@ -66,11 +66,12 @@ class _LoginPageState extends State<LoginPage> with SingleTickerProviderStateMix
       if (!mounted) return;
       if (response.statusCode == 200) {
         final user = body['user'] as Map<String, dynamic>;
-        if (_rememberMe) {
-          await SessionService.save(user);
-        } else {
-          await SessionService.clear();
+        final token = body['token'] as String?;
+        if (token == null || token.isEmpty) {
+          _showErrorDialog('Sign-in could not be completed. Please try again later.');
+          return;
         }
+        await SessionService.start(user, token, remember: _rememberMe);
         if (user['id'] != null) {
           await PushNotificationService.initialize();
           await PushNotificationService.registerDevice(

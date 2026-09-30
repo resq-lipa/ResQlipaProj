@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\ActivityLog;
 use App\Models\IncidentStatusLog;
 use App\Models\Notification;
 use App\Models\IncidentReport;
@@ -10,6 +11,7 @@ use App\Models\User;
 use App\Services\NlpClassifierService;
 use App\Services\BarangayRoutingService;
 use App\Services\FirebasePushService;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -21,57 +23,61 @@ class IncidentReportController extends Controller
     private const LIPA_WEST_LNG = 121.0950;
     private const LIPA_EAST_LNG = 121.2450;
 
+    // Officials get the reports routed to their barangay; everyone else only their own.
     public function index(Request $request)
     {
+        $user = $request->user();
         $query = IncidentReport::query()->latest();
 
-        if ($request->filled('user_id')) {
-            $query->where('user_id', $request->query('user_id'));
+        if ($user?->role === 'official') {
+            $this->limitToBarangay($query, $user->barangay);
+        } elseif ($user) {
+            $query->where('user_id', $user->id);
+        } elseif ($request->filled('official_barangay')) {
+            // Older app builds ask for a barangay's reports without identifying the official.
+            $this->limitToBarangay($query, $request->query('official_barangay'));
+        } else {
+            return response()->json(['message' => 'Please sign in to continue.'], 401);
         }
-
-        if ($request->filled('reporter_contact')) {
-            $query->where('reporter_contact', $request->query('reporter_contact'));
-        }
-
-        // Official home page: reports routed to this official's barangay,
-        // regardless of whether the official is currently online.
-        if ($request->has('official_barangay')) {
-            // Canonical spelling, in case the app still has an old one
-            // saved from before the barangay names were corrected.
-            $officialBarangay = (string) (app(\App\Services\BarangayRoutingService::class)
-                ->canonicalBarangayName($request->query('official_barangay')) ?? '');
-
-            if ($officialBarangay === '') {
-                return response()->json(['data' => []], 200);
-            }
-
-            // Barangay names are compared case-insensitively ("kayumanggi" = "Kayumanggi").
-            $barangayKey = mb_strtolower($officialBarangay);
-
-            $query->where(function ($q) use ($barangayKey) {
-                $q->whereRaw('LOWER(TRIM(assigned_barangay)) = ?', [$barangayKey])
-                    ->orWhere(function ($fallback) use ($barangayKey) {
-                        $fallback->whereNull('assigned_barangay')
-                            ->whereRaw('LOWER(TRIM(barangay)) = ?', [$barangayKey]);
-                    })
-                    ->orWhere(function ($fallback) use ($barangayKey) {
-                        $fallback->whereNull('assigned_barangay')
-                            ->whereNull('barangay')
-                            ->whereHas('user', function ($userQuery) use ($barangayKey) {
-                                $userQuery->whereRaw('LOWER(TRIM(barangay)) = ?', [$barangayKey]);
-                            });
-                    });
-                    });
-        }
-
-        $reports = $query->get();
 
         return response()->json([
-            'data' => $reports,
+            'data' => $query->get(),
         ], 200);
     }
 
-    public function show($id)
+    private function limitToBarangay(Builder $query, ?string $barangay): void
+    {
+        // Canonical spelling, in case the app still has an old one
+        // saved from before the barangay names were corrected.
+        $officialBarangay = (string) (app(\App\Services\BarangayRoutingService::class)
+            ->canonicalBarangayName($barangay) ?? '');
+
+        if ($officialBarangay === '') {
+            $query->whereRaw('1 = 0');
+
+            return;
+        }
+
+        // Barangay names are compared case-insensitively ("kayumanggi" = "Kayumanggi").
+        $barangayKey = mb_strtolower($officialBarangay);
+
+        $query->where(function ($q) use ($barangayKey) {
+            $q->whereRaw('LOWER(TRIM(assigned_barangay)) = ?', [$barangayKey])
+                ->orWhere(function ($fallback) use ($barangayKey) {
+                    $fallback->whereNull('assigned_barangay')
+                        ->whereRaw('LOWER(TRIM(barangay)) = ?', [$barangayKey]);
+                })
+                ->orWhere(function ($fallback) use ($barangayKey) {
+                    $fallback->whereNull('assigned_barangay')
+                        ->whereNull('barangay')
+                        ->whereHas('user', function ($userQuery) use ($barangayKey) {
+                            $userQuery->whereRaw('LOWER(TRIM(barangay)) = ?', [$barangayKey]);
+                        });
+                });
+        });
+    }
+
+    public function show(Request $request, $id)
     {
         $report = IncidentReport::find($id);
 
@@ -81,9 +87,33 @@ class IncidentReportController extends Controller
             ], 404);
         }
 
+        $user = $request->user();
+
+        if ($user && ! $this->canView($user, $report)) {
+            return response()->json([
+                'message' => $user->role === 'official'
+                    ? 'This report is not assigned to your barangay.'
+                    : 'You can only view your own reports.',
+            ], 403);
+        }
+
         return response()->json([
             'data' => $report,
         ], 200);
+    }
+
+    private function canView(User $user, IncidentReport $report): bool
+    {
+        if ($user->role === 'official') {
+            $routedTo = $report->assigned_barangay ?: $report->barangay ?: $report->user?->barangay;
+            $routedTo = app(\App\Services\BarangayRoutingService::class)->canonicalBarangayName($routedTo);
+            $own = app(\App\Services\BarangayRoutingService::class)->canonicalBarangayName($user->barangay);
+
+            return $routedTo !== null && $own !== null
+                && mb_strtolower(trim($routedTo)) === mb_strtolower(trim($own));
+        }
+
+        return $user->role === 'admin' || $report->user_id === $user->id;
     }
 
     public function nextReference()
@@ -95,8 +125,9 @@ class IncidentReportController extends Controller
 
     public function store(Request $request)
     {
+        $reporter = $request->user();
+
         $validated = $request->validate([
-            'user_id'          => 'required|integer|exists:users,id',
             'client_request_id' => 'nullable|string|max:64',
             'category'         => 'nullable|string',
             'description'      => 'required|string|min:5',
@@ -117,7 +148,7 @@ class IncidentReportController extends Controller
 
         // The app resends with the same ID after a timeout; hand back the
         // report that was already saved instead of creating a duplicate.
-        if ($existing = $this->findResubmittedReport($validated['user_id'], $clientRequestId)) {
+        if ($existing = $this->findResubmittedReport($reporter->id, $clientRequestId)) {
             return $this->submittedResponse($existing);
         }
 
@@ -183,7 +214,7 @@ class IncidentReportController extends Controller
         );
 
         $attributes = [
-            'user_id'           => $validated['user_id'],
+            'user_id'           => $reporter->id,
             'client_request_id' => $clientRequestId,
             'category'          => $finalCategory,
             'description'       => $validated['description'],
@@ -219,7 +250,7 @@ class IncidentReportController extends Controller
                 // The resend arrived while the first request was still
                 // running and the first one won. Drop this copy's photos
                 // and return that report.
-                if ($existing = $this->findResubmittedReport($validated['user_id'], $clientRequestId)) {
+                if ($existing = $this->findResubmittedReport($reporter->id, $clientRequestId)) {
                     Storage::disk('public')->delete($photoPaths);
 
                     return $this->submittedResponse($existing);
@@ -243,6 +274,20 @@ class IncidentReportController extends Controller
                 'remarks' => 'Automatically dismissed by NLP false report detection.',
             ]);
         }
+
+        ActivityLog::record(
+            'report.submitted',
+            "Submitted report {$report->reference_number} ({$report->category})"
+                . ($isHighConfidenceFalseReport ? '; it was automatically dismissed as a likely false report.' : '.'),
+            $reporter,
+            $report,
+            [
+                'reference_number' => $report->reference_number,
+                'category' => $report->category,
+                'barangay' => $report->assigned_barangay ?: $report->barangay,
+                'status' => $report->status,
+            ],
+        );
 
         return $this->submittedResponse($report);
     }
@@ -269,7 +314,6 @@ class IncidentReportController extends Controller
     public function updateStatus(Request $request, int $id)
     {
         $validated = $request->validate([
-            'user_id' => 'required|integer|exists:users,id',
             'status' => 'required|in:reviewing,resolved,dismissed',
             'remarks' => 'nullable|string|max:1000',
         ]);
@@ -279,7 +323,7 @@ class IncidentReportController extends Controller
             return response()->json(['message' => 'Report not found.'], 404);
         }
 
-        $user = User::findOrFail($validated['user_id']);
+        $user = $request->user();
         if (! in_array($user->role, ['admin', 'official'], true)) {
             return response()->json(['message' => 'You are not allowed to update report status.'], 403);
         }
@@ -334,6 +378,14 @@ class IncidentReportController extends Controller
             'updated_by' => $user->id,
             'remarks' => $remarks !== '' ? $remarks : null,
         ]);
+
+        ActivityLog::record(
+            'report.status_changed',
+            "Changed report {$report->reference_number} from " . ucfirst($oldStatus) . ' to ' . ucfirst($newStatus) . '.',
+            $user,
+            $report,
+            array_filter(['from' => $oldStatus, 'to' => $newStatus, 'remarks' => $remarks]),
+        );
 
         if ($report->user_id) {
             $title = 'Report status updated';

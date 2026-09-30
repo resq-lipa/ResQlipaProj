@@ -35,7 +35,22 @@ Future<void> main() async {
   await _trustBundledRootCerts();
   await LipaGeo.load();
   FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
+  SessionService.onExpired = _backToLogin;
   runApp(const MyApp());
+}
+
+// The server stopped accepting this phone's sign-in (signed out, password
+// changed, or account deactivated): go back to the login screen and say why.
+void _backToLogin(String message) {
+  final navigator = appNavigatorKey.currentState;
+  if (navigator == null) return;
+  navigator.pushAndRemoveUntil(MaterialPageRoute(builder: (_) => const LoginPage()), (_) => false);
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    final context = appNavigatorKey.currentContext;
+    if (context != null) {
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(message)));
+    }
+  });
 }
 
 Widget _homeFor(Map<String, dynamic>? user) {

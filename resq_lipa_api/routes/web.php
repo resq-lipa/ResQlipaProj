@@ -6,7 +6,9 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use App\Http\Controllers\ActivityLogController;
 use App\Http\Controllers\UserController;
+use App\Models\ActivityLog;
 use App\Models\AiTrainingSample;
 use App\Models\IncidentReport;
 use App\Models\User;
@@ -291,9 +293,19 @@ Route::middleware('auth.session')->group(function () {
         return view('modules.dashboard', compact('dashboardStats', 'filterOptions', 'selectedFilters'));
     });
 
-    Route::get('/dashboard/export/pdf', function (Request $request, DashboardReportExportService $exporter) {
+    $logExport = fn (Request $request, string $format) => ActivityLog::record(
+        'report.exported',
+        "Exported the incident reports as {$format}.",
+        properties: array_filter([
+            'format' => $format,
+            'filters' => array_filter($request->only(['date_from', 'date_to', 'category', 'barangay', 'status'])),
+        ]),
+    );
+
+    Route::get('/dashboard/export/pdf', function (Request $request, DashboardReportExportService $exporter) use ($logExport) {
         $data = $exporter->build($request);
         $filename = 'resq-lipa-reports-' . now()->format('Ymd-His') . '.pdf';
+        $logExport($request, 'PDF');
 
         return response($exporter->pdf($data), 200, [
             'Content-Type' => 'application/pdf',
@@ -301,9 +313,10 @@ Route::middleware('auth.session')->group(function () {
         ]);
     })->name('dashboard.export.pdf');
 
-    Route::get('/dashboard/export/excel', function (Request $request, DashboardReportExportService $exporter) {
+    Route::get('/dashboard/export/excel', function (Request $request, DashboardReportExportService $exporter) use ($logExport) {
         $data = $exporter->build($request);
         $filename = 'resq-lipa-reports-' . now()->format('Ymd-His') . '.xlsx';
+        $logExport($request, 'Excel');
 
         return response($exporter->excel($data), 200, [
             'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
@@ -438,6 +451,12 @@ Route::middleware(['auth.session', 'admin.only'])->group(function () {
         $enabled = $request->boolean('enabled');
         \App\Models\AppSetting::setBool(\App\Models\AppSetting::ID_VERIFICATION, $enabled);
 
+        ActivityLog::record(
+            'settings.updated',
+            'Turned automatic ID verification ' . ($enabled ? 'on.' : 'off.'),
+            properties: ['setting' => 'id_verification', 'enabled' => $enabled],
+        );
+
         return back()->with('success', $enabled
             ? 'Automatic ID checks are ON: new residents must pass the selfie and ID checks.'
             : 'Automatic ID checks are OFF: residents can register with any photos (for testing).');
@@ -457,9 +476,20 @@ Route::middleware(['auth.session', 'admin.only'])->group(function () {
         abort_unless(array_key_exists($type, $paths) && $paths[$type], 404);
         abort_unless(Storage::disk('public')->exists($paths[$type]), 404);
 
+        // Opening the ID viewer loads up to three images; log it once per admin and resident.
+        if (\Illuminate\Support\Facades\Cache::add('activity:documents:' . session('user_id') . ':' . $user->id, true, now()->addMinutes(10))) {
+            ActivityLog::record(
+                'account.documents_viewed',
+                "Viewed the ID documents of {$user->full_name} (@{$user->username}).",
+                subject: $user,
+            );
+        }
+
         return response()->file(Storage::disk('public')->path($paths[$type]));
 
     })->name('users.document');
+
+    Route::get('/activity-logs', [ActivityLogController::class, 'index'])->name('activity-logs.index');
 
     Route::get('/analytics', function () {
         $metricsPath = base_path('ml/metrics.json');

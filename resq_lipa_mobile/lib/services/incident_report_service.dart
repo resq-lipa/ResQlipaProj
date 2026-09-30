@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
 import '../config.dart';
+import 'api_client.dart';
 
 class IncidentReportService {
   static String get _baseUrl => '${AppConfig.baseUrl}/api';
@@ -72,9 +73,8 @@ class IncidentReportService {
       );
     }
 
-    final streamedResponse =
-        await request.send().timeout(const Duration(seconds: 30));
-    final response = await http.Response.fromStream(streamedResponse);
+    final response =
+        await ApiClient.sendMultipart(request, timeout: const Duration(seconds: 30));
     final body = jsonDecode(response.body) as Map<String, dynamic>;
 
     if (response.statusCode == 201) {
@@ -87,7 +87,7 @@ class IncidentReportService {
 
   static Future<Map<String, dynamic>> getReportDetail(String id) async {
     final uri = Uri.parse('$_baseUrl/incident-reports/$id');
-    final response = await http.get(uri).timeout(const Duration(seconds: 20));
+    final response = await ApiClient.get(uri, timeout: const Duration(seconds: 20));
     final decoded = jsonDecode(response.body);
 
     if (response.statusCode == 200) {
@@ -107,19 +107,16 @@ class IncidentReportService {
     String? remarks,
   }) async {
     final uri = Uri.parse('$_baseUrl/incident-reports/$reportId/status');
-    final response = await http.patch(
+    final response = await ApiClient.patch(
       uri,
-      headers: const {
-        'Accept': 'application/json',
-        'Content-Type': 'application/json',
-      },
-      body: jsonEncode({
+      body: {
         'user_id': userId,
         'status': status,
         if (remarks != null && remarks.trim().isNotEmpty)
           'remarks': remarks.trim(),
-      }),
-    ).timeout(const Duration(seconds: 20));
+      },
+      timeout: const Duration(seconds: 20),
+    );
 
     final decoded = jsonDecode(response.body);
     if (response.statusCode == 200 && decoded is Map<String, dynamic>) {
@@ -134,7 +131,7 @@ class IncidentReportService {
 
   static Future<String> fetchNextReferenceNumber() async {
     final uri = Uri.parse('$_baseUrl/incident-reports/next-reference');
-    final response = await http.get(uri).timeout(const Duration(seconds: 20));
+    final response = await ApiClient.get(uri, timeout: const Duration(seconds: 20));
     final decoded = jsonDecode(response.body);
 
     if (response.statusCode == 200 && decoded is Map<String, dynamic>) {
@@ -158,9 +155,7 @@ class IncidentReportService {
     final uri = Uri.parse('$_baseUrl/incident-reports')
         .replace(queryParameters: {'user_id': userId.toString()});
 
-    final response = await http
-        .get(uri, headers: {'Accept': 'application/json'})
-        .timeout(const Duration(seconds: 20));
+    final response = await ApiClient.get(uri, timeout: const Duration(seconds: 20));
 
     if (response.statusCode != 200) {
       throw Exception('Failed to load reports (${response.statusCode})');
@@ -183,9 +178,7 @@ class IncidentReportService {
       'official_barangay': officialBarangay,
     });
 
-    final response = await http
-        .get(uri, headers: {'Accept': 'application/json'})
-        .timeout(const Duration(seconds: 20));
+    final response = await ApiClient.get(uri, timeout: const Duration(seconds: 20));
 
     if (response.statusCode != 200) {
       throw Exception(

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Mail\OtpMail;
+use App\Models\ActivityLog;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -37,14 +38,20 @@ class UserController extends Controller
             ->first();
 
         if (! $user || ! Hash::check($request->password, $user->password)) {
+            $this->logFailedLogin($request->username, $user, 'wrong username/email or password', 'web portal');
+
             return back()->withErrors(['login' => 'Invalid username/email or password.']);
         }
 
         if ($user->account_status !== 'active') {
+            $this->logFailedLogin($request->username, $user, "account is {$user->account_status}", 'web portal');
+
             return back()->withErrors(['login' => 'Your account is inactive or suspended. Contact admin.']); //will add separate condition for suspended accounts if needed
         }
 
         if (! in_array($user->role, ['admin', 'official'])) {
+            $this->logFailedLogin($request->username, $user, 'residents cannot use the web portal', 'web portal');
+
             return back()->withErrors(['login' => 'You do not have access to this portal.']);
         }
 
@@ -52,11 +59,24 @@ class UserController extends Controller
         Session::put('user_name', $user->full_name);
         Session::put('user_role', $user->role);
 
+        ActivityLog::record('auth.login', 'Signed in to the web portal.', $user);
+
         return redirect('/dashboard');
+    }
+
+    private function logFailedLogin(string $login, ?User $user, string $reason, string $where): void
+    {
+        $description = $user
+            ? "Failed sign-in to the {$where}: {$reason}."
+            : "Failed sign-in to the {$where} with an unknown username/email.";
+
+        ActivityLog::record('auth.login_failed', $description, $user, $user, ['login' => $login, 'reason' => $reason]);
     }
 
     public function webLogout(Request $request)
     {
+        ActivityLog::record('auth.logout', 'Signed out of the web portal.');
+
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
@@ -119,6 +139,9 @@ class UserController extends Controller
                     'We were unable to send the reset code right now. Please check your internet connection or try again in a few minutes.'
                 );
         }
+
+        ActivityLog::record('auth.password_reset_requested', 'Requested a password reset code for the web portal.', $user);
+
         return redirect('/forgot-password/verify')
             ->with('success', 'A reset code has been sent to your email.');
     }
@@ -182,6 +205,8 @@ class UserController extends Controller
 
             Session::forget('password_reset_email');
             Session::forget('password_reset_expires_at');
+
+            ActivityLog::record('auth.password_reset', 'Reset the password with an emailed code (web portal).', $user);
 
             return redirect('/login')
                 ->with('success', 'Password reset successfully. Please sign in.');
@@ -254,7 +279,7 @@ class UserController extends Controller
             'password.regex' => 'Password must be at least 8 characters long and include both letters and numbers.',
         ]);
 
-        User::create([
+        $created = User::create([
             'full_name'      => $request->full_name,
             'username'       => $request->username,
             'original_username' => $request->username,
@@ -266,6 +291,13 @@ class UserController extends Controller
             'account_status' => 'active', // New users are active by default
             'password'       => Hash::make($request->password),
         ]);
+
+        ActivityLog::record(
+            'account.created',
+            "Created the {$created->role} account of {$created->full_name} (@{$created->username}).",
+            subject: $created,
+            properties: ['role' => $created->role, 'barangay' => $created->barangay],
+        );
 
         return redirect('/users')->with('success', 'User created successfully.');
     }
@@ -306,7 +338,26 @@ class UserController extends Controller
             $data['password'] = Hash::make($request->password);
         }
 
+        $tracked = ['full_name', 'username', 'email', 'phone_number', 'barangay', 'role'];
+        $before = $user->only($tracked);
+
         $user->update($data);
+
+        $changes = [];
+        foreach ($tracked as $field) {
+            if ((string) $before[$field] !== (string) $user->{$field}) {
+                $changes[$field] = ['from' => $before[$field], 'to' => $user->{$field}];
+            }
+        }
+
+        if ($changes || isset($data['password'])) {
+            ActivityLog::record(
+                'account.updated',
+                "Updated the account of {$user->full_name} (@{$user->username}).",
+                subject: $user,
+                properties: array_filter(['changes' => $changes, 'password_changed' => isset($data['password'])]),
+            );
+        }
 
         // Keep the session in sync if the admin edited their own account
         if ($user->id === Session::get('user_id')) {
@@ -326,7 +377,21 @@ class UserController extends Controller
             return back()->with('error', 'You cannot deactivate your own account while logged in.');
         }
 
+        $oldStatus = $user->account_status;
         $user->update(['account_status' => $request->account_status]);
+
+        if ($user->account_status !== 'active') {
+            $user->tokens()->delete();
+        }
+
+        if ($oldStatus !== $user->account_status) {
+            ActivityLog::record(
+                'account.status_changed',
+                "Changed the account status of {$user->full_name} (@{$user->username}) from {$oldStatus} to {$user->account_status}.",
+                subject: $user,
+                properties: ['from' => $oldStatus, 'to' => $user->account_status],
+            );
+        }
 
         return redirect('/users')->with('success', 'Account status updated.');
     }
@@ -338,6 +403,13 @@ class UserController extends Controller
         }
 
         $user->deleteAccount();
+
+        ActivityLog::record(
+            'account.deleted',
+            "Deleted the {$user->role} account of {$user->full_name} (@{$user->username}).",
+            subject: $user,
+            properties: ['role' => $user->role, 'email' => $user->email],
+        );
         return redirect('/users')->with('success', 'User deleted.');
     }
 
@@ -354,19 +426,28 @@ class UserController extends Controller
             ->first();
 
         if (! $user || $user->role === 'admin') {
+            $this->logFailedLogin($login, $user, 'admin accounts cannot use the mobile app', 'mobile app');
+
             return response()->json(['message' => 'Account not found.'], 401);
         }
 
         if (! Hash::check($request->password, $user->password)) {
+            $this->logFailedLogin($login, $user, 'wrong password', 'mobile app');
+
             return response()->json(['message' => 'Invalid username/email or password.'], 401);
         }
 
         if ($user->account_status !== 'active') {
+            $this->logFailedLogin($login, $user, "account is {$user->account_status}", 'mobile app');
+
             return response()->json(['message' => 'Your account is inactive or suspended. Contact admin.'], 403);
         }
 
+        ActivityLog::record('auth.login', 'Signed in to the mobile app.', $user);
+
         return response()->json([
             'message' => 'Login successful.',
+            'token'   => $user->createToken('mobile-app')->plainTextToken,
             'user'    => [
                 'id'                => $user->id,
                 'full_name'         => $user->full_name,
@@ -379,6 +460,15 @@ class UserController extends Controller
                 'profile_photo_url' => $this->profilePhotoUrl($user, $request),
             ],
         ]);
+    }
+
+    public function apiLogout(Request $request)
+    {
+        $request->user()->currentAccessToken()?->delete();
+
+        ActivityLog::record('auth.logout', 'Signed out of the mobile app.', $request->user());
+
+        return response()->json(['message' => 'Signed out.']);
     }
 
     public function apiSendForgotPasswordOtp(Request $request)
@@ -407,6 +497,8 @@ class UserController extends Controller
             return response()->json(['message' => 'Unable to send the verification code. Please try again.'], 500);
         }
 
+        ActivityLog::record('auth.password_reset_requested', 'Requested a password reset code in the mobile app.', $user);
+
         return response()->json(['message' => 'Verification code sent.', 'user_id' => $user->id]);
     }
 
@@ -434,17 +526,21 @@ class UserController extends Controller
         $user->update(['password' => Hash::make($request->password)]);
         Cache::forget("mobile_password_reset:{$user->id}");
 
+        // Whoever knew the old password is signed out everywhere.
+        $user->tokens()->delete();
+
+        ActivityLog::record('auth.password_reset', 'Reset the password with an emailed code (mobile app).', $user);
+
         return response()->json(['message' => 'Password reset successfully.']);
     }
 
     public function apiUpdateProfilePhoto(Request $request) //Mobile app endpoint to update the user's profile photo
     {
         $request->validate([
-            'user_id' => 'required|integer|exists:users,id',
             'photo'   => 'required|file|mimes:jpeg,jpg,png|max:10240',
         ]);
 
-        $user = User::find($request->user_id);
+        $user = $request->user();
 
         // Delete the old photo file (if any) so storage doesn't accumulate
         // orphaned images every time the user changes their picture.
@@ -455,6 +551,8 @@ class UserController extends Controller
         $path = $request->file('photo')->store('profile_photos', 'public');
 
         $user->update(['profile_photo_path' => $path]);
+
+        ActivityLog::record('account.photo_updated', 'Updated their profile photo in the mobile app.', $user, $user);
 
         return response()->json([
             'message'           => 'Profile photo updated.',
@@ -500,6 +598,8 @@ class UserController extends Controller
             'role'           => 'resident',
             'account_status' => 'active',
         ]);
+
+        ActivityLog::record('account.registered', 'Registered a resident account in the mobile app.', $user, $user, ['barangay' => $user->barangay]);
 
         return response()->json(['message' => 'Account created.', 'user' => $user], 201);
     }
@@ -648,6 +748,14 @@ class UserController extends Controller
 
         Cache::forget("pending_registration:{$token}");
 
+        ActivityLog::record(
+            'account.registered',
+            'Registered a resident account in the mobile app (email verified).',
+            $user,
+            $user,
+            ['barangay' => $user->barangay, 'valid_id_type' => $user->valid_id_type],
+        );
+
         // A welcome email is nice to have; never fail the registration over it.
         try {
             Mail::to($user->email)->send(new \App\Mail\WelcomeMail($user->full_name, (string) $user->username, (string) $user->barangay));
@@ -718,11 +826,7 @@ class UserController extends Controller
 
     public function apiSendPasswordChangeOtp(Request $request) //Mobile app endpoint to send an OTP for password change
     {
-        $request->validate([
-            'user_id' => 'required|integer|exists:users,id',
-        ]);
-
-        $user = User::find($request->user_id);
+        $user = $request->user();
 
         $otp             = str_pad(random_int(0, 999999), 6, '0', STR_PAD_LEFT);
         $expiresAtCarbon = now()->addMinutes(5);
@@ -740,7 +844,6 @@ class UserController extends Controller
     public function apiVerifyPasswordChangeOtp(Request $request) //Mobile app endpoint to verify the OTP and change the password
     {
         $request->validate([
-            'user_id'      => 'required|integer|exists:users,id',
             'otp'          => 'required|string|size:6',
             'new_password' => [
                 'required',
@@ -752,7 +855,8 @@ class UserController extends Controller
             'new_password.regex' => 'Password must be at least 8 characters and include both letters and numbers.',
         ]);
 
-        $pending = Cache::get("password_change:{$request->user_id}");
+        $user = $request->user();
+        $pending = Cache::get("password_change:{$user->id}");
 
         if (! $pending) {
             return response()->json(['message' => 'Verification code expired. Please request a new one.'], 422);
@@ -763,15 +867,20 @@ class UserController extends Controller
         }
 
         if (now()->isAfter($pending['otp_expires_at'])) {
-            Cache::forget("password_change:{$request->user_id}");
+            Cache::forget("password_change:{$user->id}");
 
             return response()->json(['message' => 'Verification code expired. Please request a new one.'], 422);
         }
 
-        $user = User::find($request->user_id);
         $user->update(['password' => Hash::make($request->new_password)]);
 
-        Cache::forget("password_change:{$request->user_id}");
+        Cache::forget("password_change:{$user->id}");
+
+        // Other phones signed in to this account must sign in again with the new password.
+        $current = $user->currentAccessToken();
+        $user->tokens()->when($current, fn ($tokens) => $tokens->where('id', '!=', $current->id))->delete();
+
+        ActivityLog::record('auth.password_changed', 'Changed their password in the mobile app.', $user);
 
         return response()->json(['message' => 'Password updated successfully.']);
     }
@@ -781,11 +890,7 @@ class UserController extends Controller
     // that code plus their current password. Officials are managed by the admin.
     public function apiSendDeleteAccountOtp(Request $request)
     {
-        $request->validate([
-            'user_id' => 'required|integer|exists:users,id',
-        ]);
-
-        $user = User::find($request->user_id);
+        $user = $request->user();
 
         if ($user->role !== 'resident') {
             return response()->json(['message' => 'Only resident accounts can be deleted from the app. Contact the administrator.'], 403);
@@ -814,12 +919,11 @@ class UserController extends Controller
     public function apiDeleteAccount(Request $request)
     {
         $request->validate([
-            'user_id'  => 'required|integer|exists:users,id',
             'otp'      => 'required|string|size:6',
             'password' => 'required|string',
         ]);
 
-        $user = User::find($request->user_id);
+        $user = $request->user();
 
         if ($user->role !== 'resident') {
             return response()->json(['message' => 'Only resident accounts can be deleted from the app. Contact the administrator.'], 403);
@@ -842,6 +946,10 @@ class UserController extends Controller
         }
 
         Cache::forget("account_delete:{$user->id}");
+
+        // Logged first so the entry links to the account; the copied name survives the delete.
+        ActivityLog::record('account.deleted', 'Deleted their own resident account in the mobile app.', $user, $user, ['email' => $user->email]);
+
         $user->deleteAccount();
 
         return response()->json(['message' => 'Your account has been deleted.']);

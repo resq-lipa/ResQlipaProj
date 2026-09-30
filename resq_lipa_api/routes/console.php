@@ -188,7 +188,7 @@ Artisan::command('data:reset-test {--dry-run : Only show what would be deleted}'
     // them, and their uploaded files. Admin accounts, barangays and settings
     // stay. deploy.sh's backups in ~/backups are the way back.
     $admins = \App\Models\User::where('role', 'admin')->get(['id', 'full_name', 'email', 'profile_photo_path']);
-    $tables = ['incident_status_logs', 'notifications', 'ai_training_samples', 'device_tokens', 'incident_reports'];
+    $tables = ['incident_status_logs', 'notifications', 'ai_training_samples', 'device_tokens', 'incident_reports', 'activity_logs', 'personal_access_tokens'];
     $folders = ['incident_photos', 'registrations', 'profile_photos'];
     $disk = \Illuminate\Support\Facades\Storage::disk('public');
 

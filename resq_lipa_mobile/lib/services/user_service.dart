@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
 import '../config.dart';
+import 'api_client.dart';
 
 class UserService {
   static String get _baseUrl => '${AppConfig.baseUrl}/api';
@@ -18,10 +19,7 @@ class UserService {
     request.fields['user_id'] = userId.toString();
     request.files.add(await http.MultipartFile.fromPath('photo', photo.path));
 
-    final streamedResponse = await request.send().timeout(
-      const Duration(seconds: 30),
-    );
-    final response = await http.Response.fromStream(streamedResponse);
+    final response = await ApiClient.sendMultipart(request, timeout: const Duration(seconds: 30));
     final body = jsonDecode(response.body) as Map<String, dynamic>;
 
     if (response.statusCode == 200) {
@@ -39,13 +37,7 @@ class UserService {
   }) async {
     final uri = Uri.parse('$_baseUrl/profile/password/send-otp');
 
-    final response = await http
-        .post(
-          uri,
-          headers: {'Content-Type': 'application/json'},
-          body: jsonEncode({'user_id': userId}),
-        )
-        .timeout(const Duration(seconds: 30));
+    final response = await ApiClient.post(uri, body: {'user_id': userId}, timeout: const Duration(seconds: 30));
 
     final body = jsonDecode(response.body) as Map<String, dynamic>;
 
@@ -66,17 +58,11 @@ class UserService {
   }) async {
     final uri = Uri.parse('$_baseUrl/profile/password/verify-otp');
 
-    final response = await http
-        .post(
-          uri,
-          headers: {'Content-Type': 'application/json'},
-          body: jsonEncode({
-            'user_id': userId,
-            'otp': otp,
-            'new_password': newPassword,
-          }),
-        )
-        .timeout(const Duration(seconds: 30));
+    final response = await ApiClient.post(
+      uri,
+      body: {'user_id': userId, 'otp': otp, 'new_password': newPassword},
+      timeout: const Duration(seconds: 30),
+    );
 
     final body = jsonDecode(response.body) as Map<String, dynamic>;
 
@@ -87,13 +73,11 @@ class UserService {
 
   /// Step 1 of deleting a resident account: emails a one-time code.
   static Future<void> sendDeleteAccountOtp({required int userId}) async {
-    final response = await http
-        .post(
-          Uri.parse('$_baseUrl/profile/delete/send-otp'),
-          headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
-          body: jsonEncode({'user_id': userId}),
-        )
-        .timeout(const Duration(seconds: 30));
+    final response = await ApiClient.post(
+      Uri.parse('$_baseUrl/profile/delete/send-otp'),
+      body: {'user_id': userId},
+      timeout: const Duration(seconds: 30),
+    );
 
     final body = jsonDecode(response.body) as Map<String, dynamic>;
     if (response.statusCode != 200) {
@@ -108,13 +92,11 @@ class UserService {
     required String otp,
     required String password,
   }) async {
-    final response = await http
-        .post(
-          Uri.parse('$_baseUrl/profile/delete'),
-          headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
-          body: jsonEncode({'user_id': userId, 'otp': otp, 'password': password}),
-        )
-        .timeout(const Duration(seconds: 30));
+    final response = await ApiClient.post(
+      Uri.parse('$_baseUrl/profile/delete'),
+      body: {'user_id': userId, 'otp': otp, 'password': password},
+      timeout: const Duration(seconds: 30),
+    );
 
     final body = jsonDecode(response.body) as Map<String, dynamic>;
     if (response.statusCode != 200) {

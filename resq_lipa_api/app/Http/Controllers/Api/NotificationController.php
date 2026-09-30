@@ -8,31 +8,16 @@ use App\Models\Notification;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
+// The signed-in user's own notifications (see App\Http\Middleware\ResolveApiUser).
 class NotificationController extends Controller
 {
     /**
-     * GET /api/notifications?barangay=Balete&user_id=1
-     * Every notification for the given user, newest first.
-     *
-     * barangay is intentionally NOT validated as required here — if it's
-     * missing or empty (e.g. official record has no barangay set yet), we
-     * just return an empty list rather than a 422, so the app can always
-     * show a clean "No notifications yet" instead of an error screen.
+     * GET /api/notifications
+     * Every notification for the signed-in user, newest first.
      */
     public function index(Request $request): JsonResponse
     {
-        $barangay = trim((string) $request->query('barangay', ''));
-        $userId = (int) $request->query('user_id', 0);
-
-        if ($userId <= 0) {
-            return response()->json([
-                'success' => true,
-                'unread_count' => 0,
-                'notifications' => [],
-            ]);
-        }
-
-        $notifications = Notification::where('user_id', $userId)
+        $notifications = Notification::where('user_id', $request->user()->id)
             ->whereNull('cleared_at')
             ->orderByDesc('created_at')
             ->get();
@@ -45,18 +30,11 @@ class NotificationController extends Controller
     }
 
     /**
-     * POST /api/notifications/{id}/read?barangay=Balete
+     * POST /api/notifications/{id}/read
      */
     public function markAsRead(Request $request, int $id): JsonResponse
     {
-        $barangay = trim((string) $request->query('barangay', ''));
-        $userId = (int) $request->query('user_id', 0);
-
-        if ($userId <= 0) {
-            return response()->json(['success' => false], 200);
-        }
-
-        $notification = Notification::where('user_id', $userId)
+        $notification = Notification::where('user_id', $request->user()->id)
             ->whereNull('cleared_at')
             ->find($id);
 
@@ -73,18 +51,11 @@ class NotificationController extends Controller
     }
 
     /**
-     * POST /api/notifications/read-all?barangay=Balete
+     * POST /api/notifications/read-all
      */
     public function markAllAsRead(Request $request): JsonResponse
     {
-        $barangay = trim((string) $request->query('barangay', ''));
-        $userId = (int) $request->query('user_id', 0);
-
-        if ($userId <= 0) {
-            return response()->json(['success' => true]);
-        }
-
-        Notification::where('user_id', $userId)
+        Notification::where('user_id', $request->user()->id)
             ->whereNull('cleared_at')
             ->where('is_read', false)
             ->update(['is_read' => true]);
@@ -94,14 +65,7 @@ class NotificationController extends Controller
 
     public function clearAll(Request $request): JsonResponse
     {
-        $barangay = trim((string) $request->query('barangay', ''));
-        $userId = (int) $request->query('user_id', 0);
-
-        if ($userId <= 0) {
-            return response()->json(['success' => true]);
-        }
-
-        Notification::where('user_id', $userId)
+        Notification::where('user_id', $request->user()->id)
             ->whereNull('cleared_at')
             ->update([
                 'is_read' => true,
@@ -112,18 +76,11 @@ class NotificationController extends Controller
     }
 
     /**
-     * GET /api/notifications/unread-count?barangay=Balete
+     * GET /api/notifications/unread-count
      */
     public function unreadCount(Request $request): JsonResponse
     {
-        $barangay = trim((string) $request->query('barangay', ''));
-        $userId = (int) $request->query('user_id', 0);
-
-        if ($userId <= 0) {
-            return response()->json(['count' => 0]);
-        }
-
-        $count = Notification::where('user_id', $userId)
+        $count = Notification::where('user_id', $request->user()->id)
             ->whereNull('cleared_at')
             ->where('is_read', false)
             ->count();

@@ -392,6 +392,8 @@
             if (pending) { applyUpdate(); return; }
             try {
                 const res = await fetch('/live/stamp', { headers: { 'Accept': 'application/json' }, cache: 'no-store' });
+                // Signed out (e.g. the account was deactivated): show the login page and its message.
+                if (res.redirected && new URL(res.url).pathname === '/login') { window.location.href = '/login'; return; }
                 if (!res.ok) return;
                 const { stamp } = await res.json();
                 if (baseline === null) { baseline = stamp; return; }

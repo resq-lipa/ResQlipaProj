@@ -19,6 +19,22 @@ class NlpClassifierService
         $this->fallbackThreshold = (float) config('services.nlp.gemini_fallback_threshold', 0.60);
     }
 
+    // cPanel's Python wrapper (set_env_vars.py) reads HOME, which web requests
+    // don't have, and crashed before the model loaded. Pass it explicitly.
+    private function processEnvironment(): array
+    {
+        $home = getenv('HOME') ?: ($_SERVER['HOME'] ?? null);
+
+        if (! $home && function_exists('posix_getpwuid') && function_exists('posix_geteuid')) {
+            $home = posix_getpwuid(posix_geteuid())['dir'] ?? null;
+        }
+
+        return array_filter([
+            'HOME' => $home,
+            'PYTHONIOENCODING' => 'utf-8',
+        ]);
+    }
+
     private function resolvePythonPath(): string
     {
         $configuredPath = trim((string) config('services.nlp.python_path', ''));
@@ -48,7 +64,7 @@ class NlpClassifierService
     // 'needs_gemini' so ai:classify-pending can ask Gemini in the background.
     public function classify(string $text, bool $allowGemini = true): array
     {
-        $process = new Process([$this->pythonPath, $this->scriptPath, $text]);
+        $process = new Process([$this->pythonPath, $this->scriptPath, $text], null, $this->processEnvironment());
         $process->setTimeout(10);
 
         try {

@@ -6,8 +6,9 @@ use App\Models\AiTrainingSample;
 use App\Models\IncidentReport;
 
 // Finishes the classification of reports the local model wasn't confident
-// about. Runs from the scheduler (ai:classify-pending, every minute) instead
-// of during submission, because Gemini can take 10+ seconds to answer.
+// about. Runs for each new report right after its response is sent (so the
+// resident isn't kept waiting on Gemini), and from the scheduler
+// (ai:classify-pending) to retry reports that failed or were missed.
 class PendingGeminiClassificationService
 {
     public const MAX_ATTEMPTS = 3;
@@ -33,38 +34,63 @@ class PendingGeminiClassificationService
             ->get();
 
         foreach ($reports as $report) {
-            // Claim the report so an overlapping run can't process it twice.
-            $claimed = IncidentReport::whereKey($report->id)
-                ->where('gemini_status', 'pending')
-                ->where('gemini_attempts', $report->gemini_attempts)
-                ->update(['gemini_attempts' => $report->gemini_attempts + 1]);
+            $outcome = $this->attempt($report);
 
-            if (! $claimed) {
+            if ($outcome === null) {
                 continue;
             }
-
-            $report->gemini_attempts++;
-
-            if ($this->classify($report)) {
+            if ($outcome === 'done') {
                 $summary['done']++;
                 continue;
             }
 
             $summary['errors'][] = "Report {$report->id}: {$this->gemini->lastError}";
-
-            if ($report->gemini_attempts >= self::MAX_ATTEMPTS) {
-                $report->update(['gemini_status' => 'failed']);
-                $summary['failed']++;
-            } else {
-                $summary['retry']++;
-            }
+            $summary[$outcome]++;
 
             // Gemini is down or slow; stop instead of waiting out the timeout
-            // on every remaining report. They'll be retried next minute.
+            // on every remaining report. They'll be retried on the next run.
             break;
         }
 
         return $summary;
+    }
+
+    /** Re-checks one report now, e.g. right after it was submitted. */
+    public function processReport(int $reportId): void
+    {
+        $report = IncidentReport::find($reportId);
+
+        if ($report && $report->gemini_status === 'pending' && $this->gemini->isEnabled()) {
+            $this->attempt($report);
+        }
+    }
+
+    /** @return 'done'|'retry'|'failed'|null null when another run already has the report */
+    private function attempt(IncidentReport $report): ?string
+    {
+        // Claim the report so an overlapping run can't process it twice.
+        $claimed = IncidentReport::whereKey($report->id)
+            ->where('gemini_status', 'pending')
+            ->where('gemini_attempts', $report->gemini_attempts)
+            ->update(['gemini_attempts' => $report->gemini_attempts + 1]);
+
+        if (! $claimed) {
+            return null;
+        }
+
+        $report->gemini_attempts++;
+
+        if ($this->classify($report)) {
+            return 'done';
+        }
+
+        if ($report->gemini_attempts >= self::MAX_ATTEMPTS) {
+            $report->update(['gemini_status' => 'failed']);
+
+            return 'failed';
+        }
+
+        return 'retry';
     }
 
     private function classify(IncidentReport $report): bool

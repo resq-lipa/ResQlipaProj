@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Services\NlpClassifierService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
 use ReflectionMethod;
 use Tests\TestCase;
 
@@ -87,5 +88,37 @@ class ClassificationLockTest extends TestCase
 
         $this->withSession($session)->post("/incidents/{$waiting->id}/status", ['status' => 'resolved'])->assertRedirect();
         $this->assertSame('pending', $waiting->fresh()->status);
+    }
+
+    public function test_a_low_confidence_report_is_rechecked_right_after_it_is_saved(): void
+    {
+        // The local model can't run, so the report waits for the AI fallback.
+        config([
+            'services.nlp.python_path' => 'python-that-does-not-exist',
+            'services.gemini.enabled' => true,
+            'services.gemini.api_key' => 'fake-key',
+        ]);
+        Http::fake(['generativelanguage.googleapis.com/*' => Http::response([
+            'candidates' => [['content' => ['parts' => [['text' => '{"category":"Crime / Theft","confidence":0.97,"reason":"akyat bahay is burglary"}']]]]],
+        ])]);
+
+        $resident = $this->makeUser('resident', 'maria');
+
+        $id = $this->withToken($resident->createToken('mobile-app')->plainTextToken)
+            ->postJson('/api/incident-reports', [
+                'description' => 'May akyat bahay',
+                'category' => 'Flood',
+                'location_mode' => 'GPS',
+                'latitude' => 13.94,
+                'longitude' => 121.16,
+            ])
+            ->assertCreated()
+            ->json('data.id');
+
+        $report = IncidentReport::find($id);
+        $this->assertSame('done', $report->gemini_status);
+        $this->assertSame('Crime / Theft', $report->category);
+        $this->assertSame('gemini_fallback', $report->ai_source);
+        Http::assertSentCount(1);
     }
 }

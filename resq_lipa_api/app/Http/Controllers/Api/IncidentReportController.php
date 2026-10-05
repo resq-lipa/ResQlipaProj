@@ -275,6 +275,14 @@ class IncidentReportController extends Controller
             ]);
         }
 
+        // Low confidence: ask the AI fallback right after the response is sent,
+        // so the resident isn't kept waiting and officials aren't locked out
+        // for long. The scheduler retries it if this attempt fails.
+        if ($report->gemini_status === 'pending') {
+            $reportId = $report->id;
+            dispatch(fn () => app(\App\Services\PendingGeminiClassificationService::class)->processReport($reportId))->afterResponse();
+        }
+
         ActivityLog::record(
             'report.submitted',
             "Submitted report {$report->reference_number} ({$report->category})"

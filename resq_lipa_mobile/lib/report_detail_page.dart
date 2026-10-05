@@ -85,6 +85,8 @@ class _ReportDetailPageState extends State<ReportDetailPage> {
   String get _status => _field(['status'], 'pending').toLowerCase();
   String get _dismissalReason => _field(['dismissal_reason'], '');
   String get _resolutionNote => _field(['resolution_note'], '');
+  // Low-confidence reports wait for the AI re-check before officials can act on them.
+  bool get _awaitingClassification => _field(['gemini_status'], '') == 'pending';
   bool get _isFlaggedFalse => _report['is_flagged_false'] == true || _report['is_flagged_false']?.toString() == '1';
 
   double? get _latitude {
@@ -621,7 +623,34 @@ class _ReportDetailPageState extends State<ReportDetailPage> {
               ),
             ),
           ],
-          if (canChange) ...[
+          if (canChange && _awaitingClassification) ...[
+            const SizedBox(height: 14),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFFF8E1),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: const Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFFB26A00)),
+                  ),
+                  SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'The AI is still checking the category of this report. You can update its status once it finishes, usually within a few minutes.',
+                      style: TextStyle(fontSize: 12, color: Color(0xFF8A5300), fontWeight: FontWeight.w600, height: 1.35),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ] else if (canChange) ...[
             const SizedBox(height: 14),
             SizedBox(
               width: double.infinity,

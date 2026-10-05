@@ -402,6 +402,7 @@ Route::middleware('auth.session')->group(function () {
             'incident' => $incident->load('statusLogs.updater:id,full_name,role'),
             'canUpdateStatus' => $statuses->canUpdate($user, $incident),
             'nextStatuses' => $statuses->nextStatuses($incident),
+            'awaitingClassification' => $statuses->awaitingClassification($incident),
         ]);
     })->name('incidents.show');
 

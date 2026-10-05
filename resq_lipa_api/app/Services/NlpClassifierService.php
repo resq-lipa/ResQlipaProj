@@ -143,22 +143,25 @@ class NlpClassifierService
 
     private function classifyWithKeywords(string $text): ?array
     {
-        $normalized = strtolower($text);
+        // Whole words and phrases only: matching inside words read "bahay" (house) as "baha" (flood).
+        $words = ' ' . trim(preg_replace('/[^a-z0-9ñ]+/u', ' ', mb_strtolower($text))) . ' ';
 
         $rules = [
             'Fire' => [
-                'sunog', 'nasusunog', 'fire', 'smoke', 'usok', 'apoy', 'burning',
+                'sunog', 'nasusunog', 'nasunog', 'fire', 'smoke', 'usok', 'apoy', 'burning',
             ],
             'Accident' => [
-                'accident', 'bangga', 'nabangga', 'crash', 'collision', 'sagasa', 'nasagasaan',
+                'accident', 'aksidente', 'bangga', 'nabangga', 'banggaan', 'crash', 'collision', 'sagasa', 'nasagasaan',
             ],
             'Medical Emergency' => [
                 'medical', 'ambulance', 'hinimatay', 'fainted', 'stroke', 'heart attack',
                 'dugo', 'bleeding', 'injured', 'sugat', 'emergency',
             ],
             'Crime / Theft' => [
-                'crime', 'nakaw', 'nanakaw', 'theft', 'robbery', 'holdap', 'snatching',
-                'attack', 'assault',
+                'crime', 'nakaw', 'nanakaw', 'ninakaw', 'nagnakaw', 'magnanakaw', 'pagnanakaw',
+                'akyat bahay', 'nanloob', 'pinasok ang bahay', 'theft', 'robbery', 'burglary', 'burglar',
+                'break in', 'stolen', 'holdap', 'holdaper', 'hold up', 'holdup', 'snatching', 'snatcher',
+                'dinukot', 'attack', 'assault',
             ],
             'Traffic Obstruction' => [
                 'traffic', 'barado', 'blocked', 'obstruction', 'buhol', 'road block',
@@ -167,7 +170,7 @@ class NlpClassifierService
                 'disaster', 'landslide', 'bagyo', 'storm', 'typhoon', 'collapsed',
             ],
             'Flood' => [
-                'flood', 'baha', 'binaha',
+                'flood', 'flooding', 'baha', 'bumaha', 'binaha', 'binabaha',
             ],
             'Earthquake' => [
                 'earthquake', 'lindol',
@@ -185,7 +188,7 @@ class NlpClassifierService
 
         foreach ($rules as $category => $keywords) {
             foreach ($keywords as $keyword) {
-                if (str_contains($normalized, $keyword)) {
+                if (str_contains($words, ' ' . $keyword . ' ')) {
                     return [
                         'category' => $category,
                         'confidence' => 0.85,

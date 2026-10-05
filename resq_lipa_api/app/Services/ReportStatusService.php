@@ -54,6 +54,14 @@ class ReportStatusService
         return $routedTo !== '' && $routedTo === mb_strtolower(trim((string) $user->barangay));
     }
 
+    public const AWAITING_CLASSIFICATION_MESSAGE = 'The AI is still checking the category of this report. You can update its status once it finishes, usually within a few minutes.';
+
+    /** Low-confidence reports wait for the AI fallback, so their category is final before anyone acts on them. */
+    public function awaitingClassification(IncidentReport $report): bool
+    {
+        return $report->gemini_status === 'pending';
+    }
+
     /**
      * @throws StatusChangeException with a message fit to show the user
      */
@@ -64,6 +72,9 @@ class ReportStatusService
         }
         if (! $this->canUpdate($user, $report)) {
             throw new StatusChangeException('This report is not assigned to your barangay.', 403);
+        }
+        if ($this->awaitingClassification($report)) {
+            throw new StatusChangeException(self::AWAITING_CLASSIFICATION_MESSAGE, 409);
         }
 
         $oldStatus = $report->status ?: 'pending';

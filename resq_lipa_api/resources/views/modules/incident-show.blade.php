@@ -115,7 +115,12 @@
                     <span class="rounded-full px-3 py-1 text-xs font-black {{ $statusStyles[$status] ?? 'bg-slate-100 text-slate-700' }}">{{ $statusLabels[$status] ?? ucfirst($status) }}</span>
                 </div>
 
-                @if($canUpdateStatus && count($nextStatuses))
+                @if($canUpdateStatus && count($nextStatuses) && $awaitingClassification)
+                    <div class="flex items-start gap-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+                        <svg class="mt-0.5 h-4 w-4 shrink-0 animate-spin" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg>
+                        <span>{{ \App\Services\ReportStatusService::AWAITING_CLASSIFICATION_MESSAGE }} This page updates by itself.</span>
+                    </div>
+                @elseif($canUpdateStatus && count($nextStatuses))
                     <form method="POST" action="{{ route('incidents.status', $incident) }}" class="grid gap-3"
                           onsubmit="const s = this.querySelector('input[name=status]:checked'); return !s || s.value === 'reviewing' || confirm('Mark this report as ' + s.dataset.label + '? This is final and the resident will be notified.');">
                         @csrf

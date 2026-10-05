@@ -27,7 +27,7 @@ class DataQualityService
             ->selectRaw("count(*) filter (where ai_source = 'ml' and coalesce(ml_confidence, ai_confidence, 0) >= ?) as model_confident", [$threshold])
             ->selectRaw('count(*) filter (where ml_confidence is not null and ml_confidence < ?) as low_confidence', [$threshold])
             ->selectRaw("count(*) filter (where ai_source = 'gemini_fallback') as rechecked")
-            ->selectRaw("count(*) filter (where ai_source in ('ml_unavailable', 'ml_timeout', 'ml_invalid_output')) as model_unavailable")
+            ->selectRaw("count(*) filter (where ml_status in ('failed', 'timeout', 'invalid_output')) as model_unavailable")
             ->selectRaw('count(*) filter (where is_flagged_false = true) as flagged_false')
             ->selectRaw("count(*) filter (where gemini_status = 'pending') as awaiting_recheck")
             ->selectRaw("count(*) filter (where gemini_status = 'failed') as recheck_failed")

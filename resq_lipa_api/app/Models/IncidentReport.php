@@ -19,7 +19,7 @@ class IncidentReport extends Model
         'status', 'status_updated_at', 'status_updated_by',
         'resolution_note', 'dismissal_reason',
         'ai_category', 'ai_confidence', 'is_flagged_false',
-        'ai_source', 'ai_reason', 'ml_category', 'ml_confidence',
+        'ai_source', 'ai_reason', 'ml_status', 'ml_category', 'ml_confidence',
         'gemini_status', 'gemini_attempts',
     ];
 

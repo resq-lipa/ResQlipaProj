@@ -236,8 +236,9 @@ class IncidentReportController extends Controller
             'ai_confidence'     => $result['confidence'],
             'ai_source'         => $result['source'] ?? 'ml',
             'ai_reason'         => $result['reason'] ?? null,
-            'ml_category'       => $result['ml_category'] ?? $result['model_category'] ?? null,
-            'ml_confidence'     => $result['ml_confidence'] ?? $result['model_confidence'] ?? null,
+            'ml_status'         => $result['ml_status'] ?? null,
+            'ml_category'       => $result['ml_category'] ?? null,
+            'ml_confidence'     => $result['ml_confidence'] ?? null,
             'is_flagged_false'  => $isFalseReport,
             'gemini_status'     => ! empty($result['needs_gemini']) ? 'pending' : null,
         ];

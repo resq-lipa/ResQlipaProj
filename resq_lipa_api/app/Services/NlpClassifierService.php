@@ -54,52 +54,23 @@ class NlpClassifierService
         try {
             $process->run();
         } catch (ProcessTimedOutException $e) {
-            Log::warning('NLP classifier timed out.', [
-                'timeout_seconds' => 10,
-            ]);
-
-            return $this->fallbackClassify($text, $allowGemini, [
-                'category' => 'Other',
-                'confidence' => 0.0,
-                'source' => 'ml_timeout',
-                'error' => 'NLP timeout',
-            ]);
+            return $this->modelFailed('timeout', 'The model took longer than 10 seconds.', $text, $allowGemini);
         }
 
         $output = trim($process->getOutput());
-        $errorOutput = trim($process->getErrorOutput());
 
-        if (!$process->isSuccessful() || $output === '') {
-            if ($errorOutput !== '') {
-                Log::warning('NLP classifier failed.', [
-                    'error' => $errorOutput,
-                ]);
-            }
-
-            return $this->fallbackClassify($text, $allowGemini, [
-                'category' => 'Other',
-                'confidence' => 0.0,
-                'source' => 'ml_unavailable',
-                'error' => 'NLP unavailable',
-            ]);
+        if (! $process->isSuccessful() || $output === '') {
+            return $this->modelFailed('failed', trim($process->getErrorOutput()) ?: 'The model exited without an answer.', $text, $allowGemini);
         }
 
         $result = json_decode($output, true);
 
-        if (!$result || !isset($result['category'])) {
-            Log::warning('NLP classifier returned non-JSON output.', [
-                'output' => trim($output),
-            ]);
-
-            return $this->fallbackClassify($text, $allowGemini, [
-                'category' => 'Other',
-                'confidence' => 0.0,
-                'source' => 'ml_invalid_output',
-                'error' => 'NLP unavailable',
-            ]);
+        if (! $result || ! isset($result['category'])) {
+            return $this->modelFailed('invalid_output', 'Unexpected model output: ' . mb_substr($output, 0, 300), $text, $allowGemini);
         }
 
         $result['source'] = 'ml';
+        $result['ml_status'] = 'ok';
         $result['ml_category'] = $result['category'] ?? null;
         $result['ml_confidence'] = $result['confidence'] ?? 0;
 
@@ -110,14 +81,36 @@ class NlpClassifierService
         return $this->fallbackClassify($text, $allowGemini, $result);
     }
 
+    // The model could not answer. Logged as an error so it shows even with LOG_LEVEL=error;
+    // the report keeps empty model fields and an ml_status saying why.
+    private function modelFailed(string $status, string $message, string $text, bool $allowGemini): array
+    {
+        Log::error('NLP classifier could not run.', [
+            'status' => $status,
+            'python' => $this->pythonPath,
+            'error' => mb_substr($message, -2000),
+        ]);
+
+        return $this->fallbackClassify($text, $allowGemini, [
+            'category' => 'Other',
+            'confidence' => 0.0,
+            'source' => 'ml_' . ($status === 'failed' ? 'unavailable' : $status),
+            'ml_status' => $status,
+            'ml_category' => null,
+            'ml_confidence' => null,
+            'error' => 'NLP unavailable',
+        ]);
+    }
+
     private function fallbackClassify(string $text, bool $allowGemini, array $mlResult): array
     {
         $gemini = app(GeminiIncidentClassifierService::class);
 
         if ($allowGemini && ($geminiResult = $gemini->classify($text, $mlResult))) {
             return array_merge($geminiResult, [
-                'ml_category' => $mlResult['category'] ?? null,
-                'ml_confidence' => $mlResult['confidence'] ?? 0,
+                'ml_status' => $mlResult['ml_status'] ?? null,
+                'ml_category' => $mlResult['ml_category'] ?? null,
+                'ml_confidence' => $mlResult['ml_confidence'] ?? null,
             ]);
         }
 
@@ -131,10 +124,9 @@ class NlpClassifierService
     {
         if ($quickResult = $this->classifyWithKeywords($text)) {
             $quickResult['source'] = 'keyword_low_confidence_fallback';
-            $quickResult['model_category'] = $mlResult['category'] ?? null;
-            $quickResult['model_confidence'] = $mlResult['confidence'] ?? 0;
-            $quickResult['ml_category'] = $mlResult['category'] ?? null;
-            $quickResult['ml_confidence'] = $mlResult['confidence'] ?? 0;
+            $quickResult['ml_status'] = $mlResult['ml_status'] ?? null;
+            $quickResult['ml_category'] = $mlResult['ml_category'] ?? null;
+            $quickResult['ml_confidence'] = $mlResult['ml_confidence'] ?? null;
             return $quickResult;
         }
 

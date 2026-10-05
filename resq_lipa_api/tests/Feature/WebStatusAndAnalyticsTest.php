@@ -124,7 +124,7 @@ class WebStatusAndAnalyticsTest extends TestCase
     {
         $this->makeReport(['ai_source' => 'ml', 'ml_confidence' => 0.95, 'photos' => ['incident_photos/a.jpg']]);
         $this->makeReport(['latitude' => null, 'longitude' => null, 'barangay' => null, 'assigned_barangay' => null,
-            'description' => 'sunog', 'ai_source' => 'ml_unavailable']);
+            'description' => 'sunog', 'ai_source' => 'keyword_low_confidence_fallback', 'ml_status' => 'failed']);
 
         $summary = app(DataQualityService::class)->summary();
         $completeness = collect($summary['completeness'])->keyBy('label');

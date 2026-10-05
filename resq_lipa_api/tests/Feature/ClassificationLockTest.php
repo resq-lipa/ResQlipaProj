@@ -119,6 +119,9 @@ class ClassificationLockTest extends TestCase
         $this->assertSame('done', $report->gemini_status);
         $this->assertSame('Crime / Theft', $report->category);
         $this->assertSame('gemini_fallback', $report->ai_source);
+        $this->assertSame('failed', $report->ml_status);
+        $this->assertNull($report->ml_category);
+        $this->assertNull($report->ml_confidence);
         Http::assertSentCount(1);
     }
 }

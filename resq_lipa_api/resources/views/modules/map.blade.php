@@ -16,53 +16,53 @@
     .map-toggle { display: flex; align-items: center; gap: .5rem; font-size: 12px; font-weight: 800; color: #475569; cursor: pointer; }
     .map-btn { display: inline-flex; align-items: center; justify-content: center; gap: .35rem; border-radius: .5rem; padding: .45rem .7rem; font-size: 12px; font-weight: 800; }
     .leaflet-popup-content { margin: 12px 14px; min-width: 220px; }
+    .map-filter { border-radius: .5rem; border: 1px solid #cbd5e1; background: #fff; padding: .4rem .6rem; font-size: 13px; color: #334155; }
+    .map-stat { display: inline-flex; align-items: baseline; gap: .3rem; border-radius: .5rem; background: #f8fafc; padding: .3rem .6rem; font-size: 11px; font-weight: 700; color: #64748b; }
+    .map-stat strong { font-size: 15px; font-weight: 900; }
 </style>
 
 <div class="relative -mx-8 -mb-8 h-[calc(100vh-4rem)] overflow-hidden">
 
     <div id="leafletMap" class="absolute inset-0 z-0"></div>
 
-    <!-- Title + filters (top-left) -->
-    <div class="pointer-events-none absolute left-6 right-6 top-6 z-10 lg:right-auto lg:w-80">
-        <div class="pointer-events-auto">
-            <div class="mb-3 p-1">
-                <h1 class="mb-1 text-2xl font-extrabold text-slate-900" style="text-shadow: 0 1px 3px rgba(255,255,255,.9);">Interactive Map</h1>
-                <p class="text-slate-500" style="text-shadow: 0 1px 3px rgba(255,255,255,.9);">Incident monitoring across Lipa City · <span class="inline-flex items-center gap-1 font-bold text-emerald-600"><span class="h-2 w-2 rounded-full bg-emerald-500"></span>Live</span></p>
+    <!-- Top bar: title, filters, counts -->
+    <div class="pointer-events-none absolute left-4 right-4 top-4 z-10">
+        <div id="topBar" class="map-panel pointer-events-auto flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
+            <div class="mr-1">
+                <h1 class="text-lg font-extrabold leading-tight text-slate-900">Interactive Map</h1>
+                <p class="text-xs text-slate-500">Lipa City · <span class="inline-flex items-center gap-1 font-bold text-emerald-600"><span class="h-2 w-2 rounded-full bg-emerald-500"></span>Live</span></p>
             </div>
-
-            <div class="map-panel p-4">
-                <div class="grid grid-cols-2 gap-2">
-                    <select id="filterCategory" class="col-span-2 rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700"><option value="">All categories</option></select>
-                    <select id="filterStatus" class="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700">
-                        <option value="">All statuses</option>
-                        <option value="active">Active (pending + reviewing)</option>
-                        <option value="pending">Pending</option>
-                        <option value="reviewing">Reviewing</option>
-                        <option value="resolved">Resolved</option>
-                        <option value="dismissed">Dismissed</option>
-                    </select>
-                    <select id="filterPeriod" class="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700">
-                        <option value="">Any time</option>
-                        <option value="1">Last 24 hours</option>
-                        <option value="7">Last 7 days</option>
-                        <option value="30">Last 30 days</option>
-                    </select>
-                    <select id="filterBarangay" class="col-span-2 rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700"><option value="">All barangays</option></select>
-                </div>
-
-                <div id="mapStats" class="mt-3 grid grid-cols-3 gap-2 text-center"></div>
-            </div>
+            <select id="filterCategory" class="map-filter w-40"><option value="">All categories</option></select>
+            <select id="filterStatus" class="map-filter w-36">
+                <option value="">All statuses</option>
+                <option value="active">Active</option>
+                <option value="pending">Pending</option>
+                <option value="reviewing">Reviewing</option>
+                <option value="resolved">Resolved</option>
+                <option value="dismissed">Dismissed</option>
+            </select>
+            <select id="filterPeriod" class="map-filter w-36">
+                <option value="">Any time</option>
+                <option value="1">Last 24 hours</option>
+                <option value="7">Last 7 days</option>
+                <option value="30">Last 30 days</option>
+            </select>
+            <select id="filterBarangay" class="map-filter w-44"><option value="">All barangays</option></select>
+            <div id="mapStats" class="ml-auto flex flex-wrap items-center gap-2"></div>
         </div>
     </div>
 
-    <!-- Incident list (top-right) -->
-    <div class="pointer-events-none absolute bottom-36 right-6 top-6 z-10 hidden w-80 lg:flex lg:flex-col">
-        <div class="map-panel pointer-events-auto flex min-h-0 flex-col p-4" style="max-height: 100%;">
-            <div class="mb-3 flex items-center justify-between">
-                <h2 class="text-base font-black text-slate-900">Mapped Incidents <span id="listCount" class="text-slate-400"></span></h2>
-                <a href="/incidents" class="text-xs font-extrabold text-[#B42336] hover:text-[#6B0013]">View List</a>
+    <!-- Mapped incidents (right), can be folded to its header -->
+    <div id="listWrap" class="pointer-events-none absolute bottom-36 right-4 top-28 z-10 hidden w-80 lg:flex lg:flex-col">
+        <div id="listPanel" class="map-panel pointer-events-auto flex min-h-0 flex-col p-4" style="max-height: 100%;">
+            <div class="flex items-center justify-between gap-2">
+                <button type="button" id="listToggle" class="flex min-w-0 items-center gap-2 text-left" aria-expanded="true" title="Fold or unfold the list">
+                    <svg id="listChevron" class="h-4 w-4 shrink-0 text-slate-500 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+                    <h2 class="text-base font-black text-slate-900">Mapped Incidents <span id="listCount" class="text-slate-400"></span></h2>
+                </button>
+                <a href="/incidents" class="shrink-0 text-xs font-extrabold text-[#B42336] hover:text-[#6B0013]">View List</a>
             </div>
-            <div id="incidentList" class="grid min-h-0 gap-2 overflow-y-auto pr-1"></div>
+            <div id="incidentList" class="mt-3 grid min-h-0 gap-2 overflow-y-auto pr-1"></div>
         </div>
     </div>
 
@@ -300,7 +300,7 @@
 
     function renderStats(list, mapped) {
         const active = list.filter((i) => ['pending', 'reviewing'].includes(i.status)).length;
-        const stat = (value, label, color) => `<div class="rounded-lg bg-slate-50 py-2"><div class="text-lg font-black" style="color:${color}">${value}</div><div class="text-[11px] font-bold text-slate-500">${label}</div></div>`;
+        const stat = (value, label, color) => `<span class="map-stat"><strong style="color:${color}">${value}</strong>${label}</span>`;
         $('mapStats').innerHTML = stat(list.length, 'Shown', '#0f172a') + stat(active, 'Active', '#b45309') + stat(mapped, 'On map', '#15803d');
     }
 
@@ -420,6 +420,20 @@
     }).catch(() => {});
 
     // ── Layer toggles, filters, live updates ──────────────────────────────
+    // Folding the list keeps just its header; the choice is remembered.
+    const LIST_KEY = 'map-list-folded';
+    function setListFolded(folded) {
+        $('incidentList').classList.toggle('hidden', folded);
+        $('incidentList').classList.toggle('grid', !folded);
+        $('listChevron').style.transform = folded ? 'rotate(-90deg)' : '';
+        $('listToggle').setAttribute('aria-expanded', String(!folded));
+        try { localStorage.setItem(LIST_KEY, folded ? '1' : '0'); } catch (e) {}
+    }
+    // The top bar wraps to two rows on narrower screens; keep the list below it.
+    new ResizeObserver(() => { $('listWrap').style.top = ($('topBar').offsetHeight + 28) + 'px'; }).observe($('topBar'));
+    $('listToggle').addEventListener('click', () => setListFolded(!$('incidentList').classList.contains('hidden')));
+    try { setListFolded(localStorage.getItem(LIST_KEY) === '1'); } catch (e) {}
+
     $('layerCluster').addEventListener('change', () => {
         map.removeLayer($('layerCluster').checked ? plainLayer : clusterLayer);
         map.addLayer($('layerCluster').checked ? clusterLayer : plainLayer);

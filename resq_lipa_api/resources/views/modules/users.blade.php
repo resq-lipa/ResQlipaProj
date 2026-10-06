@@ -731,8 +731,7 @@
         btn.disabled = true;
         btn.style.cursor = 'wait';
 
-        document.documentElement.style.cursor = 'wait';
-        document.body.style.cursor = 'wait';
+        window.showBusy();
 
         btn.querySelector('.status-spinner').classList.remove('hidden');
         btn.querySelector('.status-text').textContent =
@@ -859,8 +858,7 @@
         btn.disabled = true;
         btn.style.cursor = 'wait';
 
-        document.documentElement.style.cursor = 'wait';
-        document.body.style.cursor = 'wait';
+        window.showBusy();
 
         btn.querySelector('.confirm-spinner').classList.remove('hidden');
 

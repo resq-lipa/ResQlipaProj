@@ -265,7 +265,7 @@
 
         btn.disabled = true;
 
-        document.documentElement.style.cursor = "wait";
+        window.showBusy();
 
         btn.querySelector(".logout-spinner").classList.remove("hidden");
         btn.querySelector(".logout-text").textContent = "Signing out...";
@@ -298,9 +298,7 @@
                 item.style.pointerEvents = "none";
                 item.style.opacity = "0.7";
             });
-            // Loading cursor
-            document.documentElement.style.cursor = "wait";
-            document.body.style.cursor = "wait";
+            window.showBusy();
         });
     });
 
@@ -308,11 +306,23 @@
     // out) is fetched again, so the server can send you to the login page.
     window.addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });
 
-    // Busy feedback: forms show a wait cursor and lock their submit buttons,
-    // and links marked data-busy-label (downloads) show a "Preparing..." label.
+    // Busy feedback: the loading cursor shows while a page loads (links, forms,
+    // filters that reload the page) or an action runs. It clears itself after
+    // a while in case the "page load" was a file download that never left.
+    let busyTimer = null;
+    window.showBusy = function (on = true, ms = 15000) {
+        document.documentElement.classList.toggle('is-busy', on);
+        clearTimeout(busyTimer);
+        if (on && ms) busyTimer = setTimeout(() => window.showBusy(false), ms);
+    };
+    window.addEventListener('beforeunload', () => window.showBusy(true, 8000));
+    window.addEventListener('pageshow', () => window.showBusy(false));
+
+    // Forms also lock their submit buttons, and links marked data-busy-label
+    // (downloads) show a "Preparing..." label.
     document.addEventListener('submit', (e) => {
         if (e.defaultPrevented) return;
-        document.documentElement.style.cursor = 'wait';
+        window.showBusy();
         const buttons = e.target.querySelectorAll('button[type="submit"], button:not([type])');
         setTimeout(() => buttons.forEach((b) => { b.disabled = true; b.style.opacity = '0.7'; }), 0);
     });
@@ -323,13 +333,13 @@
         el.innerHTML = '<svg class="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="3" opacity=".25"/><path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>' + (busyLabel ? '<span>' + busyLabel + '</span>' : '');
         el.style.pointerEvents = 'none';
         el.style.opacity = '0.8';
-        document.documentElement.style.cursor = 'progress';
+        window.showBusy(true, ms || 30000);
         const done = () => {
             el.innerHTML = el.dataset.idleHtml;
             el.dataset.busy = '';
             el.style.pointerEvents = '';
             el.style.opacity = '';
-            document.documentElement.style.cursor = '';
+            window.showBusy(false);
         };
         if (ms) setTimeout(done, ms);
         return done;

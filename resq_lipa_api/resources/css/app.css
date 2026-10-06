@@ -8,6 +8,30 @@ body {
     font-family: Inter, "Instrument Sans", sans-serif;
 }
 
+/* A pointer on everything clickable: Tailwind v4 leaves buttons and selects
+   on the default arrow. In the base layer, so a cursor-* class still wins. */
+@layer base {
+    button:not(:disabled),
+    [role="button"]:not([aria-disabled="true"]),
+    select:not(:disabled),
+    summary,
+    input:is([type="checkbox"], [type="radio"], [type="file"], [type="submit"], [type="button"], [type="reset"], [type="color"], [type="range"]):not(:disabled),
+    label:has(> input:is([type="checkbox"], [type="radio"])) {
+        cursor: pointer;
+    }
+
+    :disabled,
+    [aria-disabled="true"] {
+        cursor: not-allowed;
+    }
+}
+
+/* While a page loads or an action runs (window.showBusy in layouts/app). */
+html.is-busy,
+html.is-busy * {
+    cursor: progress !important;
+}
+
 /*
 |--------------------------------------------------------------------------
 | Portal theme (admin + official pages)

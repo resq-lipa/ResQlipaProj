@@ -15,20 +15,10 @@ import '../services/incident_report_service.dart';
 import 'services/map_service.dart';
 import 'system_policy_page.dart';
 
-// Lipa City map limits. The box is intentionally a little generous so edge
-// barangays remain selectable, but the map cannot wander outside Lipa City.
-const double _lipaNorthLat = 14.0200;
-const double _lipaSouthLat = 13.8750;
-const double _lipaWestLng = 121.0950;
-const double _lipaEastLng = 121.2450;
 const double _lipaCenterLat = 13.9411;
 const double _lipaCenterLng = 121.1631;
-final LatLngBounds _lipaBounds = LatLngBounds(
-  const LatLng(_lipaSouthLat, _lipaWestLng),
-  const LatLng(_lipaNorthLat, _lipaEastLng),
-);
 
-// The real city limits (barangay boundaries), not just the box above.
+// The real city limits (barangay boundaries).
 bool _isInsideLipa(LatLng pos) => LipaGeo.isInsideLipa(pos);
 
 // "Street, Barangay, City" from the phone's address lookup, or the raw
@@ -1628,7 +1618,9 @@ class _LipaCityMapPickerState extends State<_LipaCityMapPicker> {
               initialZoom: _hadInitial ? 17 : 14,
               minZoom: 12,
               maxZoom: 18,
-              cameraConstraint: CameraConstraint.contain(bounds: _lipaBounds),
+              // The pin is the map's center, so it can reach every corner of
+              // the city; "Use this location" still needs a spot inside it.
+              cameraConstraint: CameraConstraint.containCenter(bounds: LipaGeo.pinBounds),
               onPositionChanged: (position, hasGesture) {
                 final center = position.center;
                 if (hasGesture && center != null) _onMoved(center);

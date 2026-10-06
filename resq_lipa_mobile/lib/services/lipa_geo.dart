@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/services.dart' show rootBundle;
+import 'package:flutter_map/flutter_map.dart' show LatLngBounds;
 import 'package:latlong2/latlong.dart';
 
 class BarangayShape {
@@ -21,8 +22,25 @@ class BarangayShape {
 class LipaGeo {
   static const String _asset = 'assets/geo/lipa-barangays.geojson';
 
-  // Rough box around the city, used only if the boundaries failed to load.
-  static const double _north = 14.0200, _south = 13.8750, _west = 121.0950, _east = 121.2450;
+  // The city's full extent from the boundary file, used only if the
+  // boundaries failed to load.
+  static const double _north = 14.0263, _south = 13.8645, _west = 121.0674, _east = 121.2644;
+
+  /// How far maps can be moved: the whole city plus a margin, so far corners
+  /// such as the tips of San Lucas or Talisay can be reached. Pins are still
+  /// checked against the real city limits with [isInsideLipa].
+  static final LatLngBounds mapBounds = LatLngBounds(
+    const LatLng(_south - 0.03, _west - 0.03),
+    const LatLng(_north + 0.03, _east + 0.03),
+  );
+
+  /// Where the center of a map can go (the location picker's pin).
+  static final LatLngBounds pinBounds = LatLngBounds(
+    const LatLng(_south - 0.005, _west - 0.005),
+    const LatLng(_north + 0.005, _east + 0.005),
+  );
+
+  static const LatLng cityCenter = LatLng(13.9411, 121.1631);
 
   static List<BarangayShape> _barangays = const [];
 

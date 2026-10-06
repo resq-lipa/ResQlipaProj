@@ -3,34 +3,22 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'report_detail_page.dart';
 import 'services/live_sync_service.dart';
+import 'services/lipa_geo.dart';
 import 'services/map_service.dart';
 import 'widgets/app_ui.dart';
 
-// Falls back to the Lipa City center when there are no located incidents yet.
-const double _lipaNorthLat = 14.0200;
-const double _lipaSouthLat = 13.8750;
-const double _lipaWestLng = 121.0950;
-const double _lipaEastLng = 121.2450;
-const double _lipaCenterLat = 13.9411;
-const double _lipaCenterLng = 121.1631;
-final LatLngBounds _lipaBounds = LatLngBounds(
-  const LatLng(_lipaSouthLat, _lipaWestLng),
-  const LatLng(_lipaNorthLat, _lipaEastLng),
-);
-
-bool _isInsideLipa(LatLng pos) =>
-    pos.latitude >= _lipaSouthLat &&
-    pos.latitude <= _lipaNorthLat &&
-    pos.longitude >= _lipaWestLng &&
-    pos.longitude <= _lipaEastLng;
+bool _isInsideLipa(LatLng pos) => LipaGeo.mapBounds.contains(pos);
 
 /// Incidents for [barangay] on an OpenStreetMap view, with the official's
 /// own location, road directions to a selected incident, and barangay
 /// boundaries. [incidents] is the same shape OfficialHomePage builds via
 /// `_mapReportToCard` (each entry's `'report'` key holds the raw report).
 /// When [loadIncidents] is given, the map reloads itself on live updates.
+/// With [directionsToId], that incident is selected and routed to on open.
 class LiveMapPage extends StatefulWidget {
   final String barangay;
+  final String? title;
+  final String? directionsToId;
   final List<Map<String, dynamic>> incidents;
   final Future<List<Map<String, dynamic>>> Function()? loadIncidents;
   final int? currentUserId;
@@ -43,6 +31,8 @@ class LiveMapPage extends StatefulWidget {
     this.loadIncidents,
     this.currentUserId,
     this.onStatusUpdated,
+    this.title,
+    this.directionsToId,
   });
 
   @override
@@ -70,6 +60,15 @@ class _LiveMapPageState extends State<LiveMapPage> {
     MapService.barangayBoundaries().then((shapes) {
       if (mounted) setState(() => _boundaries = shapes);
     });
+    final target = widget.directionsToId;
+    if (target != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final point = _points.where((p) => p.incident['id']?.toString() == target).firstOrNull;
+        if (!mounted || point == null) return;
+        setState(() => _selectedIncident = point.incident);
+        _directionsTo(point);
+      });
+    }
   }
 
   @override
@@ -131,7 +130,7 @@ class _LiveMapPageState extends State<LiveMapPage> {
   }
 
   LatLng _initialCenter(List<_MappablePoint> points) {
-    if (points.isEmpty) return const LatLng(_lipaCenterLat, _lipaCenterLng);
+    if (points.isEmpty) return LipaGeo.cityCenter;
     final avgLat = points.map((p) => p.point.latitude).reduce((a, b) => a + b) / points.length;
     final avgLng = points.map((p) => p.point.longitude).reduce((a, b) => a + b) / points.length;
     return LatLng(avgLat, avgLng);
@@ -199,21 +198,6 @@ class _LiveMapPageState extends State<LiveMapPage> {
     );
   }
 
-  List<Polygon> _boundaryPolygons() {
-    final own = widget.barangay.trim().toLowerCase();
-    return [
-      for (final shape in _boundaries)
-        for (final ring in shape.rings)
-          Polygon(
-            points: ring,
-            isFilled: true,
-            color: shape.name.toLowerCase() == own ? kBrandRed.withOpacity(0.10) : Colors.transparent,
-            borderColor: shape.name.toLowerCase() == own ? kBrandRed : kBrandDark.withOpacity(0.45),
-            borderStrokeWidth: shape.name.toLowerCase() == own ? 2.5 : 1,
-          ),
-    ];
-  }
-
   @override
   Widget build(BuildContext context) {
     final points = _points;
@@ -226,7 +210,7 @@ class _LiveMapPageState extends State<LiveMapPage> {
 
     return Scaffold(
       appBar: gradientAppBar(
-        title: widget.barangay.isEmpty ? 'Live Map' : 'Live Map · ${widget.barangay}',
+        title: widget.title ?? (widget.barangay.isEmpty ? 'Live Map' : 'Live Map · ${widget.barangay}'),
       ),
       body: Stack(
         children: [
@@ -237,7 +221,7 @@ class _LiveMapPageState extends State<LiveMapPage> {
               initialZoom: points.length <= 1 ? 16 : 14,
               minZoom: 12,
               maxZoom: 18,
-              cameraConstraint: CameraConstraint.contain(bounds: _lipaBounds),
+              cameraConstraint: CameraConstraint.contain(bounds: LipaGeo.mapBounds),
               onTap: (_, __) => setState(() {
                 _selectedIncident = null;
                 _route = null;
@@ -248,7 +232,7 @@ class _LiveMapPageState extends State<LiveMapPage> {
                 urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
                 userAgentPackageName: 'com.example.resq_lipa_mobile',
               ),
-              if (_showBoundaries && _boundaries.isNotEmpty) PolygonLayer(polygons: _boundaryPolygons()),
+              if (_showBoundaries && _boundaries.isNotEmpty) PolygonLayer(polygons: barangayPolygons(_boundaries, highlight: widget.barangay)),
               if (_route != null)
                 PolylineLayer(polylines: [
                   Polyline(points: _route!.points, strokeWidth: 6, color: kBrandRed.withOpacity(0.85)),

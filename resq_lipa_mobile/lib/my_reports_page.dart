@@ -74,38 +74,6 @@ class _MyReportsPageState extends State<MyReportsPage> {
   String _code(Map<String, dynamic> r) =>
       _field(r, ['reference_number', 'report_code', 'code', 'id']);
 
-  String _category(Map<String, dynamic> r) =>
-      _field(r, ['category', 'type'], 'Incident');
-
-  String _status(Map<String, dynamic> r) =>
-      _field(r, ['status'], 'pending').toLowerCase();
-
-  String _statusLabel(String status) {
-    switch (status) {
-      case 'reviewing':
-        return 'Reviewing';
-      case 'resolved':
-        return 'Resolved';
-      case 'dismissed':
-        return 'Dismissed';
-      default:
-        return 'Pending';
-    }
-  }
-
-  Color _statusColor(String status) {
-    switch (status) {
-      case 'reviewing':
-        return const Color(0xFF1976D2);
-      case 'resolved':
-        return const Color(0xFF388E3C);
-      case 'dismissed':
-        return const Color(0xFF757575);
-      default:
-        return const Color(0xFFF9A825);
-    }
-  }
-
   String _formatDate(Map<String, dynamic> r) {
     final raw = _field(r, ['created_at', 'submitted_at', 'datetime'], '');
     if (raw.isEmpty || raw == '—') return '';
@@ -186,62 +154,28 @@ class _MyReportsPageState extends State<MyReportsPage> {
     );
   }
 
+  // Same row as "My Recent Reports" on the home page, in a card.
   Widget _buildReportCard(Map<String, dynamic> report) {
-    final status = _status(report);
-    final statusColor = _statusColor(status);
-
-    return GestureDetector(
-      onTap: () {
-        Navigator.push(
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        boxShadow: [
+          BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 6, offset: const Offset(0, 2)),
+        ],
+      ),
+      child: ReportRow(
+        type: _field(report, ['category', 'type'], 'Incident'),
+        status: _field(report, ['status'], 'pending').toLowerCase(),
+        code: _code(report),
+        location: _field(report, ['barangay', 'manual_location', 'location_name'], 'Location unavailable'),
+        footer: _formatDate(report),
+        onTap: () => Navigator.push(
           context,
           MaterialPageRoute(builder: (context) => ReportDetailPage(report: report)),
-        );
-      },
-      child: Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(14),
-          boxShadow: [
-            BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 6, offset: const Offset(0, 2)),
-          ],
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Expanded(
-                  child: Text(_code(report),
-                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: Color(0xFF1A2B4A)),
-                      overflow: TextOverflow.ellipsis),
-                ),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                  decoration: BoxDecoration(
-                    color: statusColor.withOpacity(0.12),
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                  child: Text(
-                    _statusLabel(status),
-                    style: TextStyle(
-                      color: statusColor,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 6),
-            Text(_category(report), style: const TextStyle(fontSize: 13, color: Color(0xFF444444))),
-            const SizedBox(height: 4),
-            Text(_formatDate(report), style: const TextStyle(fontSize: 12, color: Colors.grey)),
-          ],
         ),
       ),
     );
   }
-
 }

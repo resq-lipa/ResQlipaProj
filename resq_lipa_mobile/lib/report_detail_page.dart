@@ -1,19 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
-import 'package:url_launcher/url_launcher.dart';
 import '../services/incident_report_service.dart';
+import 'live_map_page.dart';
 import 'widgets/app_ui.dart';
+import 'services/lipa_geo.dart';
 import 'services/live_sync_service.dart';
-
-const double _lipaNorthLat = 14.0200;
-const double _lipaSouthLat = 13.8750;
-const double _lipaWestLng = 121.0950;
-const double _lipaEastLng = 121.2450;
-final LatLngBounds _lipaBounds = LatLngBounds(
-  const LatLng(_lipaSouthLat, _lipaWestLng),
-  const LatLng(_lipaNorthLat, _lipaEastLng),
-);
+import 'services/map_service.dart';
 
 class ReportDetailPage extends StatefulWidget {
   final Map<String, dynamic> report;
@@ -38,12 +31,16 @@ class ReportDetailPage extends StatefulWidget {
 class _ReportDetailPageState extends State<ReportDetailPage> {
   late Map<String, dynamic> _report;
   bool _isUpdatingStatus = false;
+  List<BarangayShape> _boundaries = const [];
 
   @override
   void initState() {
     super.initState();
     _report = Map<String, dynamic>.from(widget.report);
     LiveSyncService.instance.reports.addListener(_reloadReport);
+    MapService.barangayBoundaries().then((shapes) {
+      if (mounted) setState(() => _boundaries = shapes);
+    });
   }
 
   @override
@@ -174,8 +171,37 @@ class _ReportDetailPageState extends State<ReportDetailPage> {
         builder: (_) => ReportLocationMapPage(
           title: _code,
           locationText: _locationText,
+          barangay: reportBarangays(_report).actual,
           latitude: lat,
           longitude: lng,
+        ),
+      ),
+    );
+  }
+
+  // Officials: the live map with this report selected and the route drawn.
+  void _openDirections(BuildContext context) {
+    final id = _field(['id'], '');
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => LiveMapPage(
+          title: 'Directions · $_code',
+          barangay: reportBarangays(_report).actual,
+          incidents: [
+            {
+              'id': id,
+              'type': _category,
+              'code': _code,
+              'reporter': _reporterName,
+              'time': _formattedDate,
+              'status': _status,
+              'report': _report,
+            },
+          ],
+          directionsToId: id,
+          currentUserId: widget.currentUserId,
+          onStatusUpdated: widget.onStatusUpdated,
         ),
       ),
     );
@@ -377,42 +403,6 @@ class _ReportDetailPageState extends State<ReportDetailPage> {
       );
     } finally {
       if (mounted) setState(() => _isUpdatingStatus = false);
-    }
-  }
-
-  Future<void> _openExternalMaps(BuildContext context) async {
-    final lat = _latitude;
-    final lng = _longitude;
-
-    if (lat == null || lng == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Map coordinates are not available for this report.')),
-      );
-      return;
-    }
-
-    final queryParameters = widget.canUpdateStatus
-        ? {
-            'api': '1',
-            'destination': '$lat,$lng',
-            'travelmode': 'driving',
-          }
-        : {
-            'api': '1',
-            'query': '$lat,$lng',
-          };
-
-    final uri = Uri.https(
-      'www.google.com',
-      widget.canUpdateStatus ? '/maps/dir/' : '/maps/search/',
-      queryParameters,
-    );
-
-    final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
-    if (!opened && context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Unable to open maps on this device.')),
-      );
     }
   }
 
@@ -705,9 +695,9 @@ class _ReportDetailPageState extends State<ReportDetailPage> {
     );
   }
 
-  // ── Location card: always shows an embedded OSM preview when the report
-  // has coordinates, plus a button to open the full-screen map. This no
-  // longer depends on `showMapAction` — if coordinates exist, the map shows.
+  // ── Location card: a map preview with the barangay boundaries when the
+  // report has coordinates (its corner button opens the full map), plus
+  // Directions for officials.
   Widget _buildLocationCard(BuildContext context) {
     final lat = _latitude;
     final lng = _longitude;
@@ -766,13 +756,17 @@ class _ReportDetailPageState extends State<ReportDetailPage> {
                             initialZoom: 16,
                             minZoom: 12,
                             maxZoom: 18,
-                            cameraConstraint: CameraConstraint.contain(bounds: _lipaBounds),
+                            cameraConstraint: CameraConstraint.contain(bounds: LipaGeo.mapBounds),
                           ),
                           children: [
                             TileLayer(
                               urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
                               userAgentPackageName: 'com.example.resq_lipa_mobile',
                             ),
+                            if (_boundaries.isNotEmpty)
+                              PolygonLayer(
+                                polygons: barangayPolygons(_boundaries, highlight: reportBarangays(_report).actual),
+                              ),
                             MarkerLayer(
                               markers: [
                                 Marker(
@@ -805,42 +799,23 @@ class _ReportDetailPageState extends State<ReportDetailPage> {
                 ),
               ),
             ),
-            const SizedBox(height: 10),
-            SizedBox(
-              width: double.infinity,
-              height: 44,
-              child: ElevatedButton.icon(
-                onPressed: () => _openExternalMaps(context),
-                icon: const Icon(Icons.open_in_new, size: 18),
-                label: Text(
-                  widget.canUpdateStatus ? 'Open Directions' : 'Open in Maps',
-                  style: const TextStyle(fontWeight: FontWeight.bold),
-                ),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: kBrandRed,
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                ),
-              ),
-            ),
-            const SizedBox(height: 8),
-            SizedBox(
-              width: double.infinity,
-              height: 42,
-              child: OutlinedButton.icon(
-                onPressed: () => _openMap(context),
-                icon: const Icon(Icons.map_outlined, size: 18),
-                label: const Text(
-                  'View Full Map',
-                  style: TextStyle(fontWeight: FontWeight.bold),
-                ),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: kBrandRed,
-                  side: const BorderSide(color: kBrandRed),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            if (widget.canUpdateStatus) ...[
+              const SizedBox(height: 10),
+              SizedBox(
+                width: double.infinity,
+                height: 44,
+                child: ElevatedButton.icon(
+                  onPressed: () => _openDirections(context),
+                  icon: const Icon(Icons.directions, size: 18),
+                  label: const Text('Directions', style: TextStyle(fontWeight: FontWeight.bold)),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: kBrandRed,
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  ),
                 ),
               ),
-            ),
+            ],
           ] else ...[
             const SizedBox(height: 12),
             Container(
@@ -950,6 +925,7 @@ class _ReportDetailPageState extends State<ReportDetailPage> {
 class ReportLocationMapPage extends StatefulWidget {
   final String title;
   final String locationText;
+  final String? barangay;
   final double latitude;
   final double longitude;
 
@@ -957,6 +933,7 @@ class ReportLocationMapPage extends StatefulWidget {
     super.key,
     required this.title,
     required this.locationText,
+    this.barangay,
     required this.latitude,
     required this.longitude,
   });
@@ -967,6 +944,15 @@ class ReportLocationMapPage extends StatefulWidget {
 
 class _ReportLocationMapPageState extends State<ReportLocationMapPage> {
   final MapController _mapController = MapController();
+  List<BarangayShape> _boundaries = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    MapService.barangayBoundaries().then((shapes) {
+      if (mounted) setState(() => _boundaries = shapes);
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -983,13 +969,15 @@ class _ReportLocationMapPageState extends State<ReportLocationMapPage> {
               initialZoom: 17,
               minZoom: 12,
               maxZoom: 18,
-              cameraConstraint: CameraConstraint.contain(bounds: _lipaBounds),
+              cameraConstraint: CameraConstraint.contain(bounds: LipaGeo.mapBounds),
             ),
             children: [
               TileLayer(
                 urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
                 userAgentPackageName: 'com.example.resq_lipa_mobile',
               ),
+              if (_boundaries.isNotEmpty)
+                PolygonLayer(polygons: barangayPolygons(_boundaries, highlight: widget.barangay)),
               MarkerLayer(
                 markers: [
                   Marker(

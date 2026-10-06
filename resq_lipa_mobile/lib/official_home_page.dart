@@ -511,33 +511,6 @@ class _OfficialHomePageState extends State<OfficialHomePage> {
     );
   }
 
-  Widget _filterDropdown({
-    required String value,
-    required List<String> items,
-    required ValueChanged<String?> onChanged,
-  }) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12),
-      decoration: BoxDecoration(
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-        borderRadius: BorderRadius.circular(12),
-        color: const Color(0xFFF8FAFC),
-      ),
-      child: DropdownButtonHideUnderline(
-        child: DropdownButton<String>(
-          value: value,
-          isExpanded: true,
-          icon: const Icon(Icons.keyboard_arrow_down, size: 18, color: Colors.grey),
-          style: const TextStyle(fontSize: 13, color: Color(0xFF333333)),
-          items: items
-              .map((item) => DropdownMenuItem(value: item, child: Text(item)))
-              .toList(),
-          onChanged: onChanged,
-        ),
-      ),
-    );
-  }
-
   // ─── Incident List ─────────────────────────────────────────────────────────
   Widget _buildIncidentList() {
     final incidents = _filteredIncidents;
@@ -564,7 +537,7 @@ class _OfficialHomePageState extends State<OfficialHomePage> {
             ],
           ),
           const SizedBox(height: 12),
-          _filterDropdown(
+          FilterDropdown(
             value: _selectedIncidentType,
             items: _incidentTypeOptions,
             onChanged: (val) => setState(() {

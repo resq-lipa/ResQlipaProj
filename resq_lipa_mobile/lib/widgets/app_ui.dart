@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart' show Polygon;
 import 'package:latlong2/latlong.dart' show LatLng;
 
 import '../services/lipa_geo.dart';
@@ -316,4 +317,54 @@ class _ResQLogoPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _ResQLogoPainter old) => old.onTile != onTile;
+}
+
+// Barangay boundaries drawn on a map, with [highlight] (a barangay name)
+// shaded. Shared by the live map and the report maps.
+List<Polygon> barangayPolygons(List<BarangayShape> shapes, {String? highlight}) {
+  final own = highlight?.trim().toLowerCase();
+  return [
+    for (final shape in shapes)
+      for (final ring in shape.rings)
+        Polygon(
+          points: ring,
+          isFilled: true,
+          color: shape.name.toLowerCase() == own ? kBrandRed.withOpacity(0.10) : Colors.transparent,
+          borderColor: shape.name.toLowerCase() == own ? kBrandRed : kBrandDark.withOpacity(0.45),
+          borderStrokeWidth: shape.name.toLowerCase() == own ? 2.5 : 1,
+        ),
+  ];
+}
+
+// The filter dropdown used above report lists.
+class FilterDropdown extends StatelessWidget {
+  const FilterDropdown({super.key, required this.value, required this.items, required this.onChanged});
+
+  final String value;
+  final List<String> items;
+  final ValueChanged<String?> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      decoration: BoxDecoration(
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+        borderRadius: BorderRadius.circular(12),
+        color: const Color(0xFFF8FAFC),
+      ),
+      child: DropdownButtonHideUnderline(
+        child: DropdownButton<String>(
+          value: items.contains(value) ? value : items.first,
+          isExpanded: true,
+          icon: const Icon(Icons.keyboard_arrow_down, size: 18, color: Colors.grey),
+          style: const TextStyle(fontSize: 13, color: Color(0xFF333333)),
+          items: items
+              .map((item) => DropdownMenuItem(value: item, child: Text(item, overflow: TextOverflow.ellipsis)))
+              .toList(),
+          onChanged: onChanged,
+        ),
+      ),
+    );
+  }
 }

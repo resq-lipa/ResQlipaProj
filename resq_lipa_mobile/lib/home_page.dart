@@ -57,8 +57,39 @@ class _HomePageState extends State<HomePage> {
 
   late String? _profilePhotoUrl;
 
-  List<Map<String, dynamic>> _myReports = [];
+  // All of the resident's reports, newest first; the card shows the first
+  // three that match the filters.
+  List<Map<String, dynamic>> _allMyReports = [];
+  String _selectedType = 'All Types';
+  String _selectedStatus = 'All Statuses';
   int _unreadCount = 0;
+
+  static const Map<String, String> _statusFilters = {
+    'All Statuses': '',
+    'Pending': 'pending',
+    'Reviewing': 'reviewing',
+    'Resolved': 'resolved',
+    'Dismissed': 'dismissed',
+  };
+
+  List<Map<String, dynamic>> get _filteredReports => _allMyReports.where((r) {
+        final typeOk = _selectedType == 'All Types' ||
+            _reportField(r, ['category', 'type'], 'Incident') == _selectedType;
+        final status = _statusFilters[_selectedStatus] ?? '';
+        final statusOk = status.isEmpty || _reportField(r, ['status'], 'pending').toLowerCase() == status;
+        return typeOk && statusOk;
+      }).toList();
+
+  List<Map<String, dynamic>> get _myReports => _filteredReports.take(3).toList();
+
+  List<String> get _typeOptions {
+    final types = _allMyReports
+        .map((r) => _reportField(r, ['category', 'type'], 'Incident'))
+        .toSet()
+        .toList()
+      ..sort();
+    return ['All Types', ...types];
+  }
 
   // --- Live location state ---
   _LocationStatus _locationStatus = _LocationStatus.loading;
@@ -121,7 +152,7 @@ class _HomePageState extends State<HomePage> {
       );
       reports.sort((a, b) => _reportDate(b).compareTo(_reportDate(a)));
       if (mounted) {
-        setState(() => _myReports = reports.take(3).toList());
+        setState(() => _allMyReports = reports);
       }
     } catch (e) {
       if (mounted && !silent) {
@@ -858,6 +889,48 @@ class _HomePageState extends State<HomePage> {
             ],
           ),
           const SizedBox(height: 12),
+          if (_allMyReports.isNotEmpty) ...[
+            Row(
+              children: [
+                Expanded(
+                  child: FilterDropdown(
+                    value: _selectedType,
+                    items: _typeOptions,
+                    onChanged: (val) => setState(() => _selectedType = val!),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: FilterDropdown(
+                    value: _selectedStatus,
+                    items: _statusFilters.keys.toList(),
+                    onChanged: (val) => setState(() => _selectedStatus = val!),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Showing ${_myReports.length} of ${_filteredReports.length} matching reports',
+                    style: const TextStyle(fontSize: 12, color: kMuted),
+                  ),
+                ),
+                if (_selectedType != 'All Types' || _selectedStatus != 'All Statuses')
+                  GestureDetector(
+                    onTap: () => setState(() {
+                      _selectedType = 'All Types';
+                      _selectedStatus = 'All Statuses';
+                    }),
+                    child: const Text('Clear filters',
+                        style: TextStyle(fontSize: 12, color: Color(0xFFB71C1C), fontWeight: FontWeight.w600)),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 4),
+          ],
           if (_isLoadingReports)
             const Center(
               child: Padding(
@@ -866,10 +939,11 @@ class _HomePageState extends State<HomePage> {
               ),
             )
           else if (_myReports.isEmpty)
-            const Center(
+            Center(
               child: Padding(
-                padding: EdgeInsets.symmetric(vertical: 20),
-                child: Text('No reports yet.', style: TextStyle(color: Colors.grey)),
+                padding: const EdgeInsets.symmetric(vertical: 20),
+                child: Text(_allMyReports.isEmpty ? 'No reports yet.' : 'No reports match these filters.',
+                    style: const TextStyle(color: Colors.grey)),
               ),
             )
           else

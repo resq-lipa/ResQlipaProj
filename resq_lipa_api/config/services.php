@@ -33,6 +33,7 @@ return [
     // `php artisan config:cache` on the server (env() returns null then).
     'nlp' => [
         'python_path' => env('NLP_PYTHON_PATH'),
+        'home' => env('NLP_HOME'),
         'gemini_fallback_threshold' => (float) env('NLP_GEMINI_FALLBACK_THRESHOLD', 0.60),
     ],
 

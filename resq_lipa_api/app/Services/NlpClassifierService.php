@@ -23,10 +23,16 @@ class NlpClassifierService
     // don't have, and crashed before the model loaded. Pass it explicitly.
     private function processEnvironment(): array
     {
-        $home = getenv('HOME') ?: ($_SERVER['HOME'] ?? null);
+        $home = config('services.nlp.home') ?: getenv('HOME') ?: ($_SERVER['HOME'] ?? null);
 
         if (! $home && function_exists('posix_getpwuid') && function_exists('posix_geteuid')) {
             $home = posix_getpwuid(posix_geteuid())['dir'] ?? null;
+        }
+
+        // The web PHP on the host has neither HOME nor posix; the app lives
+        // in the account's home folder (/home/<user>/...), so take it from there.
+        if (! $home && preg_match('#^(/home\d*/[^/]+)/#', base_path() . '/', $match)) {
+            $home = $match[1];
         }
 
         return array_filter([

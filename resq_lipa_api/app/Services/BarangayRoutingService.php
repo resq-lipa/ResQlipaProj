@@ -187,13 +187,16 @@ class BarangayRoutingService
         return $reportBarangay;
     }
 
+    /** Answers kept for this instance, since re-routing many reports asks about the same barangays. */
+    private array $hasOfficial = [];
+
     protected function hasActiveOfficial(string $barangay): bool
     {
-        $barangayName = $this->canonicalBarangayName($barangay) ?? $barangay;
+        $key = mb_strtolower(trim($this->canonicalBarangayName($barangay) ?? $barangay));
 
-        return User::where('role', 'official')
+        return $this->hasOfficial[$key] ??= User::where('role', 'official')
             ->where('account_status', 'active')
-            ->whereRaw('LOWER(TRIM(barangay)) = ?', [mb_strtolower(trim($barangayName))])
+            ->whereRaw('LOWER(TRIM(barangay)) = ?', [$key])
             ->exists();
     }
 

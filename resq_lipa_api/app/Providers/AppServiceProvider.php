@@ -23,6 +23,6 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         IncidentReport::observe(IncidentReportObserver::class);
-        //
+        \App\Models\User::observe(\App\Observers\UserObserver::class);
     }
 }

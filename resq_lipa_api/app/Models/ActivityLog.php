@@ -27,6 +27,7 @@ class ActivityLog extends Model
         'account.photo_updated' => 'Updated profile photo',
         'report.submitted' => 'Submitted report',
         'report.status_changed' => 'Changed report status',
+        'report.rerouted' => 'Re-routed report',
         'report.exported' => 'Exported reports',
         'settings.updated' => 'Changed a setting',
     ];

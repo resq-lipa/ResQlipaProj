@@ -13,6 +13,7 @@ import 'official_home_page.dart';
 import 'register_page.dart';
 import 'services/push_notification_service.dart';
 import 'services/session_service.dart';
+import 'widgets/app_ui.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
@@ -85,6 +86,7 @@ class _LoginPageState extends State<LoginPage> with SingleTickerProviderStateMix
           );
         }
         if (!mounted) return;
+        Haptics.success();
         _routeByRole(user);
       } else {
         _showErrorDialog(body['message']?.toString() ?? 'Login failed.');
@@ -97,6 +99,7 @@ class _LoginPageState extends State<LoginPage> with SingleTickerProviderStateMix
   }
 
   void _showErrorDialog(String message) {
+    Haptics.error();
     showDialog<void>(
       context: context,
       builder: (dialogContext) => Dialog(

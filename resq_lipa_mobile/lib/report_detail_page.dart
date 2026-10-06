@@ -392,12 +392,14 @@ class _ReportDetailPageState extends State<ReportDetailPage> {
       );
       if (!mounted) return;
       setState(() => _report = updated);
+      Haptics.success();
       widget.onStatusUpdated?.call();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Status changed to ${_statusLabel(status)}.')),
       );
     } catch (e) {
       if (!mounted) return;
+      Haptics.error();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))),
       );

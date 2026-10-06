@@ -13,6 +13,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../services/incident_report_service.dart';
 import 'services/map_service.dart';
+import 'widgets/app_ui.dart';
 import 'system_policy_page.dart';
 
 const double _lipaCenterLat = 13.9411;
@@ -523,15 +524,18 @@ class _ReportIncidentPageState extends State<ReportIncidentPage> {
 
     if (!mounted) return;
     final saved = response['data'] is Map<String, dynamic> ? response['data'] as Map<String, dynamic> : const <String, dynamic>{};
+    Haptics.success();
     await _showSubmittedDialog(saved);
     if (!mounted) return;
     Navigator.pop(context);
   } on TimeoutException {
     if (!mounted) return;
+    Haptics.error();
     _showSnackBar('The connection is slow and we could not confirm your report. '
         'Tap Submit again - it will not create a duplicate.');
   } catch (e) {
     if (!mounted) return;
+    Haptics.error();
     _showSnackBar('Failed to submit report: ${e.toString().replaceFirst('Exception: ', '')}');
   } finally {
     if (mounted) setState(() => _isSubmitting = false);

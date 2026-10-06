@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:flutter_map/flutter_map.dart' show Polygon;
 import 'package:latlong2/latlong.dart' show LatLng;
 
@@ -13,6 +14,13 @@ const Color kBrandRed = Color(0xFFB42336);
 const Color kInk = Color(0xFF1A2B4A);
 const Color kMuted = Color(0xFF64748B);
 const Color kPageBg = Color(0xFFF2F2F2);
+
+// Short vibrations, kept to results that matter: signing in, sending a
+// report, and saving a status change.
+class Haptics {
+  static void success() => HapticFeedback.mediumImpact();
+  static void error() => HapticFeedback.vibrate();
+}
 
 const LinearGradient kBrandGradient = LinearGradient(
   colors: [kBrandDark, kBrandRed],

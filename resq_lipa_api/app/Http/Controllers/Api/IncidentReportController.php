@@ -18,10 +18,11 @@ use Illuminate\Support\Facades\Storage;
 
 class IncidentReportController extends Controller
 {
-    private const LIPA_NORTH_LAT = 14.0200;
-    private const LIPA_SOUTH_LAT = 13.8750;
-    private const LIPA_WEST_LNG = 121.0950;
-    private const LIPA_EAST_LNG = 121.2450;
+    // The city's full extent, used only if the boundary file can't be read.
+    private const LIPA_NORTH_LAT = 14.0263;
+    private const LIPA_SOUTH_LAT = 13.8645;
+    private const LIPA_WEST_LNG = 121.0674;
+    private const LIPA_EAST_LNG = 121.2644;
 
     // Officials get the reports routed to their barangay; everyone else only their own.
     public function index(Request $request)
@@ -345,8 +346,14 @@ class IncidentReportController extends Controller
         ]);
     }
 
+    // Inside the real city limits, so the far tips of edge barangays count too.
     private function isInsideLipaCity(float $lat, float $lng): bool
     {
+        $boundaries = app(\App\Services\BarangayBoundaryService::class);
+        if ($boundaries->centers() !== []) {
+            return $boundaries->barangayAt($lat, $lng) !== null;
+        }
+
         return $lat >= self::LIPA_SOUTH_LAT
             && $lat <= self::LIPA_NORTH_LAT
             && $lng >= self::LIPA_WEST_LNG

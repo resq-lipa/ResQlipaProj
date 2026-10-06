@@ -27,7 +27,7 @@
         <div class="pointer-events-auto">
             <div class="mb-3 p-1">
                 <h1 class="mb-1 text-2xl font-extrabold text-slate-900" style="text-shadow: 0 1px 3px rgba(255,255,255,.9);">Interactive Map</h1>
-                <p class="text-slate-500" style="text-shadow: 0 1px 3px rgba(255,255,255,.9);">Incident monitoring across Lipa City · <span class="font-bold text-emerald-600">● Live</span></p>
+                <p class="text-slate-500" style="text-shadow: 0 1px 3px rgba(255,255,255,.9);">Incident monitoring across Lipa City · <span class="inline-flex items-center gap-1 font-bold text-emerald-600"><span class="h-2 w-2 rounded-full bg-emerald-500"></span>Live</span></p>
             </div>
 
             <div class="map-panel p-4">
@@ -94,7 +94,9 @@
 
 <script>
 (function () {
-    const LIPA_BOUNDS = L.latLngBounds([13.8750, 121.0950], [14.0200, 121.2450]);
+    // The city's full extent (from the boundary file), so far corners such
+    // as the tips of San Lucas or Talisay can be reached.
+    const LIPA_BOUNDS = L.latLngBounds([13.8645, 121.0674], [14.0263, 121.2644]);
     const DATA_URL = @json(route('map.data'));
     const BOUNDARIES_URL = @json(asset('geo/lipa-barangays.geojson'));
     const VIEW_KEY = 'map-view';
@@ -102,20 +104,32 @@
     const OWN_BARANGAY = @json(app(\App\Services\ReportScope::class)->barangay());
 
     const CATEGORIES = [
-        { key: 'fire', label: 'Fire', color: '#dc2626', icon: '🔥' },
-        { key: 'medical', label: 'Medical', color: '#db2777', icon: '✚' },
-        { key: 'accident', label: 'Accident', color: '#f59e0b', icon: '🚗' },
-        { key: 'traffic', label: 'Traffic', color: '#ea580c', icon: '🚦' },
-        { key: 'crime', label: 'Crime', color: '#7c3aed', icon: '🛡' },
-        { key: 'flood', label: 'Flood / Disaster', color: '#0284c7', icon: '🌊' },
+        { key: 'fire', label: 'Fire', color: '#dc2626' },
+        { key: 'medical', label: 'Medical', color: '#db2777' },
+        { key: 'accident', label: 'Accident', color: '#f59e0b' },
+        { key: 'traffic', label: 'Traffic', color: '#ea580c' },
+        { key: 'crime', label: 'Crime', color: '#7c3aed' },
+        { key: 'flood', label: 'Flood / Disaster', color: '#0284c7' },
     ];
-    const OTHER = { key: 'other', label: 'Other', color: '#475569', icon: '!' };
+    const OTHER = { key: 'other', label: 'Other', color: '#475569' };
     const STATUS = {
         pending: { label: 'Pending', color: '#b45309', bg: '#fef3c7' },
         reviewing: { label: 'Reviewing', color: '#1d4ed8', bg: '#dbeafe' },
         resolved: { label: 'Resolved', color: '#15803d', bg: '#dcfce7' },
         dismissed: { label: 'Dismissed', color: '#475569', bg: '#e2e8f0' },
     };
+
+    // Lucide-style line icons (white on the colored pin).
+    const ICONS = {
+        fire: '<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>',
+        medical: '<path d="M12 5v14"/><path d="M5 12h14"/>',
+        accident: '<path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2"/><circle cx="7" cy="17" r="2"/><path d="M9 17h6"/><circle cx="17" cy="17" r="2"/>',
+        traffic: '<path d="M9.3 6.2a4.55 4.55 0 0 0 5.4 0"/><path d="M7.9 10.7c.9.8 2.4 1.3 4.1 1.3s3.2-.5 4.1-1.3"/><path d="M13.9 3.5a1.93 1.93 0 0 0-3.8-.1l-3 10c-.1.2-.1.4-.1.6 0 1.7 2.2 3 5 3s5-1.3 5-3c0-.2 0-.4-.1-.6Z"/><path d="m7.5 12.2-4.7 2.7c-.5.3-.8.7-.8 1.1s.3.8.8 1.1l7.6 4.5c.9.5 2.1.5 3 0l7.6-4.5c.7-.3 1-.7 1-1.1s-.3-.8-.8-1.1l-4.7-2.8"/>',
+        crime: '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>',
+        flood: '<path d="M2 6c.6.5 1.2 1 2.5 1C7 7 7 5 9.5 5c2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M2 12c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M2 18c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/>',
+        other: '<circle cx="12" cy="12" r="9"/><path d="M12 8v4"/><path d="M12 16h.01"/>',
+    };
+    const icon = (key, size) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${ICONS[key] || ICONS.other}</svg>`;
 
     let incidents = @json($mapIncidents);
     let me = null;            // L.LatLng of the user's location
@@ -124,7 +138,7 @@
     let boundaries = null;
     let barangayCounts = {};
 
-    const map = L.map('leafletMap', { zoomControl: false, maxBounds: LIPA_BOUNDS.pad(0.05), maxBoundsViscosity: 1.0, minZoom: 12, maxZoom: 18 });
+    const map = L.map('leafletMap', { zoomControl: false, maxBounds: LIPA_BOUNDS.pad(0.25), maxBoundsViscosity: 1.0, minZoom: 12, maxZoom: 18 });
     L.control.zoom({ position: 'bottomright' }).addTo(map);
     const LocateControl = L.Control.extend({
         options: { position: 'bottomright' },
@@ -176,6 +190,15 @@
         return Math.floor(diff / 86400) + ' day' + (diff >= 172800 ? 's' : '') + ' ago';
     }
 
+    function barangayLabel(i) {
+        return i.barangay ? `Barangay ${esc(i.barangay)}` : 'Barangay not identified';
+    }
+
+    // "Sent to Barangay X" when the report was passed to the nearest barangay with an official.
+    function handledElsewhere(i) {
+        return i.handledBy && i.barangay && i.handledBy.toLowerCase() !== i.barangay.toLowerCase() ? i.handledBy : null;
+    }
+
     function statusChip(status) {
         const s = STATUS[status] || STATUS.pending;
         return `<span class="map-chip" style="color:${s.color};background:${s.bg}">${s.label}</span>`;
@@ -217,12 +240,13 @@
         return `<div class="text-sm">
             <div class="mb-1 flex items-center justify-between gap-2"><strong>${esc(i.reportId)}</strong>${statusChip(i.status)}</div>
             <div class="font-bold" style="color:${categoryOf(i.category).color}">${esc(i.category)}</div>
-            <div class="text-slate-500">${esc(i.location)}</div>
+            <div class="font-semibold text-slate-600">${barangayLabel(i)}</div>
+            ${handledElsewhere(i) ? `<div class="text-xs text-slate-500">Sent to Barangay ${esc(handledElsewhere(i))}</div>` : ''}
             <div class="mb-2 text-xs text-slate-400">${timeAgo(i.createdAt)}</div>
             <div class="flex gap-2">
                 ${i.mine
                     ? `<a href="${i.url}" class="map-btn bg-[#6B0013] text-white" style="color:#fff">View report</a>`
-                    : `<span class="text-xs font-bold text-slate-400">Handled by Barangay ${esc(i.barangay || '?')}</span>`}
+                    : `<span class="text-xs font-bold text-slate-400">Handled by Barangay ${esc(i.handledBy || '?')}</span>`}
                 <button type="button" class="map-btn bg-slate-100 text-slate-700" onclick="window.routeTo(${i.id}, this)">Directions</button>
             </div>
         </div>`;
@@ -240,7 +264,7 @@
             const cat = categoryOf(i.category);
             const closed = ['resolved', 'dismissed'].includes(i.status);
             const marker = L.marker([i.lat, i.lng], {
-                icon: L.divIcon({ className: '', html: `<div class="map-pin${closed ? ' is-closed' : ''}" style="background:${cat.color}">${cat.icon}</div>`, iconSize: [34, 34], iconAnchor: [17, 17], popupAnchor: [0, -16] }),
+                icon: L.divIcon({ className: '', html: `<div class="map-pin${closed ? ' is-closed' : ''}" style="background:${cat.color}">${icon(cat.key, 16)}</div>`, iconSize: [34, 34], iconAnchor: [17, 17], popupAnchor: [0, -16] }),
                 title: `${i.reportId} · ${i.category}`,
             }).bindPopup(popupHtml(i));
             markersById[i.id] = marker;
@@ -262,11 +286,11 @@
         $('incidentList').innerHTML = list.length ? list.map((i) => {
             const cat = categoryOf(i.category);
             return `<button type="button" data-id="${i.id}" class="grid grid-cols-[auto_1fr] gap-3 rounded-xl border border-slate-100 bg-slate-50 p-3 text-left hover:border-slate-200 hover:bg-white">
-                <span class="map-pin" style="width:30px;height:30px;font-size:13px;background:${cat.color};border-width:2px">${cat.icon}</span>
+                <span class="map-pin" style="width:30px;height:30px;background:${cat.color};border-width:2px">${icon(cat.key, 14)}</span>
                 <span class="min-w-0">
                     <span class="flex items-center justify-between gap-2"><strong class="truncate text-sm text-slate-900">${esc(i.reportId)}</strong>${statusChip(i.status)}</span>
                     <span class="block truncate text-xs font-extrabold text-slate-500">${esc(i.category)}</span>
-                    <span class="block truncate text-xs text-slate-400">${esc(i.location)} · ${timeAgo(i.createdAt)}</span>
+                    <span class="block truncate text-xs text-slate-400">${barangayLabel(i)} · ${timeAgo(i.createdAt)}</span>
                 </span>
             </button>`;
         }).join('') : '<div class="rounded-xl bg-slate-50 py-8 text-center"><p class="font-extrabold text-slate-700">No incidents</p><p class="text-sm text-slate-500">Try changing the filters.</p></div>';
@@ -282,7 +306,7 @@
 
     function renderLegend() {
         $('mapLegend').innerHTML = [...CATEGORIES, OTHER].map((c) =>
-            `<span class="flex items-center gap-1.5 text-xs font-extrabold text-slate-600"><span class="map-pin" style="width:20px;height:20px;font-size:10px;border-width:2px;background:${c.color}">${c.icon}</span>${c.label}</span>`
+            `<span class="flex items-center gap-1.5 text-xs font-extrabold text-slate-600"><span class="map-pin" style="width:20px;height:20px;border-width:2px;background:${c.color}">${icon(c.key, 10)}</span>${c.label}</span>`
         ).join('') + '<span class="flex items-center gap-1.5 text-xs font-bold text-slate-400">Faded = resolved / dismissed</span>';
     }
 
@@ -345,7 +369,7 @@
             const km = (route.distance / 1000).toFixed(1);
             const min = Math.max(1, Math.round(route.duration / 60));
             $('routeSummary').textContent = `${km} km · about ${min} min by car`;
-            $('routeTarget').textContent = `To ${target.reportId} · ${target.location}`;
+            $('routeTarget').textContent = `To ${target.reportId} · ${target.barangay ? 'Barangay ' + target.barangay : 'Lipa City'}`;
             $('routeExternal').href = `https://www.google.com/maps/dir/?api=1&origin=${from.lat},${from.lng}&destination=${target.lat},${target.lng}`;
             $('routeCard').classList.remove('hidden');
         } catch (e) {

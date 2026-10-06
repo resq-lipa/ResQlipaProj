@@ -70,7 +70,10 @@
             <tbody class="divide-y divide-slate-100">
                 @forelse($incidents as $incident)
                     @php
-                        $locationName = $incident->place_name ?: $incident->manual_location ?: 'GPS location';
+                        $barangay = $incident->barangay ?: $incident->assigned_barangay;
+                        $handledBy = $incident->assigned_barangay && $barangay && strcasecmp($incident->assigned_barangay, $barangay) !== 0
+                            ? $incident->assigned_barangay : null;
+                        $placeName = $incident->place_name ?: $incident->manual_location;
                         $score = $incident->ai_confidence ? number_format($incident->ai_confidence * 100, 1) . '%' : 'N/A';
                         $reportId = $incident->reference_number ?: 'RQL-' . ($incident->created_at?->format('Y') ?? now()->format('Y')) . '-' . str_pad($incident->id, 4, '0', STR_PAD_LEFT);
                     @endphp
@@ -84,10 +87,13 @@
                                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="mt-0.5 h-4 w-4 shrink-0 text-slate-400">
                                     <path fill-rule="evenodd" d="M9.69 18.933a.75.75 0 0 0 .62 0c.317-.144.68-.324 1.075-.542C13.075 17.16 16 14.394 16 10a6 6 0 1 0-12 0c0 4.394 2.925 7.16 4.615 8.391.394.218.758.398 1.075.542ZM10 11.25a2.25 2.25 0 1 0 0-4.5 2.25 2.25 0 0 0 0 4.5Z" clip-rule="evenodd" />
                                 </svg>
-                                <div>
-                                    <div class="text-slate-700">{{ $locationName }}</div>
-                                    @if($incident->latitude && $incident->longitude)
-                                        <small class="text-slate-400">{{ $incident->latitude }} N, {{ $incident->longitude }} E</small>
+                                <div class="min-w-0">
+                                    <div class="font-semibold text-slate-800">{{ $barangay ? 'Barangay ' . $barangay : 'Barangay not identified' }}</div>
+                                    @if($handledBy)
+                                        <small class="block text-[#B42336]">Sent to Barangay {{ $handledBy }}</small>
+                                    @endif
+                                    @if($placeName)
+                                        <small class="block max-w-xs truncate text-slate-400" title="{{ $placeName }}">{{ $placeName }}</small>
                                     @endif
                                 </div>
                             </div>

@@ -20,7 +20,8 @@ class NlpClassifierService
     }
 
     // cPanel's Python wrapper (set_env_vars.py) reads HOME, which web requests
-    // don't have, and crashed before the model loaded. Pass it explicitly.
+    // don't have, and crashed before the model loaded. Pass it explicitly,
+    // along with the thread limits below.
     private function processEnvironment(): array
     {
         $home = config('services.nlp.home') ?: getenv('HOME') ?: ($_SERVER['HOME'] ?? null);
@@ -35,9 +36,16 @@ class NlpClassifierService
             $home = $match[1];
         }
 
+        // numpy's math library starts one thread per CPU core and reserves
+        // memory for each; under the host's web limits that failed with
+        // "OpenBLAS error: Memory allocation still failed". One thread is
+        // plenty for classifying one report.
         return array_filter([
             'HOME' => $home,
             'PYTHONIOENCODING' => 'utf-8',
+            'OPENBLAS_NUM_THREADS' => '1',
+            'OMP_NUM_THREADS' => '1',
+            'MKL_NUM_THREADS' => '1',
         ]);
     }
 

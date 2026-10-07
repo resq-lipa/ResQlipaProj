@@ -21,7 +21,10 @@
 <div class="flex h-screen overflow-hidden">
 
     <!-- ================= Sidebar ================= -->
-    <aside id="sidebar" class="flex h-screen w-72 shrink-0 flex-col bg-[#6B0013] text-white transition-all duration-300">
+    <!-- Phones and tablets: the sidebar slides in over the page. -->
+    <div id="sidebar-backdrop" class="fixed inset-0 z-40 hidden bg-slate-900/40 lg:hidden"></div>
+
+    <aside id="sidebar" class="fixed inset-y-0 left-0 z-50 flex h-screen w-72 shrink-0 -translate-x-full flex-col bg-[#6B0013] text-white transition-all duration-300 lg:static lg:translate-x-0">
 
         <div class="border-b border-white/10 p-6">
             <div id="sidebar-header" class="flex items-center gap-4 transition-all duration-300">
@@ -98,17 +101,17 @@
     <div class="flex h-screen flex-1 flex-col overflow-hidden">
 
         <!-- Topbar -->
-        <header class="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-slate-200 bg-white/95 px-8 shadow-sm backdrop-blur-md">
-            <div class="flex items-center gap-4">
+        <header class="sticky top-0 z-30 flex h-16 items-center justify-between gap-2 border-b border-slate-200 bg-white/95 px-3 shadow-sm backdrop-blur-md sm:px-6 lg:px-8">
+            <div class="flex min-w-0 items-center gap-2 sm:gap-4">
                 <button id="sidebar-toggle" class="rounded-lg cursor-pointer p-2 text-gray-600 transition hover:bg-slate-100">
                     <i data-feather="menu"></i>
                 </button>
-                <div>
-                    <h2 id="current-date" class="text-xl font-bold text-gray-800"></h2>
-                    <p id="current-time" class="text-sm text-gray-500"></p>
+                <div class="min-w-0">
+                    <h2 id="current-date" class="truncate text-base font-bold text-gray-800 sm:text-xl"></h2>
+                    <p id="current-time" class="text-xs text-gray-500 sm:text-sm"></p>
                 </div>
             </div>
-            <div class="flex items-center gap-4">
+            <div class="flex shrink-0 items-center gap-2 sm:gap-4">
                 <!-- Notification bell (script at the bottom of this file) -->
                 <div id="notif" class="relative">
                     <button id="notif-button" type="button" aria-haspopup="true" aria-expanded="false" aria-label="Notifications"
@@ -116,7 +119,7 @@
                         <svg class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
                         <span id="notif-badge" class="absolute -right-0.5 -top-0.5 hidden min-w-5 rounded-full bg-[#B42336] px-1.5 text-center text-[11px] font-bold leading-5 text-white ring-2 ring-white"></span>
                     </button>
-                    <div id="notif-panel" data-live-busy class="absolute right-0 top-full z-40 mt-2 hidden w-96 max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+                    <div id="notif-panel" data-live-busy class="absolute -right-14 top-full z-40 mt-2 hidden w-96 max-w-[calc(100vw-1.5rem)] sm:right-0 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
                         <div class="flex items-center justify-between border-b border-slate-100 px-4 py-3">
                             <span class="font-bold text-gray-800">Notifications</span>
                             <button id="notif-read-all" type="button" class="cursor-pointer text-sm font-semibold text-[#6B0013] hover:underline">Mark all as read</button>
@@ -130,7 +133,7 @@
                     </div>
                 </div>
 
-                <div class="text-right">
+                <div class="hidden text-right sm:block">
                     <div class="font-semibold text-gray-800">
                         {{ session('user_name', 'Administrator') }}
                     </div>
@@ -138,14 +141,14 @@
                         {{ ucfirst(session('user_role', 'Admin')) }}
                     </div>
                 </div>
-                <div class="flex h-12 w-12 items-center justify-center rounded-full bg-[#6B0013] text-lg font-bold text-white">
+                <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#6B0013] text-lg font-bold text-white sm:h-12 sm:w-12">
                     {{ strtoupper(substr(session('user_name', 'A'),0,1)) }}
                 </div>
             </div>
         </header>
 
         <!-- Page Content -->
-        <main class="flex-1 overflow-y-auto px-8 pb-8"> <!-- No padding on top on purpose -->
+        <main class="flex-1 overflow-x-hidden overflow-y-auto px-4 pb-4 lg:px-8 lg:pb-8"> <!-- No padding on top on purpose -->
 
             @if(session('success') && !request()->is('users'))
             <div id="flash-success" class="mb-6 rounded-lg border border-green-200 bg-green-50 px-5 py-4 text-green-700 transition-all duration-500">
@@ -204,7 +207,23 @@
     const header = document.getElementById("sidebar-header");
     const toggle = document.getElementById("sidebar-toggle");
 
+    // Below lg the menu button opens the sidebar as a drawer; on desktop it
+    // collapses the sidebar to icons.
+    const backdrop = document.getElementById("sidebar-backdrop");
+    const isDrawer = () => window.matchMedia("(max-width: 1023.98px)").matches;
+    function setDrawer(open) {
+        sidebar.classList.toggle("-translate-x-full", !open);
+        backdrop.classList.toggle("hidden", !open);
+    }
+    backdrop.addEventListener("click", () => setDrawer(false));
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape" && isDrawer()) setDrawer(false); });
+    window.addEventListener("resize", () => { if (!isDrawer()) setDrawer(false); });
+
     toggle.addEventListener("click", () => {
+        if (isDrawer()) {
+            setDrawer(sidebar.classList.contains("-translate-x-full"));
+            return;
+        }
 
         sidebar.classList.toggle("w-72");
         sidebar.classList.toggle("w-28");
@@ -224,10 +243,12 @@
 
         const now = new Date();
 
+        // Shorter on phones: "Wed, Oct 7, 2026".
+        const narrow = window.innerWidth < 640;
         const dateOptions = {
-            weekday: "long",
+            weekday: narrow ? "short" : "long",
             year: "numeric",
-            month: "long",
+            month: narrow ? "short" : "long",
             day: "numeric"
         };
 

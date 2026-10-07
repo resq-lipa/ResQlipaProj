@@ -39,9 +39,9 @@
     ];
 @endphp
 
-<div class="sticky top-0 z-20 -mx-8 bg-slate-100 px-8 pt-8 pb-5">
+<div class="sticky top-0 z-20 -mx-4 bg-slate-100 px-4 pt-5 pb-4 max-lg:static lg:-mx-8 lg:px-8 lg:pt-8 lg:pb-5">
 
-    <div class="mb-6 flex items-start justify-between gap-4">
+    <div class="mb-6 flex flex-wrap items-start justify-between gap-3">
         <div>
             <h1 class="mb-1.5 text-2xl font-extrabold text-slate-900">Activity Logs</h1>
             <p class="text-slate-500">Who did what and when, on the web portal and the mobile app</p>
@@ -79,10 +79,10 @@
                 <option value="app" {{ request('source') === 'app' ? 'selected' : '' }}>Mobile app</option>
             </select>
 
-            <div class="flex items-center gap-2 text-sm text-slate-500">
-                <input type="date" name="date_from" value="{{ request('date_from') }}" class="rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-700 shadow-sm focus:border-[#6B0013] focus:outline-none focus:ring-4 focus:ring-red-100">
+            <div class="flex w-full items-center gap-2 text-sm text-slate-500 sm:w-auto">
+                <input type="date" name="date_from" value="{{ request('date_from') }}" class="min-w-0 flex-1 rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-700 shadow-sm focus:border-[#6B0013] focus:outline-none focus:ring-4 focus:ring-red-100">
                 <span>to</span>
-                <input type="date" name="date_to" value="{{ request('date_to') }}" class="rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-700 shadow-sm focus:border-[#6B0013] focus:outline-none focus:ring-4 focus:ring-red-100">
+                <input type="date" name="date_to" value="{{ request('date_to') }}" class="min-w-0 flex-1 rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-700 shadow-sm focus:border-[#6B0013] focus:outline-none focus:ring-4 focus:ring-red-100">
             </div>
 
             <button type="submit" style="border-radius: 0.5rem;" class="appearance-none rounded-xl bg-[#6B0013] px-6 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#50000f]">

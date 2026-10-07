@@ -21,7 +21,7 @@
     .map-stat strong { font-size: 15px; font-weight: 900; }
 </style>
 
-<div class="relative -mx-8 -mb-8 h-[calc(100vh-4rem)] overflow-hidden">
+<div class="relative -mx-4 -mb-4 h-[calc(100vh-4rem)] overflow-hidden lg:-mx-8 lg:-mb-8">
 
     <div id="leafletMap" class="absolute inset-0 z-0"></div>
 
@@ -32,8 +32,14 @@
                 <h1 class="text-lg font-extrabold leading-tight text-slate-900">Interactive Map</h1>
                 <p class="text-xs text-slate-500">Lipa City · <span class="inline-flex items-center gap-1 font-bold text-emerald-600"><span class="h-2 w-2 rounded-full bg-emerald-500"></span>Live</span></p>
             </div>
-            <select id="filterCategory" class="map-filter w-40"><option value="">All categories</option></select>
-            <select id="filterStatus" class="map-filter w-36">
+            <!-- Phones: filters fold behind a button to keep the map visible. -->
+            <button type="button" id="filterToggle" class="map-btn border border-slate-300 bg-white text-slate-700 lg:hidden" aria-expanded="false" aria-controls="mapFilters">
+                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M22 3H2l8 9.46V19l4 2v-8.54L22 3z"/></svg>
+                Filters <span id="filterCount"></span>
+            </button>
+            <div id="mapFilters" class="flex w-full flex-wrap gap-2 max-lg:hidden lg:contents">
+            <select id="filterCategory" class="map-filter w-40 max-lg:min-w-0 max-lg:flex-1 max-lg:basis-[45%]"><option value="">All categories</option></select>
+            <select id="filterStatus" class="map-filter w-36 max-lg:min-w-0 max-lg:flex-1 max-lg:basis-[45%]">
                 <option value="">All statuses</option>
                 <option value="active">Active</option>
                 <option value="pending">Pending</option>
@@ -41,19 +47,20 @@
                 <option value="resolved">Resolved</option>
                 <option value="dismissed">Dismissed</option>
             </select>
-            <select id="filterPeriod" class="map-filter w-36">
+            <select id="filterPeriod" class="map-filter w-36 max-lg:min-w-0 max-lg:flex-1 max-lg:basis-[45%]">
                 <option value="">Any time</option>
                 <option value="1">Last 24 hours</option>
                 <option value="7">Last 7 days</option>
                 <option value="30">Last 30 days</option>
             </select>
-            <select id="filterBarangay" class="map-filter w-44"><option value="">All barangays</option></select>
+            <select id="filterBarangay" class="map-filter w-44 max-lg:min-w-0 max-lg:flex-1 max-lg:basis-[45%]"><option value="">All barangays</option></select>
+            </div>
             <div id="mapStats" class="ml-auto flex flex-wrap items-center gap-2"></div>
         </div>
     </div>
 
     <!-- Mapped incidents (right), can be folded to its header -->
-    <div id="listWrap" class="pointer-events-none absolute bottom-36 right-4 top-28 z-10 hidden w-80 lg:flex lg:flex-col">
+    <div id="listWrap" class="pointer-events-none absolute left-4 right-4 top-28 z-10 flex flex-col max-lg:max-h-[45%] lg:bottom-36 lg:left-auto lg:w-80">
         <div id="listPanel" class="map-panel pointer-events-auto flex min-h-0 flex-col p-4" style="max-height: 100%;">
             <div class="flex items-center justify-between gap-2">
                 <button type="button" id="listToggle" class="flex min-w-0 items-center gap-2 text-left" aria-expanded="true" title="Fold or unfold the list">
@@ -67,7 +74,7 @@
     </div>
 
     <!-- Legend + layers (bottom-left) -->
-    <div class="pointer-events-none absolute bottom-6 left-6 z-10 max-w-[calc(100%-3rem)] lg:max-w-md">
+    <div class="pointer-events-none absolute bottom-4 left-4 right-16 z-10 lg:bottom-6 lg:left-6 lg:right-auto lg:max-w-md">
         <div id="routeCard" class="map-panel pointer-events-auto mb-3 hidden p-4">
             <div class="flex items-start justify-between gap-3">
                 <div>
@@ -313,6 +320,8 @@
     function focusIncident(id) {
         const marker = markersById[id];
         if (!marker) { alert('This report has no map location.'); return; }
+        // On phones the list covers the map, so fold it to show the incident.
+        if (window.matchMedia('(max-width: 1023.98px)').matches) setListFolded(true);
         if ($('layerCluster').checked) {
             clusterLayer.zoomToShowLayer(marker, () => marker.openPopup());
         } else {
@@ -432,7 +441,22 @@
     // The top bar wraps to two rows on narrower screens; keep the list below it.
     new ResizeObserver(() => { $('listWrap').style.top = ($('topBar').offsetHeight + 28) + 'px'; }).observe($('topBar'));
     $('listToggle').addEventListener('click', () => setListFolded(!$('incidentList').classList.contains('hidden')));
-    try { setListFolded(localStorage.getItem(LIST_KEY) === '1'); } catch (e) {}
+    // Phones start with the list folded so the map stays visible.
+    const narrow = window.matchMedia('(max-width: 1023.98px)').matches;
+    try {
+        const saved = localStorage.getItem(LIST_KEY);
+        setListFolded(saved === null ? narrow : saved === '1');
+    } catch (e) { setListFolded(narrow); }
+
+    $('filterToggle').addEventListener('click', () => {
+        const open = $('mapFilters').classList.toggle('max-lg:hidden') === false;
+        $('filterToggle').setAttribute('aria-expanded', String(open));
+    });
+    function updateFilterCount() {
+        const n = ['filterCategory', 'filterStatus', 'filterPeriod', 'filterBarangay'].filter((id) => $(id).value).length;
+        $('filterCount').textContent = n ? `(${n})` : '';
+    }
+    ['filterCategory', 'filterStatus', 'filterPeriod', 'filterBarangay'].forEach((id) => $(id).addEventListener('change', updateFilterCount));
 
     $('layerCluster').addEventListener('change', () => {
         map.removeLayer($('layerCluster').checked ? plainLayer : clusterLayer);

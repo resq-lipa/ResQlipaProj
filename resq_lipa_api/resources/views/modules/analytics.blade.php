@@ -84,7 +84,7 @@
     </div>
 </div>
 
-<div class="mb-5 grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
+<div class="mb-5 grid grid-cols-2 gap-3 sm:gap-5 xl:grid-cols-4">
     <div class="rounded-xl border border-slate-100 bg-white p-5 shadow-lg shadow-slate-200/60">
         <p class="text-xs font-bold uppercase tracking-wide text-slate-500">Training Dataset</p>
         <strong class="mt-2 block text-2xl text-slate-900">{{ $formatNumber($mlStats['datasetRows']) }}</strong>

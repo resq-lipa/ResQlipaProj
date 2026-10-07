@@ -3,9 +3,9 @@
 @section('content')
 
 
-<div class="sticky top-0 z-20 -mx-8 bg-slate-100 px-8 pt-8 pb-5">
+<div class="sticky top-0 z-20 -mx-4 bg-slate-100 px-4 pt-5 pb-4 max-lg:static lg:-mx-8 lg:px-8 lg:pt-8 lg:pb-5">
 
-    <div class="mb-6 flex items-start justify-between gap-4">
+    <div class="mb-6 flex flex-wrap items-start justify-between gap-3">
         <div>
             <h1 class="mb-1.5 text-2xl font-extrabold text-slate-900">Incident Monitoring</h1>
             <p class="text-slate-500">Citywide incident reports monitoring</p>
@@ -79,7 +79,7 @@
                     @endphp
                     <tr class="divide-x divide-slate-100 hover:bg-slate-50">
                         <td class="px-5 py-4">
-                            <a href="{{ route('incidents.show', $incident) }}" class="font-semibold text-[#B42336] hover:text-[#6B0013] hover:underline">{{ $reportId }}</a>
+                            <a href="{{ route('incidents.show', $incident) }}" class="whitespace-nowrap font-semibold text-[#B42336] hover:text-[#6B0013] hover:underline">{{ $reportId }}</a>
                         </td>
                         <td class="px-5 py-4 font-semibold text-slate-800">{{ $incident->category ?: $incident->ai_category }}</td>
                         <td class="px-5 py-4">

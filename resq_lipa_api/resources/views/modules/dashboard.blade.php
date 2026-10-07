@@ -2,7 +2,7 @@
 
 @section('content')
 
-<div class="mb-6 flex items-start justify-between gap-4 pt-8">
+<div class="mb-6 flex flex-wrap items-start justify-between gap-3 pt-5 lg:pt-8">
     <div>
         <h1 class="mb-1.5 text-2xl font-extrabold text-slate-900">Dashboard Overview</h1>
         <p class="text-slate-500">Real-time emergency incident monitoring and analytics</p>
@@ -132,7 +132,7 @@
 </div>
 
 <!-- Stat cards -->
-<div class="mb-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+<div class="mb-6 grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
 
     <div class="rounded-2xl border border-slate-100 bg-white p-6 shadow-lg shadow-slate-200/60">
         <div class="mb-6 flex items-center justify-between">

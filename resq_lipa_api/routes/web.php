@@ -399,7 +399,7 @@ Route::middleware('auth.session')->group(function () {
         $user = app(\App\Services\ReportScope::class)->user();
 
         return view('modules.incident-show', [
-            'incident' => $incident->load('statusLogs.updater:id,full_name,role'),
+            'incident' => $incident->load(['statusLogs.updater:id,full_name,role', 'user:id,username']),
             'canUpdateStatus' => $statuses->canUpdate($user, $incident),
             'nextStatuses' => $statuses->nextStatuses($incident),
             'awaitingClassification' => $statuses->awaitingClassification($incident),

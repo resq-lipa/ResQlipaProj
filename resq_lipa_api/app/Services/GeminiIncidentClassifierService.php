@@ -31,10 +31,23 @@ class GeminiIncidentClassifierService
             && trim((string) config('services.gemini.api_key')) !== '';
     }
 
+    // Busy or rate-limited: worth one quick retry, then the next model.
+    private const TRANSIENT_STATUSES = [429, 500, 502, 503, 504];
+
+    /** The main model, then the backups (GEMINI_BACKUP_MODELS), without duplicates. */
+    public function models(): array
+    {
+        $models = array_merge(
+            [(string) config('services.gemini.model', 'gemini-3.6-flash')],
+            (array) config('services.gemini.backup_models', []),
+        );
+
+        return array_values(array_unique(array_filter(array_map('trim', $models))));
+    }
+
     public function classify(string $text, array $mlResult = []): ?array
     {
         $this->lastError = null;
-        $apiKey = trim((string) config('services.gemini.api_key'));
 
         if (! $this->isEnabled()) {
             $this->lastError = 'Gemini fallback is disabled or GEMINI_API_KEY is empty.';
@@ -42,75 +55,92 @@ class GeminiIncidentClassifierService
             return null;
         }
 
-        $model = config('services.gemini.model', 'gemini-3.6-flash');
-        $endpoint = "https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent";
-
+        // A spike on one model (HTTP 503 "high demand") shouldn't fail the
+        // re-check: try the backups in turn until one answers.
         $prompt = $this->buildPrompt($text, $mlResult);
+        $errors = [];
 
-        try {
-            // Key goes in a header, not the URL: cURL errors echo the URL,
-            // which used to write the key into laravel.log.
-            $response = Http::timeout((int) config('services.gemini.timeout', 30))
-                ->withHeaders(['x-goog-api-key' => $apiKey])
-                ->post($endpoint, [
-                    'contents' => [
-                        [
-                            'role' => 'user',
-                            'parts' => [
-                                ['text' => $prompt],
-                            ],
-                        ],
-                    ],
-                    'generationConfig' => [
-                        'temperature' => 0.1,
-                        'topP' => 0.8,
-                        'maxOutputTokens' => 220,
-                        'responseMimeType' => 'application/json',
-                        // Newer Gemini models "think" before answering by
-                        // default, which was eating the entire token budget
-                        // and truncating the JSON output. This is a simple
-                        // classification task, so thinking is unnecessary.
-                        'thinkingConfig' => ['thinkingBudget' => 0],
-                    ],
-                ]);
-        } catch (\Throwable $e) {
-            $this->lastError = 'Request failed: ' . $e->getMessage();
-            Log::warning('Gemini fallback classifier request failed.', [
-                'error' => $e->getMessage(),
-            ]);
-
-            return null;
+        foreach ($this->models() as $model) {
+            $result = $this->ask($model, $prompt, $mlResult, $error);
+            if ($result) {
+                return $result;
+            }
+            $errors[$model] = $error;
         }
 
-        if (! $response->successful()) {
-            $this->lastError = 'Gemini returned HTTP ' . $response->status() . ': '
-                . ($response->json('error.message') ?? $response->body());
-            Log::warning('Gemini fallback classifier returned an error.', [
-                'status' => $response->status(),
-                'body' => $response->body(),
-            ]);
+        $this->lastError = collect($errors)->map(fn ($error, $model) => "{$model}: {$error}")->implode(' | ');
+        // An error, not a warning, so it shows with LOG_LEVEL=error.
+        Log::error('Gemini fallback could not classify the report; every model failed.', ['errors' => $errors]);
 
-            return null;
+        return null;
+    }
+
+    /** One model: returns the classification, or null with $error set. */
+    private function ask(string $model, string $prompt, array $mlResult, ?string &$error): ?array
+    {
+        $endpoint = "https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent";
+
+        for ($try = 1; $try <= 2; $try++) {
+            try {
+                // Key goes in a header, not the URL: cURL errors echo the URL,
+                // which used to write the key into laravel.log.
+                $response = Http::timeout((int) config('services.gemini.timeout', 30))
+                    ->withHeaders(['x-goog-api-key' => trim((string) config('services.gemini.api_key'))])
+                    ->post($endpoint, [
+                        'contents' => [
+                            [
+                                'role' => 'user',
+                                'parts' => [
+                                    ['text' => $prompt],
+                                ],
+                            ],
+                        ],
+                        'generationConfig' => [
+                            'temperature' => 0.1,
+                            'topP' => 0.8,
+                            'maxOutputTokens' => 220,
+                            'responseMimeType' => 'application/json',
+                            // Newer Gemini models "think" before answering by
+                            // default, which was eating the entire token budget
+                            // and truncating the JSON output. This is a simple
+                            // classification task, so thinking is unnecessary.
+                            'thinkingConfig' => ['thinkingBudget' => 0],
+                        ],
+                    ]);
+            } catch (\Throwable $e) {
+                $error = 'Request failed: ' . $e->getMessage();
+                Log::warning('Gemini request failed.', ['model' => $model, 'error' => $e->getMessage()]);
+
+                return null;
+            }
+
+            if ($response->successful()) {
+                break;
+            }
+
+            $error = 'HTTP ' . $response->status() . ': ' . ($response->json('error.message') ?? $response->body());
+            Log::warning('Gemini returned an error.', ['model' => $model, 'status' => $response->status(), 'body' => $response->body()]);
+
+            if (! in_array($response->status(), self::TRANSIENT_STATUSES, true) || $try === 2) {
+                return null;
+            }
+            usleep((int) config('services.gemini.retry_delay_ms', 1000) * 1000);
         }
 
         $textOutput = $response->json('candidates.0.content.parts.0.text');
         $payload = $this->decodeJson((string) $textOutput);
 
         if (! is_array($payload)) {
-            $this->lastError = 'Gemini returned invalid JSON: ' . $textOutput;
-            Log::warning('Gemini fallback classifier returned invalid JSON.', [
-                'output' => $textOutput,
-            ]);
+            $error = 'invalid JSON: ' . mb_substr((string) $textOutput, 0, 200);
+            Log::warning('Gemini returned invalid JSON.', ['model' => $model, 'output' => $textOutput]);
 
             return null;
         }
 
         $category = trim((string) ($payload['category'] ?? ''));
         if (! in_array($category, self::ALLOWED_CATEGORIES, true)) {
-            $this->lastError = "Gemini returned an unsupported category: {$category}";
-            Log::warning('Gemini fallback classifier returned unsupported category.', [
-                'category' => $category,
-            ]);
+            $error = "unsupported category: {$category}";
+            Log::warning('Gemini returned an unsupported category.', ['model' => $model, 'category' => $category]);
 
             return null;
         }
@@ -123,6 +153,7 @@ class GeminiIncidentClassifierService
             'confidence' => $confidence,
             'source' => 'gemini_fallback',
             'reason' => trim((string) ($payload['reason'] ?? '')),
+            'model' => $model,
             'model_category' => $mlResult['category'] ?? null,
             'model_confidence' => $mlResult['confidence'] ?? null,
         ];

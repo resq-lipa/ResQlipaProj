@@ -26,6 +26,10 @@ return [
         'enabled' => env('GEMINI_FALLBACK_ENABLED', false),
         'api_key' => env('GEMINI_API_KEY'),
         'model' => env('GEMINI_MODEL', 'gemini-3.6-flash'),
+        // Tried in order when the main model is busy or fails (comma-separated).
+        'backup_models' => array_filter(array_map('trim', explode(',', (string) env('GEMINI_BACKUP_MODELS', 'gemini-3.5-flash,gemini-3.1-flash-lite,gemini-2.5-flash')))),
+        // Wait before retrying a busy (503/429) model once.
+        'retry_delay_ms' => (int) env('GEMINI_RETRY_DELAY_MS', 1000),
         'timeout' => env('GEMINI_TIMEOUT', 30),
     ],
 

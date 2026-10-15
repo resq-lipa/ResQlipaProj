@@ -138,7 +138,7 @@ Artisan::command('ai:gemini-test {text=may nasusunog na bahay malapit sa palengk
         return Command::FAILURE;
     }
 
-    $this->line('Model: ' . config('services.gemini.model') . ' | timeout: ' . config('services.gemini.timeout') . 's');
+    $this->line('Models (in order): ' . implode(', ', $gemini->models()) . ' | timeout: ' . config('services.gemini.timeout') . 's');
     $started = microtime(true);
     $result = $gemini->classify($this->argument('text'));
     $seconds = round(microtime(true) - $started, 1);
@@ -148,7 +148,7 @@ Artisan::command('ai:gemini-test {text=may nasusunog na bahay malapit sa palengk
         return Command::FAILURE;
     }
 
-    $this->info("Gemini is working ({$seconds}s): {$result['category']} at " . round($result['confidence'] * 100) . '% confidence.');
+    $this->info("Gemini is working ({$seconds}s, answered by {$result['model']}): {$result['category']} at " . round($result['confidence'] * 100) . '% confidence.');
     if ($result['reason'] !== '') {
         $this->line('Reason: ' . $result['reason']);
     }

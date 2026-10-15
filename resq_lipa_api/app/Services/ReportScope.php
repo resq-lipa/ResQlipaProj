@@ -15,12 +15,16 @@ class ReportScope
 {
     private ?User $user = null;
     private bool $loaded = false;
+    private mixed $loadedFor = null;
 
+    // Looked up once per request, again if the signed-in user changes.
     public function user(): ?User
     {
-        if (! $this->loaded) {
-            $this->user = User::find(session('user_id'));
+        $id = session('user_id');
+        if (! $this->loaded || $this->loadedFor !== $id) {
+            $this->user = $id ? User::find($id) : null;
             $this->loaded = true;
+            $this->loadedFor = $id;
         }
 
         return $this->user;

@@ -440,7 +440,9 @@ class UserController extends Controller
         if ($user->account_status !== 'active') {
             $this->logFailedLogin($login, $user, "account is {$user->account_status}", 'mobile app');
 
-            return response()->json(['message' => 'Your account is inactive or suspended. Contact admin.'], 403);
+            return response()->json(['message' => $user->account_status === 'pending'
+                ? "Your account is waiting for verification by the officials of Barangay {$user->barangay}. We will email you once it is approved."
+                : 'Your account is inactive or suspended. Contact admin.'], 403);
         }
 
         ActivityLog::record('auth.login', 'Signed in to the mobile app.', $user);
@@ -596,7 +598,8 @@ class UserController extends Controller
             'barangay'       => $this->canonicalBarangay($request->barangay),
             'password'       => Hash::make($request->password),
             'role'           => 'resident',
-            'account_status' => 'active',
+            // Old endpoint (no email code); still goes through barangay approval when it's on.
+            'account_status' => \App\Models\AppSetting::bool(\App\Models\AppSetting::RESIDENT_APPROVAL, true) ? 'pending' : 'active',
         ]);
 
         ActivityLog::record('account.registered', 'Registered a resident account in the mobile app.', $user, $user, ['barangay' => $user->barangay]);
@@ -725,7 +728,11 @@ class UserController extends Controller
             return response()->json(['message' => 'Username or email was taken while awaiting verification. Please register again.'], 422);
         }
 
-        $user = DB::transaction(function () use ($pending) {
+        // With barangay approval on, the resident waits until an official of
+        // their barangay (or an admin) approves them in the Registrations module.
+        $needsApproval = \App\Models\AppSetting::bool(\App\Models\AppSetting::RESIDENT_APPROVAL, true);
+
+        $user = DB::transaction(function () use ($pending, $needsApproval) {
             return User::create([
                 'full_name'           => $pending['full_name'],
                 'username'            => $pending['username'],
@@ -737,7 +744,7 @@ class UserController extends Controller
                 'valid_id_type'       => $pending['valid_id_type'],
                 'password'            => $pending['password'], // already hashed
                 'role'                => 'resident',
-                'account_status'      => 'active', // residents can report right away; no admin approval step
+                'account_status'      => $needsApproval ? 'pending' : 'active',
                 'selfie_path'         => $pending['selfie_path'],
                 'valid_id_front_path' => $pending['valid_id_front_path'],
                 'valid_id_back_path'  => $pending['valid_id_back_path'],
@@ -750,21 +757,27 @@ class UserController extends Controller
 
         ActivityLog::record(
             'account.registered',
-            'Registered a resident account in the mobile app (email verified).',
+            'Registered a resident account in the mobile app (email verified' . ($needsApproval ? ', waiting for barangay approval).' : ').'),
             $user,
             $user,
             ['barangay' => $user->barangay, 'valid_id_type' => $user->valid_id_type],
         );
 
-        // A welcome email is nice to have; never fail the registration over it.
+        // The email is nice to have; never fail the registration over it.
         try {
-            Mail::to($user->email)->send(new \App\Mail\WelcomeMail($user->full_name, (string) $user->username, (string) $user->barangay));
+            Mail::to($user->email)->send($needsApproval
+                ? new \App\Mail\RegistrationStatusMail('received', $user->full_name, (string) $user->barangay)
+                : new \App\Mail\WelcomeMail($user->full_name, (string) $user->username, (string) $user->barangay));
         } catch (\Throwable $e) {
             report($e);
         }
 
-        return response()->json([
+        return response()->json($needsApproval ? [
+            'message' => "Email verified. The officials of Barangay {$user->barangay} will verify your registration. We will email you once it is approved, then you can sign in.",
+            'pending' => true,
+        ] : [
             'message' => 'Email verified. Your account is ready. You can now log in.',
+            'pending' => false,
         ]);
     }
 

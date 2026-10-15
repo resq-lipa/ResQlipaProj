@@ -11,6 +11,8 @@
     $tabUrl = fn (string $key) => url('/dismissed-reports') . '?' . http_build_query(array_filter([
         'type' => $key === 'all' ? null : $key,
         'search' => request('search'),
+        'category' => $filters->selected['category'],
+        'barangay' => $filters->selected['barangay'],
         'per_page' => request('per_page'),
     ]));
 @endphp
@@ -42,9 +44,14 @@
                 >
             </div>
 
+            @include('partials.report-list-filters', ['filters' => $filters, 'withStatus' => false])
+
             <button type="submit" style="border-radius: 0.5rem;" class="appearance-none rounded-xl bg-[#6B0013] px-6 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#50000f]">
                 Filter
             </button>
+            @if($filters->active() || request()->filled('search'))
+                <a href="{{ url('/dismissed-reports') . ($type !== 'all' ? '?type=' . $type : '') }}" class="text-sm font-semibold text-slate-500 hover:text-[#6B0013]">Clear</a>
+            @endif
         </form>
 
         <div class="mt-4 flex flex-wrap items-center gap-3 text-sm">

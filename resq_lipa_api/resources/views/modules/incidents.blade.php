@@ -27,9 +27,14 @@
                 >
             </div>
 
+            @include('partials.report-list-filters', ['filters' => $filters, 'withStatus' => true])
+
             <button type="submit" style="border-radius: 0.5rem;" class="appearance-none rounded-xl bg-[#6B0013] px-6 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#50000f]">
                 Filter
             </button>
+            @if($filters->active() || request()->filled('search'))
+                <a href="{{ url('/incidents') }}" class="text-sm font-semibold text-slate-500 hover:text-[#6B0013]">Clear</a>
+            @endif
         </form>
 
         <div class="mt-4 flex flex-wrap items-center gap-5 text-sm text-slate-700">
@@ -60,6 +65,7 @@
                 <tr class="divide-x divide-slate-100">
                     <th class="px-5 py-3">Report ID</th>
                     <th class="px-5 py-3">Type</th>
+                    <th class="px-5 py-3">Status</th>
                     <th class="px-5 py-3">Location</th>
                     <th class="px-5 py-3">Reporter</th>
                     <th class="px-5 py-3">Time</th>
@@ -74,6 +80,7 @@
                         $handledBy = $incident->assigned_barangay && $barangay && strcasecmp($incident->assigned_barangay, $barangay) !== 0
                             ? $incident->assigned_barangay : null;
                         $placeName = $incident->place_name ?: $incident->manual_location;
+                        $statusStyles = ['pending' => 'bg-amber-100 text-amber-800', 'reviewing' => 'bg-blue-100 text-blue-800', 'resolved' => 'bg-emerald-100 text-emerald-800', 'dismissed' => 'bg-slate-200 text-slate-700'];
                         $score = $incident->ai_confidence ? number_format($incident->ai_confidence * 100, 1) . '%' : 'N/A';
                         $reportId = $incident->reference_number ?: 'RQL-' . ($incident->created_at?->format('Y') ?? now()->format('Y')) . '-' . str_pad($incident->id, 4, '0', STR_PAD_LEFT);
                     @endphp
@@ -82,6 +89,9 @@
                             <a href="{{ route('incidents.show', $incident) }}" class="whitespace-nowrap font-semibold text-[#B42336] hover:text-[#6B0013] hover:underline">{{ $reportId }}</a>
                         </td>
                         <td class="px-5 py-4 font-semibold text-slate-800">{{ $incident->category ?: $incident->ai_category }}</td>
+                        <td class="px-5 py-4">
+                            <span class="whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-black {{ $statusStyles[$incident->status ?: 'pending'] ?? 'bg-slate-100 text-slate-700' }}">{{ \App\Services\ReportStatusService::LABELS[$incident->status ?: 'pending'] ?? ucfirst($incident->status) }}</span>
+                        </td>
                         <td class="px-5 py-4">
                             <div class="flex items-start gap-2">
                                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="mt-0.5 h-4 w-4 shrink-0 text-slate-400">
@@ -121,7 +131,7 @@
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="7" class="px-5 py-16 text-center">
+                        <td colspan="8" class="px-5 py-16 text-center">
                             <h5 class="mb-1 font-extrabold text-slate-700">No incident reports yet</h5>
                             <p class="text-slate-500">Incoming mobile app reports will appear here.</p>
                         </td>

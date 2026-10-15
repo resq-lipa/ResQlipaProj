@@ -16,6 +16,9 @@ class AppSetting extends Model
     /** Automatic ID checks when residents register (on unless an admin turns it off). */
     public const ID_VERIFICATION = 'id_verification_enabled';
 
+    /** New residents wait for their barangay (or an admin) to approve them (on unless turned off). */
+    public const RESIDENT_APPROVAL = 'resident_approval_required';
+
     public static function bool(string $key, bool $default): bool
     {
         $value = Cache::remember("app_setting:{$key}", 300, fn () => static::find($key)?->value);

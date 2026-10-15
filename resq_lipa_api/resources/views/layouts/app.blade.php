@@ -54,6 +54,19 @@
                 </a>
                 @endif
 
+                @php
+                    // Registrations waiting for this user (admins: all, officials: their barangay).
+                    $pendingRegistrations = \App\Http\Controllers\RegistrationController::reviewable(app(\App\Services\ReportScope::class)->user())->count();
+                @endphp
+                <a href="/registrations" class="sidebar-link flex items-center gap-3 rounded-lg px-4 py-3 transition
+                    {{ request()->is('registrations') ? 'bg-white text-[#6B0013] shadow-lg font-semibold' : 'hover:bg-white/10' }}">
+                    <i data-feather="user-check"></i>
+                    <span class="sidebar-text">Registrations</span>
+                    @if($pendingRegistrations)
+                        <span class="sidebar-text ml-auto rounded-full bg-amber-400 px-2 py-0.5 text-xs font-black text-[#4d000f]">{{ $pendingRegistrations }}</span>
+                    @endif
+                </a>
+
                 <a href="/incidents" class="sidebar-link flex items-center gap-3 rounded-lg px-4 py-3 transition
                     {{ request()->is('incidents') ? 'bg-white text-[#6B0013] shadow-lg font-semibold' : 'hover:bg-white/10' }}">
                     <i data-feather="alert-triangle"></i>

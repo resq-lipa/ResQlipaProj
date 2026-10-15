@@ -165,7 +165,8 @@ class DashboardReportExportService
             'data' => $data,
             'statusCounts' => $data['reports']->countBy(fn (IncidentReport $report) => $report->status ?: 'pending'),
             // JPEG copies: dompdf needs the GD extension for PNG images.
-            'logo' => $this->imageDataUri(resource_path('pdf/resq-lipa-logo.jpg')),
+            // Top right: Lipa City Disaster Risk Reduction and Management Office (CDRRMO).
+            'logo' => $this->imageDataUri(resource_path('pdf/cdrrmo-lipa-logo.jpg')),
             'seal' => $this->imageDataUri(resource_path('pdf/lipa-city-seal.jpg')),
             'residentName' => fn (IncidentReport $report) => $this->residentName($report),
             'category' => fn (IncidentReport $report) => $this->category($report),

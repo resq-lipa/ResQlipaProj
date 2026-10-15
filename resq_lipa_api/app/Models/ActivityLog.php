@@ -22,6 +22,8 @@ class ActivityLog extends Model
         'account.created' => 'Created account',
         'account.updated' => 'Updated account',
         'account.status_changed' => 'Changed account status',
+        'account.approved' => 'Approved registration',
+        'account.rejected' => 'Rejected registration',
         'account.deleted' => 'Deleted account',
         'account.documents_viewed' => 'Viewed ID documents',
         'account.photo_updated' => 'Updated profile photo',

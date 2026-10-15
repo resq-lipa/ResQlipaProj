@@ -90,11 +90,11 @@
 </header>
 
 <footer>
-    Incident Report &mdash; {{ $period }}
+    Report Summary &mdash; {{ $period }}
 </footer>
 
 <main>
-    <p class="title">INCIDENT REPORT</p>
+    <p class="title">REPORT SUMMARY</p>
     <p class="subtitle">For the period {{ $period }}</p>
 
     <table class="meta">

@@ -2,7 +2,7 @@ ResQ-Lipa: Your account is ready
 
 Hi {{ $fullName }},
 
-Your email is verified and your ResQ-Lipa account is active. Sign in to the app with your username: {{ $username }}
+{{ $approved ? "Barangay {$barangay} has verified your registration, and your ResQ-Lipa account is now active." : 'Your email is verified and your ResQ-Lipa account is active.' }} Sign in to the app with your username: {{ $username }}
 
 What you can do:
 - Report fires, accidents, medical emergencies and other incidents, pinned to the exact spot

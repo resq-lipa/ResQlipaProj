@@ -314,7 +314,8 @@ Route::middleware('auth.session')->group(function () {
     })->name('dashboard.export.excel');
 
     Route::get('/incidents', function (Request $request) {
-        $query = app(\App\Services\ReportScope::class)->apply(IncidentReport::query());
+        $filters = app(\App\Services\ReportListFilters::class)->fromRequest($request);
+        $query = $filters->apply(app(\App\Services\ReportScope::class)->apply(IncidentReport::query()));
 
         if ($request->filled('search')) {
             $operator = \Illuminate\Support\Facades\DB::connection()->getDriverName() === 'pgsql' ? 'ILIKE' : 'LIKE';
@@ -339,7 +340,7 @@ Route::middleware('auth.session')->group(function () {
             ->paginate($perPage)
             ->appends($request->query());
 
-        return view('modules.incidents', compact('incidents'));
+        return view('modules.incidents', compact('incidents', 'filters'));
     })->name('incidents.index');
 
     // Reports taken out of the active queue: dismissed by an official or
@@ -361,7 +362,10 @@ Route::middleware('auth.session')->group(function () {
             ->selectRaw("count(*) filter (where status = 'dismissed') as dismissed")
             ->first();
 
-        $query = (clone $base)
+        $filters = app(\App\Services\ReportListFilters::class)->fromRequest($request, fn ($q) => $q->where(
+            fn ($w) => $w->where('status', 'dismissed')->orWhere('is_flagged_false', true)
+        ));
+        $query = $filters->apply(clone $base)
             ->when($type === 'false', fn ($q) => $q->where('is_flagged_false', true))
             ->when($type === 'dismissed', fn ($q) => $q->where('status', 'dismissed'));
 
@@ -389,7 +393,7 @@ Route::middleware('auth.session')->group(function () {
             ->paginate($perPage)
             ->appends($request->query());
 
-        return view('modules.dismissed-reports', compact('reports', 'counts', 'type'));
+        return view('modules.dismissed-reports', compact('reports', 'counts', 'type', 'filters'));
     })->name('dismissed.index');
 
     Route::get('/incidents/{incident}', function (IncidentReport $incident) {
@@ -448,43 +452,17 @@ Route::middleware('auth.session')->group(function () {
         'incidents' => $map->all(),
     ]))->name('map.data');
 
-    Route::post('/logout', [UserController::class, 'webLogout']);
-});
+    // Registration verification (admins: every barangay; officials: their own).
+    Route::get('/registrations', [\App\Http\Controllers\RegistrationController::class, 'index'])->name('registrations.index');
+    Route::post('/registrations/{user}/approve', [\App\Http\Controllers\RegistrationController::class, 'approve'])->name('registrations.approve');
+    Route::post('/registrations/{user}/reject', [\App\Http\Controllers\RegistrationController::class, 'reject'])->name('registrations.reject');
 
-/*
-|--------------------------------------------------------------------------
-| Admin Only
-|--------------------------------------------------------------------------
-*/
-
-Route::middleware(['auth.session', 'admin.only'])->group(function () {
-
-    Route::get('/users', [UserController::class, 'index']);
-    Route::post('/users', [UserController::class, 'store']);
-    Route::put('/users/{user}', [UserController::class, 'update']);
-    Route::delete('/users/{user}', [UserController::class, 'destroy']);
-    Route::patch('/users/{user}/status', [UserController::class, 'updateStatus']);
-
-    // Switch for the app's automatic ID checks at registration.
-    Route::post('/settings/id-verification', function (Request $request) {
-        $enabled = $request->boolean('enabled');
-        \App\Models\AppSetting::setBool(\App\Models\AppSetting::ID_VERIFICATION, $enabled);
-
-        ActivityLog::record(
-            'settings.updated',
-            'Turned automatic ID verification ' . ($enabled ? 'on.' : 'off.'),
-            properties: ['setting' => 'id_verification', 'enabled' => $enabled],
-        );
-
-        return back()->with('success', $enabled
-            ? 'Automatic ID checks are ON: new residents must pass the selfie and ID checks.'
-            : 'Automatic ID checks are OFF: residents can register with any photos (for testing).');
-    });
-
-    // ID images residents upload at registration. There is no approval step,
-    // but admins can still open them from the Users module (e.g. to look into
-    // an account behind false reports).
+    // ID images residents upload at registration. Admins can open anyone's
+    // (Users module); officials only those of residents waiting for their
+    // barangay's approval (Registrations module).
     Route::get('/users/{user}/document/{type}', function (User $user, string $type) {
+        $viewer = app(\App\Services\ReportScope::class)->user();
+        abort_unless($viewer?->role === 'admin' || \App\Http\Controllers\RegistrationController::canReview($viewer, $user), 403);
 
         $paths = [
             'selfie'   => $user->selfie_path,
@@ -508,6 +486,44 @@ Route::middleware(['auth.session', 'admin.only'])->group(function () {
 
     })->name('users.document');
 
+    Route::post('/logout', [UserController::class, 'webLogout']);
+});
+
+/*
+|--------------------------------------------------------------------------
+| Admin Only
+|--------------------------------------------------------------------------
+*/
+
+Route::middleware(['auth.session', 'admin.only'])->group(function () {
+
+    Route::get('/users', [UserController::class, 'index']);
+    Route::post('/users', [UserController::class, 'store']);
+    Route::put('/users/{user}', [UserController::class, 'update']);
+    Route::delete('/users/{user}', [UserController::class, 'destroy']);
+    Route::patch('/users/{user}/status', [UserController::class, 'updateStatus']);
+
+    // Switch for barangay approval of new residents (off: they can sign in right away).
+    Route::post('/settings/resident-approval', [\App\Http\Controllers\RegistrationController::class, 'setApprovalRequired']);
+
+    // Switch for the app's automatic ID checks at registration.
+    Route::post('/settings/id-verification', function (Request $request) {
+        $enabled = $request->boolean('enabled');
+        \App\Models\AppSetting::setBool(\App\Models\AppSetting::ID_VERIFICATION, $enabled);
+
+        ActivityLog::record(
+            'settings.updated',
+            'Turned automatic ID verification ' . ($enabled ? 'on.' : 'off.'),
+            properties: ['setting' => 'id_verification', 'enabled' => $enabled],
+        );
+
+        return back()->with('success', $enabled
+            ? 'Automatic ID checks are ON: new residents must pass the selfie and ID checks.'
+            : 'Automatic ID checks are OFF: residents can register with any photos (for testing).');
+    });
+
+
+
     Route::get('/activity-logs', [ActivityLogController::class, 'index'])->name('activity-logs.index');
 
     Route::get('/analytics', function () {
@@ -517,7 +533,7 @@ Route::middleware(['auth.session', 'admin.only'])->group(function () {
         $modelPath = is_file(storage_path('app/ml/model.pkl'))
             ? storage_path('app/ml/model.pkl')
             : base_path('ml/model.pkl');
-        $threshold = (float) config('services.nlp.gemini_fallback_threshold', 0.60);
+        $threshold = (float) config('services.nlp.gemini_fallback_threshold', 0.75);
 
         $metrics = [];
         if (is_file($metricsPath)) {

@@ -8,6 +8,7 @@
             'active' => 'bg-emerald-100 text-emerald-700',
             'inactive' => 'bg-slate-200 text-slate-600',
             'suspended' => 'bg-amber-100 text-amber-700',
+            'pending' => 'bg-sky-100 text-sky-700',
             'rejected' => 'bg-red-100 text-red-700',
             default => 'bg-slate-200 text-slate-600',
         };
@@ -83,6 +84,7 @@
                 <option value="active" {{ request('status') == 'active' ? 'selected' : '' }}>Active</option>
                 <option value="inactive" {{ request('status') == 'inactive' ? 'selected' : '' }}>Inactive</option>
                 <option value="suspended" {{ request('status') == 'suspended' ? 'selected' : '' }}>Suspended</option>
+                <option value="pending" {{ request('status') == 'pending' ? 'selected' : '' }}>Pending approval</option>
                 <!-- <option value="rejected" {{ request('status') == 'rejected' ? 'selected' : '' }}>Rejected</option> -->
             </select>
 

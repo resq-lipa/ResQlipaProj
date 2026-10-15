@@ -24,6 +24,9 @@ class _OtpPageState extends State<OtpPage> {
   bool _isVerifying = false;
   bool _isResending = false;
   bool _verified = false;
+  // Set from the server: true when the barangay still has to approve the account.
+  bool _pendingApproval = false;
+  String? _successMessage;
   String? _errorMessage;
   Timer? _countdownTimer;
   int _secondsRemaining = 5 * 60;
@@ -86,7 +89,11 @@ class _OtpPageState extends State<OtpPage> {
       if (!mounted) return;
       if (response.statusCode == 200) {
         _countdownTimer?.cancel();
-        setState(() => _verified = true);
+        setState(() {
+          _verified = true;
+          _pendingApproval = body['pending'] == true;
+          _successMessage = body['message']?.toString();
+        });
       } else {
         setState(() => _errorMessage = body['message']?.toString() ?? 'Invalid verification code.');
       }
@@ -248,11 +255,23 @@ class _OtpPageState extends State<OtpPage> {
       ]);
 
   Widget _buildSuccessView() => Column(children: [
-        Container(width: 80, height: 80, decoration: const BoxDecoration(color: Color(0xFFDCFCE7), shape: BoxShape.circle), child: const Icon(Icons.check_rounded, color: Color(0xFF16805B), size: 48)),
+        Container(
+          width: 80,
+          height: 80,
+          decoration: BoxDecoration(color: _pendingApproval ? const Color(0xFFFEF3C7) : const Color(0xFFDCFCE7), shape: BoxShape.circle),
+          child: Icon(_pendingApproval ? Icons.hourglass_top_rounded : Icons.check_rounded,
+              color: _pendingApproval ? const Color(0xFFB45309) : const Color(0xFF16805B), size: 44),
+        ),
         const SizedBox(height: 22),
-        const Text('Email verified!', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: Color(0xFF1F2937))),
+        Text(_pendingApproval ? 'Almost there!' : 'Email verified!', style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: Color(0xFF1F2937))),
         const SizedBox(height: 12),
-        const Text('Your account is ready. Sign in to start reporting incidents in Lipa City.', textAlign: TextAlign.center, style: TextStyle(color: Color(0xFF64748B), fontSize: 14, height: 1.5)),
+        Text(
+          _pendingApproval
+              ? (_successMessage ?? 'Your barangay will verify your registration. We will email you once it is approved, then you can sign in.')
+              : 'Your account is ready. Sign in to start reporting incidents in Lipa City.',
+          textAlign: TextAlign.center,
+          style: const TextStyle(color: Color(0xFF64748B), fontSize: 14, height: 1.5),
+        ),
         const SizedBox(height: 30),
         SizedBox(
           width: double.infinity,

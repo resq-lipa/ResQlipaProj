@@ -195,7 +195,8 @@ class IncidentReportController extends Controller
         // guess anyway rather than showing a generic placeholder.
         $userCategory = $validated['category'] ?? null;
 
-        $finalCategory = ($result['confidence'] >= 0.6 && $result['category'] !== 'False Report')
+        $confident = $result['confidence'] >= (float) config('services.nlp.gemini_fallback_threshold', 0.75);
+        $finalCategory = ($confident && $result['category'] !== 'False Report')
             ? $result['category']
             : ($userCategory ?: $result['category']);
 

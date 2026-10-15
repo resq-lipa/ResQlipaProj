@@ -164,7 +164,7 @@
                         <strong class="text-slate-900">{{ $score }}</strong>
                         @if($confidence !== null)
                             <span class="mt-2 block h-1.5 overflow-hidden rounded-full bg-emerald-100">
-                                <span class="block h-full rounded-full {{ $confidence >= 0.6 ? 'bg-emerald-500' : 'bg-amber-500' }}" style="width: {{ max(2, min(100, round($confidence * 100))) }}%"></span>
+                                <span class="block h-full rounded-full {{ $confidence >= (float) config('services.nlp.gemini_fallback_threshold', 0.75) ? 'bg-emerald-500' : 'bg-amber-500' }}" style="width: {{ max(2, min(100, round($confidence * 100))) }}%"></span>
                             </span>
                         @endif
                     </div>

@@ -16,7 +16,7 @@ class DataQualityService
 
     public function summary(): array
     {
-        $threshold = (float) config('services.nlp.gemini_fallback_threshold', 0.60);
+        $threshold = (float) config('services.nlp.gemini_fallback_threshold', 0.75);
 
         $row = IncidentReport::query()->toBase()
             ->selectRaw('count(*) as total')

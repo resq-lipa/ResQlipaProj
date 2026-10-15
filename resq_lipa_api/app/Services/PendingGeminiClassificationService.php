@@ -117,7 +117,7 @@ class PendingGeminiClassificationService
         // interim category. Once officials have acted on the report, the
         // category is left alone so it doesn't change under them.
         if ($report->status === 'pending'
-            && $result['confidence'] >= 0.6
+            && $result['confidence'] >= (float) config('services.nlp.gemini_fallback_threshold', 0.75)
             && $result['category'] !== 'False Report') {
             $updates['category'] = $result['category'];
         }

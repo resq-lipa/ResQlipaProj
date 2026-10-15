@@ -16,7 +16,7 @@ class NlpClassifierService
     {
         $this->pythonPath = $this->resolvePythonPath();
         $this->scriptPath = storage_path('app/ml/predict.py');
-        $this->fallbackThreshold = (float) config('services.nlp.gemini_fallback_threshold', 0.60);
+        $this->fallbackThreshold = (float) config('services.nlp.gemini_fallback_threshold', 0.75);
     }
 
     // cPanel's Python wrapper (set_env_vars.py) reads HOME, which web requests

@@ -34,7 +34,8 @@ return [
     'nlp' => [
         'python_path' => env('NLP_PYTHON_PATH'),
         'home' => env('NLP_HOME'),
-        'gemini_fallback_threshold' => (float) env('NLP_GEMINI_FALLBACK_THRESHOLD', 0.60),
+        // Below this model confidence, Gemini re-checks the report (75%: the usual passing mark).
+        'gemini_fallback_threshold' => (float) env('NLP_GEMINI_FALLBACK_THRESHOLD', 0.75),
     ],
 
     // Transition switch: while true, app requests without a sign-in token are

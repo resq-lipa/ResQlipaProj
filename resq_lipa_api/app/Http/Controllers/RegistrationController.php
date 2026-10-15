@@ -44,26 +44,50 @@ class RegistrationController extends Controller
         return static::reviewable($reviewer)->whereKey($resident->id)->exists();
     }
 
-    public function index()
+    public function index(Request $request)
     {
         $reviewer = $this->scope->user();
-        $pending = static::reviewable($reviewer)->orderBy('created_at')->get();
+        $isAdmin = $reviewer?->role === 'admin';
+
+        $barangayOptions = static::reviewable($reviewer)->whereNotNull('barangay')
+            ->distinct()->orderBy('barangay')->pluck('barangay');
+        $barangay = $isAdmin && $barangayOptions->contains($request->query('barangay')) ? $request->query('barangay') : null;
+
+        $query = static::reviewable($reviewer)
+            ->when($barangay, fn ($q) => $q->where('barangay', $barangay))
+            ->when(trim((string) $request->query('search')), function ($q, $search) {
+                $operator = \Illuminate\Support\Facades\DB::connection()->getDriverName() === 'pgsql' ? 'ILIKE' : 'LIKE';
+                $term = '%' . $search . '%';
+                $q->where(fn ($w) => $w->where('full_name', $operator, $term)
+                    ->orWhere('username', $operator, $term)
+                    ->orWhere('email', $operator, $term)
+                    ->orWhere('phone_number', $operator, $term));
+            });
+
+        $perPage = (int) $request->input('per_page', 10);
+        $perPage = in_array($perPage, [10, 25, 50, 100], true) ? $perPage : 10;
+
+        // Oldest first: the longest-waiting resident is on top.
+        $pending = $query->orderBy('created_at')->paginate($perPage)->appends($request->query());
 
         // Admins also see which barangays have no official to review their residents.
         $withoutOfficial = [];
-        if ($reviewer?->role === 'admin') {
+        if ($isAdmin) {
             $officialBarangays = User::where('role', 'official')->where('account_status', 'active')
                 ->pluck('barangay')->map(fn ($b) => mb_strtolower(trim((string) $b)))->all();
-            $withoutOfficial = $pending->pluck('barangay')->filter()
+            $withoutOfficial = $barangayOptions
                 ->reject(fn ($b) => in_array(mb_strtolower(trim($b)), $officialBarangays, true))
-                ->unique()->values()->all();
+                ->values()->all();
         }
 
         return view('modules.registrations', [
             'pending' => $pending,
+            'totalWaiting' => static::reviewable($reviewer)->count(),
             'approvalRequired' => AppSetting::bool(AppSetting::RESIDENT_APPROVAL, true),
-            'isAdmin' => $reviewer?->role === 'admin',
-            'barangay' => $reviewer?->role === 'official' ? $reviewer->barangay : null,
+            'isAdmin' => $isAdmin,
+            'barangay' => $isAdmin ? null : $reviewer?->barangay,
+            'barangayOptions' => $barangayOptions,
+            'selectedBarangay' => $barangay,
             'withoutOfficial' => $withoutOfficial,
         ]);
     }

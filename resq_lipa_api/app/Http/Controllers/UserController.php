@@ -267,6 +267,7 @@ class UserController extends Controller
             'full_name' => 'required',
             'username'  => 'required|unique:users,username',
             'email'     => 'required|email|unique:users,email',
+            'phone_number' => ['nullable', $this->philippineMobileRule()],
             'password' => [
                 'required',
                 'string',
@@ -285,7 +286,7 @@ class UserController extends Controller
             'original_username' => $request->username,
             'email'          => $request->email,
             'original_email' => $request->email,
-            'phone_number'   => $request->phone_number,
+            'phone_number'   => $request->filled('phone_number') ? $this->normalizePhilippinePhone($request->phone_number) : null,
             'barangay'       => $this->canonicalBarangay($request->barangay),
             'role'           => $request->role,
             'account_status' => 'active', // New users are active by default
@@ -308,6 +309,7 @@ class UserController extends Controller
             'full_name' => 'required',
             'email'     => 'required|email|unique:users,email,' . $user->id,
             'username'  => 'required|unique:users,username,' . $user->id,
+            'phone_number' => ['nullable', $this->philippineMobileRule()],
         ]);
 
         $roleLocked = $user->role === 'official' || $user->id === Session::get('user_id');
@@ -318,7 +320,8 @@ class UserController extends Controller
             'original_username' => $user->original_username ?: $request->username,
             'email'          => $request->email,
             'original_email' => $user->original_email ?: $request->email,
-            'phone_number'   => $request->phone_number,
+            // Saved like the app saves them: +639XXXXXXXXX.
+            'phone_number'   => $request->filled('phone_number') ? $this->normalizePhilippinePhone($request->phone_number) : null,
             'barangay'       => $this->canonicalBarangay($request->barangay),
             'role'           => $roleLocked ? $user->role : $request->role,
         ];
@@ -817,6 +820,16 @@ class UserController extends Controller
         }
 
         return response()->json(['message' => 'OTP resent.']);
+    }
+
+    // Any Philippine mobile number the app or the forms send (09..., 639..., +639...).
+    private function philippineMobileRule(): \Closure
+    {
+        return function (string $attribute, mixed $value, \Closure $fail) {
+            if ($this->normalizePhilippinePhone((string) $value) === null) {
+                $fail('Enter an 11-digit mobile number starting with 09, numbers only.');
+            }
+        };
     }
 
     private function normalizePhilippinePhone(string $input): ?string

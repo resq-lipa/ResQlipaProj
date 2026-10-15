@@ -148,4 +148,38 @@ class RegistrationVerificationTest extends TestCase
         $this->withSession($this->portal($admin))->post('/settings/resident-approval', ['required' => 0])->assertRedirect();
         $this->assertFalse(AppSetting::bool(AppSetting::RESIDENT_APPROVAL, true));
     }
+
+    public function test_the_list_is_paged_and_searchable(): void
+    {
+        $admin = $this->makeUser('admin', 'boss', 'Lipa City');
+        foreach (range(1, 12) as $i) {
+            $this->makeUser('resident', "res{$i}", 'Malitlit', 'pending');
+        }
+        $this->makeUser('resident', 'findme', 'Anilao', 'pending');
+
+        $this->withSession($this->portal($admin))->get('/registrations')
+            ->assertOk()->assertSee('Waiting: <strong class="font-extrabold">13</strong>', false)
+            ->assertSee('Res1 Tester')->assertDontSee('Findme Tester'); // 10 per page, oldest first
+        $this->withSession($this->portal($admin))->get('/registrations?search=findme')
+            ->assertSee('Findme Tester')->assertDontSee('Res1 Tester');
+        $this->withSession($this->portal($admin))->get('/registrations?barangay=Anilao')
+            ->assertSee('Findme Tester')->assertDontSee('Res2 Tester');
+    }
+
+    public function test_admin_forms_accept_only_valid_mobile_numbers(): void
+    {
+        $admin = $this->makeUser('admin', 'boss', 'Lipa City');
+        $form = fn (string $phone, string $username) => [
+            'full_name' => 'New Official', 'username' => $username, 'email' => "{$username}@example.com",
+            'phone_number' => $phone, 'barangay' => 'Tambo', 'role' => 'official',
+            'password' => 'Password123', 'confirm_password' => 'Password123',
+        ];
+
+        $this->withSession($this->portal($admin))->post('/users', $form('0917abc', 'bad1'))->assertSessionHasErrors('phone_number');
+        $this->withSession($this->portal($admin))->post('/users', $form('091712345678', 'bad2'))->assertSessionHasErrors('phone_number');
+        $this->assertFalse(User::whereIn('username', ['bad1', 'bad2'])->exists());
+
+        $this->withSession($this->portal($admin))->post('/users', $form('09171234567', 'good'))->assertSessionHasNoErrors();
+        $this->assertSame('+639171234567', User::where('username', 'good')->value('phone_number'));
+    }
 }

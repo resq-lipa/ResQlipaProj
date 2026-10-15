@@ -55,6 +55,10 @@
         </div>
     @endif
 
+    @if($errors->any())
+        <div class="mb-4 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">{{ $errors->first() }}</div>
+    @endif
+
     <!-- Filters -->
     <div class="rounded-2xl border border-slate-100 bg-white p-5 shadow-lg shadow-slate-200/60">
         <form method="GET" action="/users" id="filterForm" class="flex flex-wrap items-center gap-3">
@@ -356,7 +360,7 @@
                 </div>
                 <div>
                     <label class="mb-2 block text-sm font-semibold text-slate-700">Phone Number</label>
-                    <input type="text" name="phone_number" placeholder="e.g. 09123456789" class="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm text-slate-700 shadow-sm focus:border-[#6B0013] focus:outline-none focus:ring-4 focus:ring-red-100">
+                    <input type="tel" name="phone_number" inputmode="numeric" maxlength="11" pattern="09[0-9]{9}" title="11-digit mobile number starting with 09, numbers only (e.g. 09123456789)" oninput="this.value = this.value.replace(/\D/g, '').slice(0, 11)" placeholder="e.g. 09123456789" class="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm text-slate-700 shadow-sm focus:border-[#6B0013] focus:outline-none focus:ring-4 focus:ring-red-100">
                 </div>
                 <div>
                     <label class="mb-2 block text-sm font-semibold text-slate-700">Assigned Barangay</span></label>
@@ -453,7 +457,7 @@
                     </div>
                     <div>
                         <label class="mb-2 block text-sm font-semibold text-slate-700">Phone Number</label>
-                        <input type="text" name="phone_number" value="{{ $user->phone_number }}" class="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm text-slate-700 shadow-sm focus:border-[#6B0013] focus:outline-none focus:ring-4 focus:ring-red-100">
+                        <input type="tel" name="phone_number" inputmode="numeric" maxlength="11" pattern="09[0-9]{9}" title="11-digit mobile number starting with 09, numbers only (e.g. 09123456789)" oninput="this.value = this.value.replace(/\D/g, '').slice(0, 11)" placeholder="e.g. 09123456789" value="{{ preg_replace('/^\+63/', '0', (string) $user->phone_number) }}" class="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm text-slate-700 shadow-sm focus:border-[#6B0013] focus:outline-none focus:ring-4 focus:ring-red-100">
                     </div>
                     <div>
                         <label class="mb-2 block text-sm font-semibold text-slate-700">Assigned Barangay</label>

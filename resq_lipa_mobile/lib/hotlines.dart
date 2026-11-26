@@ -4,7 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'widgets/app_ui.dart';
 
 // Single list of emergency hotlines, shown on the login screen (no account
-// needed) and in Profile. Edit numbers here only.
+// needed), Report Incident, and Profile. Edit numbers here only.
 //
 // Source: City Government of Lipa emergency hotlines, https://lipa.gov.ph/
 // (checked September 2026). NDRRMC: NDRRM Operations Center trunk line.

@@ -9,9 +9,9 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:geocoding/geocoding.dart' show locationFromAddress;
 import 'package:flutter/foundation.dart' show kIsWeb;
-import 'package:url_launcher/url_launcher.dart';
 
 import '../services/incident_report_service.dart';
+import 'hotlines.dart';
 import 'services/map_service.dart';
 import 'widgets/app_ui.dart';
 import 'system_policy_page.dart';
@@ -737,15 +737,6 @@ class _ReportIncidentPageState extends State<ReportIncidentPage> {
   // Only replace _buildGpsPanel, _buildManualLocationField,
   // and _buildPhotoUploader as shown below:
 
-  // Opens the device dialer pre-filled with 911 — same tap-to-call
-  // pattern used for the hotline list on the Profile page.
-  Future<void> _call911() async {
-    final launched = await launchUrl(Uri(scheme: 'tel', path: '911'));
-    if (!launched && mounted) {
-      _showSnackBar('Could not open the dialer.');
-    }
-  }
-
   Widget _buildReferenceCard() {
     return Container(
       width: double.infinity,
@@ -791,7 +782,7 @@ class _ReportIncidentPageState extends State<ReportIncidentPage> {
 
   Widget _buildEmergencyBanner() {
     return InkWell(
-      onTap: _call911,
+      onTap: () => showHotlinesSheet(context),
       borderRadius: BorderRadius.circular(12),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -808,13 +799,13 @@ class _ReportIncidentPageState extends State<ReportIncidentPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Emergency Hotline',
+                  Text('Emergency Hotlines',
                       style: TextStyle(
                           color: Color(0xFFB71C1C),
                           fontWeight: FontWeight.bold,
                           fontSize: 13)),
                   SizedBox(height: 2),
-                  Text('For life-threatening emergencies, tap to call 911 immediately',
+                  Text('For life-threatening emergencies, tap to choose a hotline',
                       style: TextStyle(color: Color(0xFFB71C1C), fontSize: 12)),
                 ],
               ),

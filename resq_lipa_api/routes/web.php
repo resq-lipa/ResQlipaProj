@@ -527,6 +527,8 @@ Route::middleware(['auth.session', 'admin.only'])->group(function () {
     Route::get('/activity-logs', [ActivityLogController::class, 'index'])->name('activity-logs.index');
 
     Route::get('/analytics', function () {
+        abort_unless(config('features.ai_performance'), 404);
+
         $metricsPath = base_path('ml/metrics.json');
         $trainingPath = base_path('ml/training_data.csv');
         // The copy the classifier actually loads (train_model.py copies it here).

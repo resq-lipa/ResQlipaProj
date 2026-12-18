@@ -172,6 +172,8 @@ body.portal *::-webkit-scrollbar { width: 10px; height: 10px; }
 body.portal *::-webkit-scrollbar-thumb { background: #d9c7ca; border-radius: 999px; border: 3px solid transparent; background-clip: content-box; }
 
 /* Interactive map: shade outside the city, city limit, barangay borders. */
+/* No browser focus box around a clicked barangay. */
+path.leaflet-interactive:focus { outline: none; }
 .outside-lipa { fill: #334155; fill-opacity: .22; }
 .lipa-limit { stroke: #6B0013; stroke-width: 3; stroke-opacity: .9; fill: none; }
 .barangay-border { transition: fill-opacity .15s ease; }

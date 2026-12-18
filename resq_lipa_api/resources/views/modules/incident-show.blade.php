@@ -304,7 +304,7 @@
     }).addTo(map);
     window.shadeOutsideLipa(map);
     // Outline the barangay the pin falls in.
-    fetch(@json(asset('geo/lipa-barangays.geojson')))
+    fetch(@json(asset('geo/lipa-barangays.geojson') . '?v=' . @filemtime(public_path('geo/lipa-barangays.geojson'))))
         .then((res) => (res.ok ? res.json() : null))
         .then((geojson) => {
             if (!geojson || !barangay) return;

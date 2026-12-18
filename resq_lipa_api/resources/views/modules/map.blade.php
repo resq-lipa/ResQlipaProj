@@ -130,7 +130,7 @@
     // as the tips of San Lucas or Talisay can be reached.
     const LIPA_BOUNDS = L.latLngBounds([13.8611, 121.0644], [14.0306, 121.2731]);
     const DATA_URL = @json(route('map.data'));
-    const BOUNDARIES_URL = @json(asset('geo/lipa-barangays.geojson'));
+    const BOUNDARIES_URL = @json(asset('geo/lipa-barangays.geojson') . '?v=' . @filemtime(public_path('geo/lipa-barangays.geojson')));
     const VIEW_KEY = 'map-view';
     // Officials: their own barangay is outlined on the map.
     const OWN_BARANGAY = @json(app(\App\Services\ReportScope::class)->barangay());
@@ -530,6 +530,18 @@
             : { color: '#6B0013', weight: 1.4, opacity: 0.75, fillColor: fill, fillOpacity: count ? 0.35 : 0.05 };
     }
 
+    // Bringing a barangay to the front can swallow its mouseout, so the map
+    // itself notices when the cursor has left the highlighted one.
+    let hoveredBarangay = null;
+    function clearHover() {
+        if (hoveredBarangay) boundaries.resetStyle(hoveredBarangay);
+        hoveredBarangay = null;
+    }
+    map.on('mousemove', (e) => {
+        if (hoveredBarangay && e.originalEvent.target !== hoveredBarangay.getElement()) clearHover();
+    });
+    map.on('mouseout', clearHover);
+
     fetch(BOUNDARIES_URL).then((res) => (res.ok ? res.json() : null)).then((geojson) => {
         if (!geojson) return;
         boundaries = L.geoJSON(geojson, {
@@ -544,10 +556,12 @@
                 }, { sticky: true });
                 // Highlight the barangay under the cursor.
                 layer.on('mouseover', () => {
+                    if (hoveredBarangay === layer) return;
+                    clearHover();
+                    hoveredBarangay = layer;
                     layer.setStyle({ weight: 3, opacity: 1, fillOpacity: boundaryStyle(feature).fillOpacity + 0.12, ...(barangayCounts[String(feature.properties.name).toLowerCase()] ? {} : { fillColor: '#B42336' }) });
                     layer.bringToFront();
                 });
-                layer.on('mouseout', () => { boundaries.resetStyle(layer); });
             },
         });
         $('layerBoundariesWrap').style.display = '';

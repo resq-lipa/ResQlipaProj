@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\IncidentReport;
+use Illuminate\Support\Str;
 
 /** Incident data for the web Interactive Map (page load and live updates). */
 class MapIncidentService
@@ -15,6 +16,7 @@ class MapIncidentService
         return IncidentReport::orderByDesc('created_at')
             ->get()
             ->map(fn (IncidentReport $incident) => [
+                ...$this->details($incident, $scope->allows($incident)),
                 'id' => $incident->id,
                 'reportId' => $incident->reference_number
                     ?: 'RQL-' . ($incident->created_at?->format('Y') ?? now()->format('Y')) . '-' . str_pad((string) $incident->id, 4, '0', STR_PAD_LEFT),
@@ -33,5 +35,20 @@ class MapIncidentService
                 'mine' => $scope->allows($incident),
             ])
             ->all();
+    }
+
+    /**
+     * What the pin's popup shows beyond the basics. Left empty for reports
+     * the viewer cannot open (another barangay's, for officials).
+     */
+    private function details(IncidentReport $incident, bool $allowed): array
+    {
+        return [
+            'description' => $allowed ? Str::limit(trim((string) $incident->description), 220) : null,
+            'place' => $allowed ? ($incident->place_name ?: $incident->manual_location) : null,
+            'photos' => $allowed
+                ? array_map(fn (int $index) => route('incidents.photo', [$incident->id, $index]), array_keys(array_values($incident->photos ?: [])))
+                : [],
+        ];
     }
 }

@@ -1627,7 +1627,7 @@ class _LipaCityMapPickerState extends State<_LipaCityMapPicker> {
                 urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
                 userAgentPackageName: 'com.example.resq_lipa_mobile',
               ),
-              if (LipaGeo.barangays.isNotEmpty) PolygonLayer(polygons: _boundaryPolygons()),
+              if (LipaGeo.barangays.isNotEmpty) PolygonLayer(polygons: [...outsideLipaShade(), ..._boundaryPolygons()]),
             ],
           ),
 

@@ -21,10 +21,11 @@ class BarangayShape {
 /// publishes at /geo/lipa-barangays.geojson; update both together).
 class LipaGeo {
   static const String _asset = 'assets/geo/lipa-barangays.geojson';
+  static const String _cityAsset = 'assets/geo/lipa-city.geojson';
 
   // The city's full extent from the boundary file, used only if the
   // boundaries failed to load.
-  static const double _north = 14.0263, _south = 13.8645, _west = 121.0674, _east = 121.2644;
+  static const double _north = 14.0306, _south = 13.8611, _west = 121.0644, _east = 121.2731;
 
   /// How far maps can be moved: the whole city plus a margin, so far corners
   /// such as the tips of San Lucas or Talisay can be reached. Pins are still
@@ -43,6 +44,7 @@ class LipaGeo {
   static const LatLng cityCenter = LatLng(13.9411, 121.1631);
 
   static List<BarangayShape> _barangays = const [];
+  static List<LatLng> _cityOutline = const [];
 
   // Other spellings people use, normalized => official name. Same list as
   // BarangayRoutingService::ALIASES on the server.
@@ -76,6 +78,9 @@ class LipaGeo {
 
   static List<BarangayShape> get barangays => _barangays;
 
+  /// The city limit as one ring, for shading everything outside it.
+  static List<LatLng> get cityOutline => _cityOutline;
+
   /// Loads the boundaries once; safe to call repeatedly.
   static Future<void> load() => _loading ??= _load();
 
@@ -101,6 +106,13 @@ class LipaGeo {
       }).toList();
     } catch (_) {
       _barangays = const [];
+    }
+    try {
+      final city = jsonDecode(await rootBundle.loadString(_cityAsset)) as Map<String, dynamic>;
+      final ring = (city['features'] as List).first['geometry']['coordinates'].first as List;
+      _cityOutline = ring.map((c) => LatLng((c[1] as num).toDouble(), (c[0] as num).toDouble())).toList();
+    } catch (_) {
+      _cityOutline = const [];
     }
   }
 

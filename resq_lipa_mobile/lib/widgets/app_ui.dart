@@ -329,6 +329,23 @@ class _ResQLogoPainter extends CustomPainter {
 
 // Barangay boundaries drawn on a map, with [highlight] (a barangay name)
 // shaded. Shared by the live map and the report maps.
+/// A light grey shade over everything outside Lipa City, with the city limit
+/// drawn as its edge, so the eye stays on the city.
+List<Polygon> outsideLipaShade() {
+  if (LipaGeo.cityOutline.isEmpty) return const [];
+  return [
+    Polygon(
+      // Far past the area the maps can be moved to.
+      points: const [LatLng(13.0, 120.2), LatLng(13.0, 122.2), LatLng(15.0, 122.2), LatLng(15.0, 120.2)],
+      holePointsList: [LipaGeo.cityOutline],
+      isFilled: true,
+      color: const Color(0xFF334155).withOpacity(0.22),
+      borderColor: kBrandDark.withOpacity(0.8),
+      borderStrokeWidth: 2,
+    ),
+  ];
+}
+
 List<Polygon> barangayPolygons(List<BarangayShape> shapes, {String? highlight}) {
   final own = highlight?.trim().toLowerCase();
   return [

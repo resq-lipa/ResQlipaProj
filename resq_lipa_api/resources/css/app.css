@@ -170,3 +170,173 @@ body.portal .modal-backdrop > div { box-shadow: 0 30px 80px -20px rgba(42, 0, 9,
 body.portal * { scrollbar-width: thin; scrollbar-color: #d9c7ca transparent; }
 body.portal *::-webkit-scrollbar { width: 10px; height: 10px; }
 body.portal *::-webkit-scrollbar-thumb { background: #d9c7ca; border-radius: 999px; border: 3px solid transparent; background-clip: content-box; }
+
+/* Interactive map: shade outside the city, city limit, barangay borders. */
+.outside-lipa { fill: #334155; fill-opacity: .22; }
+.lipa-limit { stroke: #6B0013; stroke-width: 3; stroke-opacity: .9; fill: none; }
+.barangay-border { transition: fill-opacity .15s ease; }
+
+/* Theme button: the moon shows in light mode, the sun in dark mode. */
+.theme-sun,
+html.dark .theme-moon { display: none; }
+html.dark .theme-sun { display: block; }
+
+/*
+|--------------------------------------------------------------------------
+| Dark mode (admin + official pages)
+|--------------------------------------------------------------------------
+| On while <html> has the `dark` class (button in the top bar). Tailwind's
+| utilities read their colors from variables, so redefining the variables
+| here recolors every page. 50-300 are used as surfaces and borders, 400-900
+| as text, so the scale is flipped. The maroon brand color stays; only maroon
+| text gets lighter, to stay readable.
+*/
+html.dark { color-scheme: dark; background: #161113; }
+
+html.dark body.portal {
+    --page: #161113;
+    --card: #211a1d;
+    --ink: #f8f1f2;
+    --line: #3a2e32;
+    --tint: #2a2024;
+
+    --color-slate-50: #2a2225;
+    --color-slate-100: #33292d;
+    --color-slate-200: #40353a;
+    --color-slate-300: #54464c;
+    --color-slate-400: #a8999e;
+    --color-slate-500: #b9abaf;
+    --color-slate-600: #cbbfc3;
+    --color-slate-700: #dcd3d6;
+    --color-slate-800: #ebe4e6;
+    --color-slate-900: #f6f1f2;
+    --color-gray-100: #33292d;
+    --color-gray-300: #54464c;
+    --color-gray-400: #a8999e;
+    --color-gray-500: #b9abaf;
+    --color-gray-600: #cbbfc3;
+    --color-gray-700: #dcd3d6;
+    --color-gray-800: #ebe4e6;
+    --color-gray-900: #f6f1f2;
+
+    --color-red-50: #3a1a20;
+    --color-red-100: #4a1f27;
+    --color-red-200: #6b2a35;
+    --color-red-700: #ffa3ad;
+    --color-red-800: #ffb9c0;
+    --color-rose-50: #3a1a24;
+    --color-rose-200: #6b2a3c;
+    --color-rose-700: #ff9db0;
+    --color-amber-50: #33270f;
+    --color-amber-100: #45340f;
+    --color-amber-200: #5f4812;
+    --color-amber-600: #f5b942;
+    --color-amber-700: #f8c66a;
+    --color-amber-800: #fbd58c;
+    --color-emerald-50: #10291f;
+    --color-emerald-100: #14382a;
+    --color-emerald-200: #1d5540;
+    --color-emerald-700: #6ee7b7;
+    --color-emerald-800: #8cf0c8;
+    --color-green-50: #10291f;
+    --color-green-200: #1d5540;
+    --color-green-700: #6ee7b7;
+    --color-blue-50: #172339;
+    --color-blue-100: #1c2f52;
+    --color-blue-200: #27437a;
+    --color-blue-700: #9cc0ff;
+    --color-blue-800: #b4d0ff;
+    --color-sky-50: #12283a;
+    --color-sky-100: #153449;
+    --color-sky-700: #8fd3ff;
+    --color-sky-800: #a8ddff;
+    --color-violet-50: #251d3d;
+    --color-violet-600: #b79bff;
+    --color-violet-800: #cbb8ff;
+
+    background: var(--page);
+    color: var(--color-slate-700);
+}
+
+/* Surfaces. Switch knobs and the active sidebar link stay white. */
+html.dark body.portal .bg-white:not(.sidebar-link):not([role="switch"] *) { background-color: var(--card); }
+html.dark body.portal .hover\:bg-white:hover { background-color: var(--color-slate-100); }
+html.dark body.portal main .sticky.bg-slate-100 { background-color: var(--page); }
+html.dark body.portal header.sticky { background: rgba(30, 23, 26, .9); }
+html.dark body.portal #notif-badge { --tw-ring-color: var(--card); }
+html.dark body.portal .bg-slate-900\/40 { background-color: rgba(0, 0, 0, .6); }
+
+/* Solid buttons whose shade doubles as a (now light) text color. */
+html.dark body.portal .hover\:bg-red-700:hover { background-color: #b91c1c; }
+html.dark body.portal .hover\:bg-rose-700:hover { background-color: #be123c; }
+html.dark body.portal .hover\:bg-emerald-700:hover { background-color: #047857; }
+html.dark body.portal .to-emerald-800 { --tw-gradient-to: #065f46; }
+
+/* Text that is too dark on the new surfaces. */
+html.dark body.portal :is(main, header, #notif-panel, .modal-backdrop) .text-\[\#6B0013\],
+html.dark body.portal #logout-dialog .text-\[\#6B0013\],
+html.dark body.portal main .hover\:text-\[\#6B0013\]:hover { color: #ff9aa8; }
+html.dark body.portal main .text-\[\#B42336\] { color: #f7808f; }
+html.dark body.portal .text-red-600 { color: #f87171; }
+html.dark body.portal .text-emerald-600 { color: #34d399; }
+html.dark body.portal .text-blue-600 { color: #7fb0ff; }
+
+/* Tables, fields and scrollbars */
+html.dark body.portal main table thead th { color: #e3aab4; }
+html.dark body.portal main table tbody tr:hover > td,
+html.dark body.portal main table tbody tr:hover > th:not([style]) { background-color: #2b2125; }
+html.dark body.portal main input:not([type="checkbox"]):not([type="radio"]),
+html.dark body.portal main select,
+html.dark body.portal main textarea,
+html.dark body.portal .modal-backdrop input:not([type="checkbox"]):not([type="radio"]),
+html.dark body.portal .modal-backdrop select,
+html.dark body.portal .modal-backdrop textarea {
+    border-color: #4a3c42;
+    background-color: #1a1416;
+    color: #f1e9eb;
+}
+html.dark body.portal main input:not([type="checkbox"]):not([type="radio"]):hover,
+html.dark body.portal main select:hover,
+html.dark body.portal main textarea:hover { border-color: #67545b; }
+html.dark body.portal main input:focus,
+html.dark body.portal main select:focus,
+html.dark body.portal main textarea:focus,
+html.dark body.portal .modal-backdrop input:focus,
+html.dark body.portal .modal-backdrop select:focus,
+html.dark body.portal .modal-backdrop textarea:focus {
+    border-color: #d9485b;
+    box-shadow: 0 0 0 4px rgba(217, 72, 91, .22);
+}
+html.dark body.portal ::placeholder { color: #8f8086; }
+html.dark body.portal input[type="checkbox"],
+html.dark body.portal input[type="radio"] { accent-color: var(--brand-bright); }
+html.dark body.portal * { scrollbar-color: #54464c transparent; }
+html.dark body.portal *::-webkit-scrollbar-thumb { background: #54464c; background-clip: content-box; }
+
+/* Cards sit on a near-black page, so the shadow is plain black. */
+html.dark body.portal main .bg-white.shadow-lg,
+html.dark body.portal main .bg-white.shadow-sm,
+html.dark body.portal main .bg-white.shadow-md { box-shadow: 0 12px 32px -18px rgba(0, 0, 0, .8); }
+
+/* Dashboard line chart (colors set inline in the SVG) */
+html.dark body.portal main svg g[style*="stroke:#d9dee8"] { stroke: #463a3f !important; }
+html.dark body.portal main svg g[style*="fill:#667085"] { fill: #b9abaf !important; }
+html.dark body.portal main svg [style*="stroke:#B42336"] { stroke: #e5566a !important; }
+html.dark body.portal main svg [style*="fill:#B42336"] { fill: #e5566a !important; }
+
+/* Maps: the street tiles are inverted into a dark map; pins keep their colors. */
+html.dark body.portal .leaflet-container { background: #1b1618; }
+html.dark body.portal .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(.92) contrast(.88) saturate(.55); }
+html.dark body.portal .outside-lipa { fill: #000; fill-opacity: .45; }
+html.dark body.portal .lipa-limit { stroke: #e5566a; }
+html.dark body.portal .barangay-border { stroke: #f08a98; }
+html.dark body.portal .map-panel { border-color: var(--line); background: rgba(33, 26, 29, .95); box-shadow: 0 10px 25px -10px rgba(0, 0, 0, .8); }
+html.dark body.portal .map-toggle { color: var(--color-slate-600); }
+html.dark body.portal .map-stat { background: var(--color-slate-50); color: var(--color-slate-500); }
+html.dark body.portal .map-photo { background: #161113; }
+html.dark body.portal :is(.leaflet-popup-content-wrapper, .leaflet-popup-tip, .leaflet-tooltip) { border-color: var(--line); background: var(--card); color: var(--color-slate-700); }
+html.dark body.portal .leaflet-tooltip::before { border-top-color: transparent; }
+html.dark body.portal .leaflet-bar,
+html.dark body.portal .leaflet-bar a { border-color: var(--line) !important; background: var(--card) !important; color: var(--color-slate-700) !important; }
+html.dark body.portal .leaflet-control-attribution { background: rgba(33, 26, 29, .8); color: var(--color-slate-500); }
+html.dark body.portal .leaflet-control-attribution a { color: #f7a1ad; }

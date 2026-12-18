@@ -232,6 +232,7 @@ class _LiveMapPageState extends State<LiveMapPage> {
                 urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
                 userAgentPackageName: 'com.example.resq_lipa_mobile',
               ),
+              if (_boundaries.isNotEmpty) PolygonLayer(polygons: outsideLipaShade()),
               if (_showBoundaries && _boundaries.isNotEmpty) PolygonLayer(polygons: barangayPolygons(_boundaries, highlight: widget.barangay)),
               if (_route != null)
                 PolylineLayer(polylines: [

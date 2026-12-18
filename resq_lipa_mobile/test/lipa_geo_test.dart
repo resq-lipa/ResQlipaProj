@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:resq_lipa_mobile/services/lipa_geo.dart';
@@ -15,7 +17,7 @@ void main() {
 
   test('finds the barangay under a pin', () {
     expect(LipaGeo.barangayAt(const LatLng(13.9411, 121.1631)), 'Poblacion Barangay 11');
-    expect(LipaGeo.barangayAt(const LatLng(13.94586, 121.15234)), 'Mataas Na Lupa');
+    expect(LipaGeo.barangayAt(const LatLng(13.94586, 121.15234)), 'San Carlos');
   });
 
   test('uses the real city limits, not a box', () {
@@ -23,6 +25,17 @@ void main() {
     // Inside the old rectangle but outside the city.
     expect(LipaGeo.isInsideLipa(const LatLng(13.97, 121.10)), isFalse);
     expect(LipaGeo.isInsideLipa(const LatLng(14.10, 121.16)), isFalse);
+  });
+
+  test('the city outline is one closed ring around every barangay', () {
+    final outline = LipaGeo.cityOutline;
+    expect(outline.length, greaterThan(1000));
+    expect(outline.first, outline.last);
+    final lats = outline.map((p) => p.latitude), lngs = outline.map((p) => p.longitude);
+    for (final p in LipaGeo.barangays.expand((b) => b.rings).expand((r) => r)) {
+      expect(p.latitude >= lats.reduce(min) && p.latitude <= lats.reduce(max), isTrue);
+      expect(p.longitude >= lngs.reduce(min) && p.longitude <= lngs.reduce(max), isTrue);
+    }
   });
 
   test('reads a barangay out of typed text', () {

@@ -767,7 +767,10 @@ class _ReportDetailPageState extends State<ReportDetailPage> {
                             ),
                             if (_boundaries.isNotEmpty)
                               PolygonLayer(
-                                polygons: barangayPolygons(_boundaries, highlight: reportBarangays(_report).actual),
+                                polygons: [
+                                  ...outsideLipaShade(),
+                                  ...barangayPolygons(_boundaries, highlight: reportBarangays(_report).actual),
+                                ],
                               ),
                             MarkerLayer(
                               markers: [
@@ -979,7 +982,7 @@ class _ReportLocationMapPageState extends State<ReportLocationMapPage> {
                 userAgentPackageName: 'com.example.resq_lipa_mobile',
               ),
               if (_boundaries.isNotEmpty)
-                PolygonLayer(polygons: barangayPolygons(_boundaries, highlight: widget.barangay)),
+                PolygonLayer(polygons: [...outsideLipaShade(), ...barangayPolygons(_boundaries, highlight: widget.barangay)]),
               MarkerLayer(
                 markers: [
                   Marker(

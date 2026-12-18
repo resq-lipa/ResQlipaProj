@@ -171,6 +171,9 @@
                                     {{ $fieldLabels[$field] ?? $field }}: {{ ($change['from'] ?? '') !== '' && $change['from'] !== null ? $change['from'] : '(empty)' }} &rarr; {{ ($change['to'] ?? '') !== '' && $change['to'] !== null ? $change['to'] : '(empty)' }}
                                 </small>
                             @endforeach
+                            @if(! empty($props['photo_changed']))
+                                <small class="block text-slate-500">Profile photo changed</small>
+                            @endif
                             @if(! empty($props['password_changed']))
                                 <small class="block text-slate-500">Password changed</small>
                             @endif

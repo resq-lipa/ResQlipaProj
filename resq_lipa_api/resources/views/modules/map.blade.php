@@ -15,13 +15,28 @@
     .map-chip { display: inline-flex; align-items: center; border-radius: 9999px; padding: 2px 8px; font-size: 11px; font-weight: 800; }
     .map-toggle { display: flex; align-items: center; gap: .5rem; font-size: 12px; font-weight: 800; color: #475569; cursor: pointer; }
     .map-btn { display: inline-flex; align-items: center; justify-content: center; gap: .35rem; border-radius: .5rem; padding: .45rem .7rem; font-size: 12px; font-weight: 800; }
-    .leaflet-popup-content { margin: 12px 14px; min-width: 220px; }
+    .map-pin.is-open { box-shadow: 0 0 0 5px rgba(180, 35, 54, .3), 0 2px 8px rgba(15, 23, 42, .35); transform: scale(1.12); }
+    .leaflet-container { font-family: inherit; }
+    .leaflet-popup-content-wrapper { padding: 0; overflow: hidden; border-radius: 1rem; box-shadow: 0 20px 45px -18px rgba(42, 0, 9, .5); }
+    .leaflet-popup-content { margin: 0; width: 290px !important; line-height: 1.45; }
+    .leaflet-popup-content p { margin: 0; }
+    .map-photo { position: relative; height: 170px; background: #e2e8f0; }
+    .map-photo img { display: block; width: 100%; height: 100%; object-fit: cover; cursor: zoom-in; }
+    .map-photo-nav { position: absolute; top: 50%; display: flex; width: 30px; height: 30px; align-items: center; justify-content: center; border-radius: 9999px; background: rgba(15, 23, 42, .55); color: #fff; font-size: 18px; line-height: 1; transform: translateY(-50%); }
+    .map-photo-nav:hover { background: rgba(15, 23, 42, .8); }
+    .map-photo-count { position: absolute; bottom: 8px; left: 8px; border-radius: 9999px; background: rgba(15, 23, 42, .65); padding: 2px 9px; font-size: 11px; font-weight: 800; color: #fff; }
+    /* Keeps Leaflet's close button readable over a photo. */
+    .leaflet-popup:has(.map-photo) .leaflet-popup-close-button { margin: 6px; border-radius: 9999px; background: rgba(15, 23, 42, .55); color: #fff; }
+    .map-clamp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+    @media (min-width: 1024px) { #filterToggle { display: none; } }
+    /* Phones: the open report gets the screen; the panels return when it closes. */
+    @media (max-width: 1023.98px) { .pin-open #listWrap, .pin-open #legendPanel { display: none; } }
     .map-filter { border-radius: .5rem; border: 1px solid #cbd5e1; background: #fff; padding: .4rem .6rem; font-size: 13px; color: #334155; }
     .map-stat { display: inline-flex; align-items: baseline; gap: .3rem; border-radius: .5rem; background: #f8fafc; padding: .3rem .6rem; font-size: 11px; font-weight: 700; color: #64748b; }
     .map-stat strong { font-size: 15px; font-weight: 900; }
 </style>
 
-<div class="relative -mx-4 -mb-4 h-[calc(100vh-4rem)] overflow-hidden lg:-mx-8 lg:-mb-8">
+<div id="mapPage" class="relative -mx-4 -mb-4 h-[calc(100vh-4rem)] overflow-hidden lg:-mx-8 lg:-mb-8">
 
     <div id="leafletMap" class="absolute inset-0 z-0"></div>
 
@@ -87,7 +102,7 @@
             <a id="routeExternal" target="_blank" rel="noopener" class="mt-2 inline-block text-xs font-extrabold text-[#B42336] hover:text-[#6B0013]">Open in Google Maps &rarr;</a>
         </div>
 
-        <div class="map-panel pointer-events-auto p-4">
+        <div id="legendPanel" class="map-panel pointer-events-auto p-4">
             <div id="mapLegend" class="mb-3 flex flex-wrap gap-x-3 gap-y-2"></div>
             <div class="flex flex-wrap gap-x-4 gap-y-2 border-t border-slate-100 pt-3">
                 <label class="map-toggle"><input type="checkbox" id="layerCluster" checked> Group nearby</label>
@@ -99,11 +114,21 @@
 
 </div>
 
+{{-- Full-size photos of the report whose pin is open --}}
+<div id="photoViewer" data-live-busy class="fixed inset-0 z-50 hidden items-center justify-center bg-black/85 p-4" role="dialog" aria-modal="true" aria-label="Report photos">
+    <img id="photoViewerImg" src="" alt="" class="max-h-[85vh] max-w-full rounded-lg object-contain">
+    <p id="photoViewerLabel" class="absolute bottom-5 left-1/2 -translate-x-1/2 rounded-full bg-black/60 px-4 py-1.5 text-sm font-bold text-white"></p>
+    <button type="button" id="photoViewerClose" aria-label="Close" class="absolute right-5 top-5 flex h-11 w-11 items-center justify-center rounded-full bg-white/15 text-2xl text-white hover:bg-white/30">&times;</button>
+    <button type="button" id="photoViewerPrev" aria-label="Previous photo" class="absolute left-5 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-white/15 text-2xl text-white hover:bg-white/30">&lsaquo;</button>
+    <button type="button" id="photoViewerNext" aria-label="Next photo" class="absolute right-5 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-white/15 text-2xl text-white hover:bg-white/30">&rsaquo;</button>
+</div>
+
+@include('partials.lipa-shade')
 <script>
 (function () {
     // The city's full extent (from the boundary file), so far corners such
     // as the tips of San Lucas or Talisay can be reached.
-    const LIPA_BOUNDS = L.latLngBounds([13.8645, 121.0674], [14.0263, 121.2644]);
+    const LIPA_BOUNDS = L.latLngBounds([13.8611, 121.0644], [14.0306, 121.2731]);
     const DATA_URL = @json(route('map.data'));
     const BOUNDARIES_URL = @json(asset('geo/lipa-barangays.geojson'));
     const VIEW_KEY = 'map-view';
@@ -120,10 +145,10 @@
     ];
     const OTHER = { key: 'other', label: 'Other', color: '#475569' };
     const STATUS = {
-        pending: { label: 'Pending', color: '#b45309', bg: '#fef3c7' },
-        reviewing: { label: 'Reviewing', color: '#1d4ed8', bg: '#dbeafe' },
-        resolved: { label: 'Resolved', color: '#15803d', bg: '#dcfce7' },
-        dismissed: { label: 'Dismissed', color: '#475569', bg: '#e2e8f0' },
+        pending: { label: 'Pending', classes: 'bg-amber-100 text-amber-700' },
+        reviewing: { label: 'Reviewing', classes: 'bg-blue-100 text-blue-700' },
+        resolved: { label: 'Resolved', classes: 'bg-emerald-100 text-emerald-700' },
+        dismissed: { label: 'Dismissed', classes: 'bg-slate-200 text-slate-600' },
     };
 
     // Lucide-style line icons (white on the colored pin).
@@ -163,8 +188,10 @@
     new LocateControl().addTo(map);
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         maxZoom: 19,
-        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors · Routes &copy; OSRM',
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors · Routes &copy; OSRM · Barangay borders: NAMRIA/PSA via <a href="https://data.humdata.org/dataset/cod-ab-phl">OCHA</a>',
     }).addTo(map);
+
+    window.shadeOutsideLipa(map);
 
     // Keep the view across live-update reloads and filter changes.
     try {
@@ -181,6 +208,7 @@
     let heatLayer = null;
 
     const $ = (id) => document.getElementById(id);
+    const narrowScreen = () => window.matchMedia('(max-width: 1023.98px)').matches;
     const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
     function categoryOf(name) {
@@ -198,7 +226,9 @@
     }
 
     function barangayLabel(i) {
-        return i.barangay ? `Barangay ${esc(i.barangay)}` : 'Barangay not identified';
+        if (!i.barangay) return 'Barangay not identified';
+        // "Poblacion Barangay 11" already says it.
+        return /\bbarangay\b/i.test(i.barangay) ? esc(i.barangay) : `Barangay ${esc(i.barangay)}`;
     }
 
     // "Sent to Barangay X" when the report was passed to the nearest barangay with an official.
@@ -208,7 +238,7 @@
 
     function statusChip(status) {
         const s = STATUS[status] || STATUS.pending;
-        return `<span class="map-chip" style="color:${s.color};background:${s.bg}">${s.label}</span>`;
+        return `<span class="map-chip ${s.classes}">${s.label}</span>`;
     }
 
     // ── Filters ───────────────────────────────────────────────────────────
@@ -243,24 +273,108 @@
     // ── Markers, list, stats ──────────────────────────────────────────────
     const markersById = {};
 
-    function popupHtml(i) {
-        return `<div class="text-sm">
-            <div class="mb-1 flex items-center justify-between gap-2"><strong>${esc(i.reportId)}</strong>${statusChip(i.status)}</div>
-            <div class="font-bold" style="color:${categoryOf(i.category).color}">${esc(i.category)}</div>
-            <div class="font-semibold text-slate-600">${barangayLabel(i)}</div>
-            ${handledElsewhere(i) ? `<div class="text-xs text-slate-500">Sent to Barangay ${esc(handledElsewhere(i))}</div>` : ''}
-            <div class="mb-2 text-xs text-slate-400">${timeAgo(i.createdAt)}</div>
-            <div class="flex gap-2">
-                ${i.mine
-                    ? `<a href="${i.url}" class="map-btn bg-[#6B0013] text-white" style="color:#fff">View report</a>`
-                    : `<span class="text-xs font-bold text-slate-400">Handled by Barangay ${esc(i.handledBy || '?')}</span>`}
-                <button type="button" class="map-btn bg-slate-100 text-slate-700" onclick="window.routeTo(${i.id}, this)">Directions</button>
-            </div>
+    // Broken photos are dropped, so a report with none left shows no photo area.
+    const photosOf = (i) => (i && i.photos) || [];
+
+    function photoHtml(i, at) {
+        const photos = photosOf(i);
+        if (!photos.length) return '';
+        const nav = photos.length > 1
+            ? `<button type="button" class="map-photo-nav" style="left:8px" data-photo-step="-1" aria-label="Previous photo">&lsaquo;</button>
+               <button type="button" class="map-photo-nav" style="right:8px" data-photo-step="1" aria-label="Next photo">&rsaquo;</button>` : '';
+        return `<div class="map-photo" data-photo-at="${at}">
+            <img src="${esc(photos[at])}" alt="Photo ${at + 1} of ${esc(i.reportId)}" title="View full size">
+            ${nav}<span class="map-photo-count">${photos.length > 1 ? `${at + 1} / ${photos.length}` : '1 photo'}</span>
         </div>`;
     }
 
+    // Built when the pin is opened, so photos load only then.
+    function popupContent(i) {
+        const el = document.createElement('div');
+        const cat = categoryOf(i.category);
+        el.innerHTML = `<div data-photos></div>
+            <div class="p-4 text-sm">
+                <div class="mb-2 flex items-center justify-between gap-2 ${photosOf(i).length ? '' : 'pr-5'}"><strong class="text-slate-900">${esc(i.reportId)}</strong>${statusChip(i.status)}</div>
+                <div class="flex items-center gap-2 font-extrabold text-slate-800"><span class="map-pin" style="width:24px;height:24px;border-width:0;background:${cat.color}">${icon(cat.key, 13)}</span>${esc(i.category)}</div>
+                <div class="mt-2 font-semibold text-slate-600">${barangayLabel(i)}</div>
+                ${i.place ? `<div class="text-xs text-slate-500">${esc(i.place)}</div>` : ''}
+                ${handledElsewhere(i) ? `<div class="text-xs text-slate-500">Sent to Barangay ${esc(handledElsewhere(i))}</div>` : ''}
+                ${i.description ? `<p class="map-clamp mt-2 text-slate-700">${esc(i.description)}</p>` : ''}
+                <div class="mb-3 mt-2 text-xs text-slate-400">${timeAgo(i.createdAt)}</div>
+                <div class="flex items-center gap-2">
+                    ${i.mine
+                        ? `<a href="${i.url}" class="map-btn bg-[#6B0013] text-white" style="color:#fff">View report</a>`
+                        : `<span class="text-xs font-bold text-slate-400">Handled by Barangay ${esc(i.handledBy || '?')}</span>`}
+                    <button type="button" class="map-btn bg-slate-100 text-slate-700 hover:bg-slate-200" onclick="window.routeTo(${i.id}, this)">Directions</button>
+                </div>
+            </div>`;
+
+        const box = el.querySelector('[data-photos]');
+        const show = (at) => {
+            const count = photosOf(i).length;
+            box.innerHTML = count ? photoHtml(i, (at + count) % count) : '';
+            box.querySelector('img')?.addEventListener('error', () => {
+                i.photos.splice((at + count) % count, 1);
+                show(0);
+            });
+        };
+        box.addEventListener('click', (e) => {
+            // The clicked button is replaced below, which Leaflet would take for
+            // a click on the map and close the popup.
+            e.stopPropagation();
+            const at = parseInt(box.querySelector('[data-photo-at]')?.dataset.photoAt ?? '0', 10);
+            const step = e.target.closest('[data-photo-step]');
+            if (step) show(at + parseInt(step.dataset.photoStep, 10));
+            else if (e.target.matches('img')) openViewer(i, at);
+        });
+        show(0);
+        return el;
+    }
+
+    // ── Full-size photo viewer ────────────────────────────────────────────
+    let viewing = null;
+
+    function openViewer(i, at) {
+        const photos = photosOf(i);
+        if (!photos.length) return;
+        viewing = { incident: i, at: (at + photos.length) % photos.length };
+        $('photoViewerImg').src = photos[viewing.at];
+        $('photoViewerImg').alt = `Photo ${viewing.at + 1} of ${i.reportId}`;
+        $('photoViewerLabel').textContent = `${i.reportId} · ${viewing.at + 1} of ${photos.length}`;
+        ['photoViewerPrev', 'photoViewerNext'].forEach((id) => $(id).style.display = photos.length > 1 ? '' : 'none');
+        $('photoViewer').classList.remove('hidden');
+        $('photoViewer').classList.add('flex');
+    }
+
+    function closeViewer() {
+        viewing = null;
+        $('photoViewer').classList.add('hidden');
+        $('photoViewer').classList.remove('flex');
+        $('photoViewerImg').removeAttribute('src');
+    }
+
+    const stepViewer = (by) => viewing && openViewer(viewing.incident, viewing.at + by);
+    $('photoViewerClose').addEventListener('click', closeViewer);
+    $('photoViewerPrev').addEventListener('click', () => stepViewer(-1));
+    $('photoViewerNext').addEventListener('click', () => stepViewer(1));
+    $('photoViewer').addEventListener('click', (e) => { if (e.target === $('photoViewer')) closeViewer(); });
+    // Captured first, so Escape closes the photo and not the pin behind it.
+    document.addEventListener('keydown', (e) => {
+        if (!viewing) return;
+        if (e.key === 'Escape') { e.stopPropagation(); closeViewer(); }
+        if (e.key === 'ArrowLeft') stepViewer(-1);
+        if (e.key === 'ArrowRight') stepViewer(1);
+    }, true);
+
+    // The open pin stands out, and stays open when live updates redraw the pins.
+    let openId = null;
+    const markPin = (marker, on) => marker?.getElement()?.querySelector('.map-pin')?.classList.toggle('is-open', on);
+    map.on('popupopen', (e) => { openId = e.popup._source?.incidentId ?? null; markPin(markersById[openId], true); $('mapPage').classList.add('pin-open'); });
+    map.on('popupclose', () => { markPin(markersById[openId], false); openId = null; $('mapPage').classList.remove('pin-open'); });
+
     function render() {
         const list = filtered();
+        const reopen = openId;
         const withCoords = list.filter((i) => i.lat && i.lng && LIPA_BOUNDS.contains([i.lat, i.lng]));
 
         clusterLayer.clearLayers();
@@ -273,10 +387,21 @@
             const marker = L.marker([i.lat, i.lng], {
                 icon: L.divIcon({ className: '', html: `<div class="map-pin${closed ? ' is-closed' : ''}" style="background:${cat.color}">${icon(cat.key, 16)}</div>`, iconSize: [34, 34], iconAnchor: [17, 17], popupAnchor: [0, -16] }),
                 title: `${i.reportId} · ${i.category}`,
-            }).bindPopup(popupHtml(i));
+            }).bindPopup((source) => {
+                // Measured on opening: clear of the top bar and, on wide screens, the incident list.
+                Object.assign(source.getPopup().options, {
+                    autoPanPaddingTopLeft: [16, $('topBar').offsetHeight + 32],
+                    autoPanPaddingBottomRight: [narrowScreen() ? 16 : 350, 24],
+                });
+                return popupContent(i);
+            }, { maxWidth: 290 });
+            marker.incidentId = i.id;
             markersById[i.id] = marker;
             ($('layerCluster').checked ? clusterLayer : plainLayer).addLayer(marker);
         });
+
+        // Inside a cluster there is no pin to reopen on.
+        if (reopen && markersById[reopen] && map.hasLayer(markersById[reopen])) markersById[reopen].openPopup();
 
         if (heatLayer) map.removeLayer(heatLayer);
         heatLayer = L.heatLayer(withCoords.map((i) => [i.lat, i.lng, 0.8]), { radius: 28, blur: 22, maxZoom: 16 });
@@ -296,7 +421,7 @@
                 <span class="map-pin" style="width:30px;height:30px;background:${cat.color};border-width:2px">${icon(cat.key, 14)}</span>
                 <span class="min-w-0">
                     <span class="flex items-center justify-between gap-2"><strong class="truncate text-sm text-slate-900">${esc(i.reportId)}</strong>${statusChip(i.status)}</span>
-                    <span class="block truncate text-xs font-extrabold text-slate-500">${esc(i.category)}</span>
+                    <span class="flex items-center justify-between gap-2 text-xs font-extrabold text-slate-500"><span class="truncate">${esc(i.category)}</span>${photosOf(i).length ? `<span class="flex shrink-0 items-center gap-1 text-slate-400" title="${photosOf(i).length} photo${photosOf(i).length > 1 ? 's' : ''}"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3"/></svg>${photosOf(i).length}</span>` : ''}</span>
                     <span class="block truncate text-xs text-slate-400">${barangayLabel(i)} · ${timeAgo(i.createdAt)}</span>
                 </span>
             </button>`;
@@ -307,8 +432,8 @@
 
     function renderStats(list, mapped) {
         const active = list.filter((i) => ['pending', 'reviewing'].includes(i.status)).length;
-        const stat = (value, label, color) => `<span class="map-stat"><strong style="color:${color}">${value}</strong>${label}</span>`;
-        $('mapStats').innerHTML = stat(list.length, 'Shown', '#0f172a') + stat(active, 'Active', '#b45309') + stat(mapped, 'On map', '#15803d');
+        const stat = (value, label, color) => `<span class="map-stat"><strong class="${color}">${value}</strong>${label}</span>`;
+        $('mapStats').innerHTML = stat(list.length, 'Shown', 'text-slate-900') + stat(active, 'Active', 'text-amber-700') + stat(mapped, 'On map', 'text-emerald-700');
     }
 
     function renderLegend() {
@@ -321,7 +446,7 @@
         const marker = markersById[id];
         if (!marker) { alert('This report has no map location.'); return; }
         // On phones the list covers the map, so fold it to show the incident.
-        if (window.matchMedia('(max-width: 1023.98px)').matches) setListFolded(true);
+        if (narrowScreen()) setListFolded(true);
         if ($('layerCluster').checked) {
             clusterLayer.zoomToShowLayer(marker, () => marker.openPopup());
         } else {
@@ -402,18 +527,28 @@
         const own = OWN_BARANGAY && name === OWN_BARANGAY.toLowerCase();
         return own
             ? { color: '#B42336', weight: 3.5, opacity: 1, dashArray: null, fillColor: count ? fill : '#B42336', fillOpacity: count ? 0.4 : 0.12 }
-            : { color: '#6B0013', weight: 1.2, opacity: 0.7, fillColor: fill, fillOpacity: count ? 0.35 : 0.05 };
+            : { color: '#6B0013', weight: 1.4, opacity: 0.75, fillColor: fill, fillOpacity: count ? 0.35 : 0.05 };
     }
 
     fetch(BOUNDARIES_URL).then((res) => (res.ok ? res.json() : null)).then((geojson) => {
         if (!geojson) return;
         boundaries = L.geoJSON(geojson, {
             style: boundaryStyle,
-            onEachFeature: (feature, layer) => layer.bindTooltip(() => {
-                const name = feature.properties.name || 'Barangay';
-                const count = barangayCounts[String(name).toLowerCase()] || 0;
-                return `<strong>${esc(name)}</strong><br>${count} report${count === 1 ? '' : 's'} shown`;
-            }, { sticky: true }),
+            smoothFactor: 0.5,
+            className: 'barangay-border',
+            onEachFeature: (feature, layer) => {
+                layer.bindTooltip(() => {
+                    const name = feature.properties.name || 'Barangay';
+                    const count = barangayCounts[String(name).toLowerCase()] || 0;
+                    return `<strong>${esc(name)}</strong><br>${count} report${count === 1 ? '' : 's'} shown`;
+                }, { sticky: true });
+                // Highlight the barangay under the cursor.
+                layer.on('mouseover', () => {
+                    layer.setStyle({ weight: 3, opacity: 1, fillOpacity: boundaryStyle(feature).fillOpacity + 0.12, ...(barangayCounts[String(feature.properties.name).toLowerCase()] ? {} : { fillColor: '#B42336' }) });
+                    layer.bringToFront();
+                });
+                layer.on('mouseout', () => { boundaries.resetStyle(layer); });
+            },
         });
         $('layerBoundariesWrap').style.display = '';
         if ($('layerBoundaries').checked) boundaries.addTo(map).bringToBack();
@@ -442,7 +577,7 @@
     new ResizeObserver(() => { $('listWrap').style.top = ($('topBar').offsetHeight + 28) + 'px'; }).observe($('topBar'));
     $('listToggle').addEventListener('click', () => setListFolded(!$('incidentList').classList.contains('hidden')));
     // Phones start with the list folded so the map stays visible.
-    const narrow = window.matchMedia('(max-width: 1023.98px)').matches;
+    const narrow = narrowScreen();
     try {
         const saved = localStorage.getItem(LIST_KEY);
         setListFolded(saved === null ? narrow : saved === '1');

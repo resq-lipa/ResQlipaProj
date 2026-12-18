@@ -17,6 +17,13 @@ use Throwable;
 
 class UserController extends Controller
 {
+    private const PHOTO_RULE = 'nullable|file|mimes:jpeg,jpg,png|max:10240';
+    private const PHOTO_MESSAGES = [
+        'profile_photo.mimes' => 'The profile picture must be a JPG or PNG image.',
+        'profile_photo.max' => 'The profile picture must not exceed 10MB.',
+        'profile_photo.uploaded' => 'The profile picture could not be uploaded. Try a smaller image.',
+    ];
+
     public function loginPage()
     {
         if (session()->has('user_id')) {
@@ -268,6 +275,7 @@ class UserController extends Controller
             'username'  => 'required|unique:users,username',
             'email'     => 'required|email|unique:users,email',
             'phone_number' => ['nullable', $this->philippineMobileRule()],
+            'profile_photo' => self::PHOTO_RULE,
             'password' => [
                 'required',
                 'string',
@@ -278,7 +286,7 @@ class UserController extends Controller
         ], [
             'password.same' => 'Password and confirmation do not match.',
             'password.regex' => 'Password must be at least 8 characters long and include both letters and numbers.',
-        ]);
+        ] + self::PHOTO_MESSAGES);
 
         $created = User::create([
             'full_name'      => $request->full_name,
@@ -292,6 +300,10 @@ class UserController extends Controller
             'account_status' => 'active', // New users are active by default
             'password'       => Hash::make($request->password),
         ]);
+
+        if ($request->hasFile('profile_photo')) {
+            $created->setProfilePhoto($request->file('profile_photo'));
+        }
 
         ActivityLog::record(
             'account.created',
@@ -310,7 +322,8 @@ class UserController extends Controller
             'email'     => 'required|email|unique:users,email,' . $user->id,
             'username'  => 'required|unique:users,username,' . $user->id,
             'phone_number' => ['nullable', $this->philippineMobileRule()],
-        ]);
+            'profile_photo' => self::PHOTO_RULE,
+        ], self::PHOTO_MESSAGES);
 
         $roleLocked = $user->role === 'official' || $user->id === Session::get('user_id');
 
@@ -346,6 +359,11 @@ class UserController extends Controller
 
         $user->update($data);
 
+        $photoChanged = $request->hasFile('profile_photo') || ($request->boolean('remove_photo') && $user->profile_photo_path);
+        if ($photoChanged) {
+            $user->setProfilePhoto($request->file('profile_photo'));
+        }
+
         $changes = [];
         foreach ($tracked as $field) {
             if ((string) $before[$field] !== (string) $user->{$field}) {
@@ -353,12 +371,12 @@ class UserController extends Controller
             }
         }
 
-        if ($changes || isset($data['password'])) {
+        if ($changes || isset($data['password']) || $photoChanged) {
             ActivityLog::record(
                 'account.updated',
                 "Updated the account of {$user->full_name} (@{$user->username}).",
                 subject: $user,
-                properties: array_filter(['changes' => $changes, 'password_changed' => isset($data['password'])]),
+                properties: array_filter(['changes' => $changes, 'password_changed' => isset($data['password']), 'photo_changed' => $photoChanged]),
             );
         }
 
@@ -547,15 +565,7 @@ class UserController extends Controller
 
         $user = $request->user();
 
-        // Delete the old photo file (if any) so storage doesn't accumulate
-        // orphaned images every time the user changes their picture.
-        if ($user->profile_photo_path) {
-            Storage::disk('public')->delete($user->profile_photo_path);
-        }
-
-        $path = $request->file('photo')->store('profile_photos', 'public');
-
-        $user->update(['profile_photo_path' => $path]);
+        $user->setProfilePhoto($request->file('photo'));
 
         ActivityLog::record('account.photo_updated', 'Updated their profile photo in the mobile app.', $user, $user);
 
@@ -563,6 +573,27 @@ class UserController extends Controller
             'message'           => 'Profile photo updated.',
             'profile_photo_url' => $this->profilePhotoUrl($user, $request),
         ]);
+    }
+
+    // Web portal: admins and officials change their own picture from the top bar.
+    public function updateOwnPhoto(Request $request)
+    {
+        $request->validate([
+            'profile_photo' => 'required_without:remove_photo|' . self::PHOTO_RULE,
+        ], ['profile_photo.required_without' => 'Choose a picture first.'] + self::PHOTO_MESSAGES);
+
+        $user = User::findOrFail(Session::get('user_id'));
+        $photo = $request->file('profile_photo');
+        $user->setProfilePhoto($photo);
+
+        ActivityLog::record(
+            'account.photo_updated',
+            $photo ? 'Updated their profile photo in the web portal.' : 'Removed their profile photo in the web portal.',
+            $user,
+            $user,
+        );
+
+        return back()->with('success', $photo ? 'Profile picture updated.' : 'Profile picture removed.');
     }
 
     private function profilePhotoUrl(User $user, Request $request): ?string

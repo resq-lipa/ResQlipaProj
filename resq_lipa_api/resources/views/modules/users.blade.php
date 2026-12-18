@@ -177,9 +177,7 @@
         <div class="rounded-2xl border border-slate-100 bg-white p-6 shadow-lg shadow-slate-200/60">
             <div class="mb-4 flex items-start justify-between gap-4">
                 <div class="flex min-w-0 gap-3.5">
-                    <div class="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-red-50 text-xl font-black text-[#6B0013]">
-                        {{ strtoupper(substr($user->full_name, 0, 1)) }}
-                    </div>
+                    <x-avatar :user="$user" class="h-14 w-14 rounded-2xl text-xl" />
                     <div class="min-w-0">
                         <h2 class="truncate text-lg font-black text-slate-900">{{ $user->full_name }}</h2>
                         <div class="font-semibold text-slate-500">{{ ucfirst($user->role) }}</div>
@@ -269,9 +267,7 @@
                     <tr class="divide-x divide-slate-100 hover:bg-slate-50">
                         <td class="px-5 py-3">
                             <div class="flex items-center gap-3">
-                                <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-red-50 text-sm font-black text-[#6B0013]">
-                                    {{ strtoupper(substr($user->full_name, 0, 1)) }}
-                                </div>
+                                <x-avatar :user="$user" class="h-9 w-9 rounded-lg text-sm" />
                                 <div class="min-w-0">
                                     <div class="truncate font-semibold text-slate-900">{{ $user->full_name }}</div>
                                     <div class="truncate text-xs text-slate-400 {{ $user->account_status == 'rejected' ? 'line-through' : '' }}">{{ '@' . $displayUsername }}</div>
@@ -338,7 +334,7 @@
             </button>
         </div>
 
-        <form method="POST" action="/users">
+        <form method="POST" action="/users" enctype="multipart/form-data">
             @csrf
 
             <!-- Hidden input to set account status to 'active' for new users -->
@@ -346,6 +342,7 @@
 
             <!-- Form fields for user details -->
             <div class="grid grid-cols-1 gap-4 p-6 sm:grid-cols-2">
+                <div class="sm:col-span-2"><x-photo-field /></div>
                 <div>
                     <label class="mb-2 block text-sm font-semibold text-slate-700">Full Name <span class="text-red-500">*</span></label>
                     <input type="text" name="full_name" placeholder="e.g. Juan Dela Cruz" class="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm text-slate-700 shadow-sm focus:border-[#6B0013] focus:outline-none focus:ring-4 focus:ring-red-100" required>
@@ -426,7 +423,7 @@
     <!-- Edit user modal -->
     <div id="editUserModal{{ $user->id }}" class="modal-backdrop fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/40 p-4 backdrop-blur-sm">
         <div class="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white shadow-2xl">
-            <form action="/users/{{ $user->id }}" method="POST">
+            <form action="/users/{{ $user->id }}" method="POST" enctype="multipart/form-data">
                 @csrf
                 @method('PUT')
 
@@ -443,6 +440,7 @@
                 </div>
 
                 <div class="grid grid-cols-1 gap-4 p-6 sm:grid-cols-2">
+                    <div class="sm:col-span-2"><x-photo-field :user="$user" /></div>
                     <div>
                         <label class="mb-2 block text-sm font-semibold text-slate-700">Full Name <span class="text-red-500">*</span></label>
                         <input type="text" name="full_name" value="{{ $user->full_name }}" class="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm text-slate-700 shadow-sm focus:border-[#6B0013] focus:outline-none focus:ring-4 focus:ring-red-100" required>

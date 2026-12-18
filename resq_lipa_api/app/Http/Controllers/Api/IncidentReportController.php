@@ -19,10 +19,10 @@ use Illuminate\Support\Facades\Storage;
 class IncidentReportController extends Controller
 {
     // The city's full extent, used only if the boundary file can't be read.
-    private const LIPA_NORTH_LAT = 14.0263;
-    private const LIPA_SOUTH_LAT = 13.8645;
-    private const LIPA_WEST_LNG = 121.0674;
-    private const LIPA_EAST_LNG = 121.2644;
+    private const LIPA_NORTH_LAT = 14.0306;
+    private const LIPA_SOUTH_LAT = 13.8611;
+    private const LIPA_WEST_LNG = 121.0644;
+    private const LIPA_EAST_LNG = 121.2731;
 
     // Officials get the reports routed to their barangay; everyone else only their own.
     public function index(Request $request)

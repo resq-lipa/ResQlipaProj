@@ -7,6 +7,11 @@
     <title>ResQ-Lipa {{ session('user_role') === 'official' ? 'Official' : 'Admin' }} Portal</title>
     <link rel="icon" type="image/png" href="{{ asset('images/resq-lipa-logo.png') }}">
 
+    <script>
+        // Before anything is drawn, so dark mode never flashes white.
+        try { document.documentElement.classList.toggle('dark', localStorage.getItem('portal-theme') === 'dark'); } catch (e) {}
+    </script>
+
     <link rel="preconnect" href="https://fonts.bunny.net">
     <link href="https://fonts.bunny.net/css?family=bricolage-grotesque:600,700,800|plus-jakarta-sans:400,500,600,700,800&display=swap" rel="stylesheet">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
@@ -127,6 +132,12 @@
                 </div>
             </div>
             <div class="flex shrink-0 items-center gap-2 sm:gap-4">
+                <button id="theme-toggle" type="button" aria-label="Switch between light and dark mode" title="Light / dark mode"
+                        class="cursor-pointer rounded-full p-2.5 text-gray-600 transition hover:bg-slate-100">
+                    <svg class="theme-moon h-6 w-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+                    <svg class="theme-sun h-6 w-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+                </button>
+
                 <!-- Notification bell (script at the bottom of this file) -->
                 <div id="notif" class="relative">
                     <button id="notif-button" type="button" aria-haspopup="true" aria-expanded="false" aria-label="Notifications"
@@ -156,9 +167,11 @@
                         {{ ucfirst(session('user_role', 'Admin')) }}
                     </div>
                 </div>
-                <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#6B0013] text-lg font-bold text-white sm:h-12 sm:w-12">
-                    {{ strtoupper(substr(session('user_name', 'A'),0,1)) }}
-                </div>
+                @php $me = app(\App\Services\ReportScope::class)->user(); @endphp
+                <button id="photo-open" type="button" aria-label="Change your profile picture" title="Change your profile picture"
+                        class="shrink-0 cursor-pointer rounded-full transition hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B42336]">
+                    <x-avatar :user="$me" class="h-10 w-10 rounded-full text-base sm:h-12 sm:w-12 sm:text-lg" />
+                </button>
             </div>
         </header>
 
@@ -183,10 +196,31 @@
             </div>
             @endif
 
+            {{-- The Users page shows its own validation errors. --}}
+            @if($errors->has('profile_photo') && !request()->is('users'))
+            <div id="flash-error" class="mb-6 rounded-lg border border-red-200 bg-red-50 px-5 py-4 text-red-700 transition-all duration-500">
+                {{ $errors->first('profile_photo') }}
+            </div>
+            @endif
+
             @yield('content')
 
         </main>
     </div>
+</div>
+
+<!-- Own profile picture -->
+<div id="photo-modal" data-live-busy class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/40 p-4 backdrop-blur-sm">
+    <form action="{{ route('profile.photo') }}" method="POST" enctype="multipart/form-data" class="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
+        @csrf
+        <h2 class="text-xl font-bold text-gray-900">Profile picture</h2>
+        <p class="mb-5 text-sm text-gray-500">{{ $me?->full_name }}</p>
+        <x-photo-field :user="$me" />
+        <div class="mt-6 flex justify-end gap-3">
+            <button id="photo-cancel" type="button" class="cursor-pointer rounded-lg border border-gray-300 px-5 py-2.5 font-medium text-gray-700 transition hover:bg-slate-50">Cancel</button>
+            <button type="submit" id="photo-save" disabled class="rounded-lg bg-[#6B0013] px-5 py-2.5 font-semibold text-white transition hover:bg-[#50000f] disabled:opacity-50">Save</button>
+        </div>
+    </form>
 </div>
 
 <div id="logout-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/40 backdrop-blur-sm">
@@ -283,6 +317,70 @@
     updateDateTime();
 
     setInterval(updateDateTime, 1000);
+
+    // Light / dark mode, remembered in this browser.
+    document.getElementById("theme-toggle").addEventListener("click", () => {
+        const dark = document.documentElement.classList.toggle("dark");
+        try { localStorage.setItem("portal-theme", dark ? "dark" : "light"); } catch (e) {}
+    });
+
+    // Profile picture fields (own picture here, other accounts in Users).
+    // The chosen image is cropped to a small square before it is sent, so big
+    // camera photos stay under the server's upload limit and load fast.
+    document.querySelectorAll("[data-photo-field]").forEach((field) => {
+        const input = field.querySelector("[data-photo-input]");
+        const preview = field.querySelector("[data-photo-preview]");
+        const remove = field.querySelector("[data-photo-remove]");
+        const note = field.querySelector("[data-photo-note]");
+        const save = field.closest("form").querySelector("#photo-save");
+        const idleNote = note.textContent;
+        const ready = () => { if (save) save.disabled = !input.files.length && !(remove && remove.checked); };
+        const clear = (message) => {
+            input.value = "";
+            preview.classList.add("hidden");
+            note.textContent = message || idleNote;
+            ready();
+        };
+
+        field.querySelector("[data-photo-choose]").addEventListener("click", () => input.click());
+        input.addEventListener("change", async () => {
+            const file = input.files[0];
+            if (!file) { clear(); return; }
+            try {
+                const image = await createImageBitmap(file);
+                const side = Math.min(image.width, image.height);
+                const size = Math.min(side, 512);
+                const canvas = document.createElement("canvas");
+                canvas.width = canvas.height = size;
+                const ctx = canvas.getContext("2d");
+                ctx.fillStyle = "#fff"; // behind transparent PNGs
+                ctx.fillRect(0, 0, size, size);
+                ctx.drawImage(image, (image.width - side) / 2, (image.height - side) / 2, side, side, 0, 0, size, size);
+                const blob = await new Promise((done) => canvas.toBlob(done, "image/jpeg", 0.9));
+                const files = new DataTransfer();
+                files.items.add(new File([blob], "profile.jpg", { type: "image/jpeg" }));
+                input.files = files.files;
+                preview.src = canvas.toDataURL("image/jpeg", 0.9);
+                preview.classList.remove("hidden");
+                note.textContent = "New photo selected. Save to apply it.";
+                if (remove) remove.checked = false;
+                ready();
+            } catch (e) {
+                clear("That file is not an image this browser can open. Choose a JPG or PNG.");
+            }
+        });
+        if (remove) remove.addEventListener("change", () => remove.checked ? clear("The photo will be removed when you save.") : clear());
+    });
+
+    const photoModal = document.getElementById("photo-modal");
+    const showPhotoModal = (open) => {
+        photoModal.classList.toggle("hidden", !open);
+        photoModal.classList.toggle("flex", open);
+    };
+    document.getElementById("photo-open").addEventListener("click", () => showPhotoModal(true));
+    document.getElementById("photo-cancel").addEventListener("click", () => showPhotoModal(false));
+    photoModal.addEventListener("click", (e) => { if (e.target === photoModal) showPhotoModal(false); });
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape") showPhotoModal(false); });
 
     const logoutModal = document.getElementById("logout-modal");
 
@@ -421,7 +519,7 @@
         function userIsBusy() {
             const el = document.activeElement;
             if (el && (el.matches('input, textarea, select') || el.isContentEditable)) return true;
-            return !!document.querySelector('dialog[open], [data-live-busy]:not(.hidden)');
+            return !!document.querySelector('dialog[open], [data-live-busy]:not(.hidden), .modal-backdrop.flex');
         }
 
         function applyUpdate() {

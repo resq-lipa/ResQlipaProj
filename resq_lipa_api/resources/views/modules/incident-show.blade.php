@@ -262,7 +262,12 @@
             </section>
 
             <section class="{{ $card }}">
-                <h2 class="mb-4 text-lg font-black text-slate-900">Reporter</h2>
+                <div class="mb-4 flex items-center justify-between gap-3">
+                    <h2 class="text-lg font-black text-slate-900">Reporter</h2>
+                    @if($incident->user)
+                        <x-avatar :user="$incident->user" class="h-12 w-12 rounded-full text-base" />
+                    @endif
+                </div>
                 <dl class="grid gap-3.5">
                     <div>
                         <dt class="{{ $label }}">Name</dt>
@@ -285,6 +290,7 @@
 </div>
 
 @if($hasPin)
+@include('partials.lipa-shade')
 <script>
 (function () {
     const el = document.getElementById('incidentMap');
@@ -296,6 +302,7 @@
         maxZoom: 19,
         attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
     }).addTo(map);
+    window.shadeOutsideLipa(map);
     // Outline the barangay the pin falls in.
     fetch(@json(asset('geo/lipa-barangays.geojson')))
         .then((res) => (res.ok ? res.json() : null))

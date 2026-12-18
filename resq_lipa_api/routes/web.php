@@ -403,7 +403,7 @@ Route::middleware('auth.session')->group(function () {
         $user = app(\App\Services\ReportScope::class)->user();
 
         return view('modules.incident-show', [
-            'incident' => $incident->load(['statusLogs.updater:id,full_name,role', 'user:id,username']),
+            'incident' => $incident->load(['statusLogs.updater:id,full_name,role', 'user:id,username,full_name,profile_photo_path']),
             'canUpdateStatus' => $statuses->canUpdate($user, $incident),
             'nextStatuses' => $statuses->nextStatuses($incident),
             'awaitingClassification' => $statuses->awaitingClassification($incident),
@@ -485,6 +485,9 @@ Route::middleware('auth.session')->group(function () {
         return response()->file(Storage::disk('public')->path($paths[$type]));
 
     })->name('users.document');
+
+    // The signed-in user's own picture (top bar).
+    Route::post('/profile/photo', [UserController::class, 'updateOwnPhoto'])->name('profile.photo');
 
     Route::post('/logout', [UserController::class, 'webLogout']);
 });

@@ -326,12 +326,12 @@ html.dark body.portal main svg g[style*="fill:#667085"] { fill: #b9abaf !importa
 html.dark body.portal main svg [style*="stroke:#B42336"] { stroke: #e5566a !important; }
 html.dark body.portal main svg [style*="fill:#B42336"] { fill: #e5566a !important; }
 
-/* Maps: the street tiles are inverted into a dark map; pins keep their colors. */
-html.dark body.portal .leaflet-container { background: #1b1618; }
-html.dark body.portal .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(.92) contrast(.88) saturate(.55); }
-html.dark body.portal .outside-lipa { fill: #000; fill-opacity: .45; }
-html.dark body.portal .lipa-limit { stroke: #e5566a; }
-html.dark body.portal .barangay-border { stroke: #f08a98; }
+/* Small maps: the street tiles are inverted into a dark map; pins keep their colors.
+   The Interactive Map (#leafletMap) stays light, only its panels and popups go dark. */
+html.dark body.portal .leaflet-container:not(#leafletMap) { background: #1b1618; }
+html.dark body.portal .leaflet-container:not(#leafletMap) .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(.92) contrast(.88) saturate(.55); }
+html.dark body.portal .leaflet-container:not(#leafletMap) .outside-lipa { fill: #000; fill-opacity: .45; }
+html.dark body.portal .leaflet-container:not(#leafletMap) .lipa-limit { stroke: #e5566a; }
 html.dark body.portal .map-panel { border-color: var(--line); background: rgba(33, 26, 29, .95); box-shadow: 0 10px 25px -10px rgba(0, 0, 0, .8); }
 html.dark body.portal .map-toggle { color: var(--color-slate-600); }
 html.dark body.portal .map-stat { background: var(--color-slate-50); color: var(--color-slate-500); }
